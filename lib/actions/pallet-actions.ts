@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db/prisma";
+import { generarTarjaSiCorresponde, generarTarjaIndustrialSiCorresponde } from "@/lib/tarjas";
 
 export type PalletActionState = { error?: string; success?: boolean } | undefined;
 
@@ -19,6 +20,7 @@ export async function cerrarPalletAction(palletId: string): Promise<PalletAction
   }
 
   await prisma.pallet.update({ where: { id: palletId }, data: { estado: "CERRADO" } });
+  await generarTarjaSiCorresponde(palletId);
 
   revalidatePath("/acopio/tarjas");
   revalidatePath("/acopio/ingresos/nuevo");
@@ -35,6 +37,7 @@ export async function cerrarPalletIndustrialAction(palletId: string): Promise<Pa
   }
 
   await prisma.palletIndustrial.update({ where: { id: palletId }, data: { estado: "CERRADO" } });
+  await generarTarjaIndustrialSiCorresponde(palletId);
 
   revalidatePath("/acopio/tarjas-industrial");
   revalidatePath("/acopio/ingresos/nuevo");

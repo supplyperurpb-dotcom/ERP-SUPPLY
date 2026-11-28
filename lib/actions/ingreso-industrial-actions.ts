@@ -8,6 +8,7 @@ import { ingresoIndustrialSchema, type IngresoIndustrialInput } from "@/lib/vali
 import { TIPO_PRODUCTO_DESCARTE_PLANTA } from "@/lib/constants/industrial";
 import { CAPACIDAD_MAXIMA_BANDEJAS_POR_PALLET } from "@/lib/constants/pallet";
 import { maximoNumero, siguienteNumero } from "@/lib/utils";
+import { generarTarjaIndustrialSiCorresponde } from "@/lib/tarjas";
 
 export type IngresoIndustrialActionState = { error?: string; success?: boolean; id?: string } | undefined;
 
@@ -252,6 +253,7 @@ export async function crearIngresoIndustrialAction(data: IngresoIndustrialInput)
             creadoPorId: usuario?.id,
           },
         });
+        await generarTarjaIndustrialSiCorresponde(nuevoPallet.id, tx);
         tempIdAPalletId.set(tempId, nuevoPallet.id);
       }
 
@@ -269,6 +271,7 @@ export async function crearIngresoIndustrialAction(data: IngresoIndustrialInput)
             estado: nuevaCantidad >= CAPACIDAD_MAXIMA_BANDEJAS_POR_PALLET ? "CERRADO" : "ABIERTO",
           },
         });
+        await generarTarjaIndustrialSiCorresponde(palletId, tx);
       }
 
       return tx.ingresoIndustrial.create({
@@ -400,6 +403,7 @@ export async function actualizarIngresoIndustrialAction(
             creadoPorId: usuario?.id,
           },
         });
+        await generarTarjaIndustrialSiCorresponde(nuevoPallet.id, tx);
         tempIdAPalletId.set(tempId, nuevoPallet.id);
       }
 
@@ -417,6 +421,7 @@ export async function actualizarIngresoIndustrialAction(
             estado: nuevaCantidad >= CAPACIDAD_MAXIMA_BANDEJAS_POR_PALLET ? "CERRADO" : "ABIERTO",
           },
         });
+        await generarTarjaIndustrialSiCorresponde(palletId, tx);
       }
 
       // 5. Crear las líneas nuevas y actualizar la cabecera del ingreso.
