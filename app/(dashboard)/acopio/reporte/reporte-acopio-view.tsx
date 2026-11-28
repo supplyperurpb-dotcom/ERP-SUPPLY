@@ -375,71 +375,69 @@ function ResumenVariedadModuloTabla({
     return <p className="text-sm text-muted-foreground">Sin datos en el filtro elegido.</p>;
   }
   return (
-    <div className="scrollbar-hide overflow-x-auto rounded-lg border">
-      <Table>
-        <TableHeader>
-          <TableRow className="hover:bg-transparent">
-            <TableHead className={cn("bg-muted/40", CELDA_RESUMEN)}>
-              <span className="sm:hidden">MÓD.</span>
-              <span className="hidden sm:inline">Módulo</span>
-            </TableHead>
-            <TableHead className={cn("bg-muted/40", CELDA_RESUMEN)}>
-              <span className="sm:hidden">VAR.</span>
-              <span className="hidden sm:inline">Variedad</span>
-            </TableHead>
-            <TableHead numeric className={cn("bg-muted/40", CELDA_RESUMEN)} style={{ color: COLOR_APROVECHABLE }}>
-              <span className="sm:hidden">APROV.</span>
-              <span className="hidden sm:inline">Aprov.</span>
-            </TableHead>
-            <TableHead numeric className={cn("bg-muted/40", CELDA_RESUMEN)} style={{ color: COLOR_NACIONAL }}>
-              <span className="sm:hidden">NAC.</span>
-              <span className="hidden sm:inline">Nacional</span>
-            </TableHead>
-            <TableHead numeric className={cn("bg-muted/40", CELDA_RESUMEN)}>
-              Total
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {resumen.map((fila) => (
-            <TableRow key={`${fila.modulo}__${fila.variedad}`}>
-              <TableCell className={CELDA_RESUMEN}>
-                <span className="inline-flex items-center rounded-md bg-primary px-1 py-0.5 text-[10px] font-semibold text-primary-foreground sm:px-2 sm:text-xs">
-                  {formatModuloCompacto(fila.modulo)}
-                </span>
-              </TableCell>
-              <TableCell className={cn(CELDA_RESUMEN, "font-medium")}>{fila.variedad}</TableCell>
-              <CeldaKgPorcentaje
-                kg={fila.aprovechableKg}
-                pct={fila.total > 0 ? (fila.aprovechableKg / fila.total) * 100 : 0}
-                color={COLOR_APROVECHABLE}
-              />
-              <CeldaKgPorcentaje
-                kg={fila.nacionalKg}
-                pct={fila.total > 0 ? (fila.nacionalKg / fila.total) * 100 : 0}
-                color={COLOR_NACIONAL}
-              />
-              <TableCell numeric className={cn(CELDA_RESUMEN, "font-semibold")}>
-                {formatNumero(fila.total)}
-                <span className="hidden sm:inline"> kg</span>
-              </TableCell>
-            </TableRow>
-          ))}
-          <TableRow className="bg-emerald-50 font-semibold">
-            <TableCell colSpan={2} className={CELDA_RESUMEN}>
-              <span className="sm:hidden">TOTAL</span>
-              <span className="hidden sm:inline">TOTAL GENERAL</span>
+    <Table containerClassName="scrollbar-hide overflow-x-auto rounded-lg border">
+      <TableHeader>
+        <TableRow className="hover:bg-transparent">
+          <TableHead className={cn("bg-muted/40", CELDA_RESUMEN)}>
+            <span className="sm:hidden">MÓD.</span>
+            <span className="hidden sm:inline">Módulo</span>
+          </TableHead>
+          <TableHead className={cn("bg-muted/40", CELDA_RESUMEN)}>
+            <span className="sm:hidden">VAR.</span>
+            <span className="hidden sm:inline">Variedad</span>
+          </TableHead>
+          <TableHead numeric className={cn("bg-muted/40", CELDA_RESUMEN)} style={{ color: COLOR_APROVECHABLE }}>
+            <span className="sm:hidden">APROV.</span>
+            <span className="hidden sm:inline">Aprov.</span>
+          </TableHead>
+          <TableHead numeric className={cn("bg-muted/40", CELDA_RESUMEN)} style={{ color: COLOR_NACIONAL }}>
+            <span className="sm:hidden">NAC.</span>
+            <span className="hidden sm:inline">Nacional</span>
+          </TableHead>
+          <TableHead numeric className={cn("bg-muted/40", CELDA_RESUMEN)}>
+            Total
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {resumen.map((fila) => (
+          <TableRow key={`${fila.modulo}__${fila.variedad}`}>
+            <TableCell className={CELDA_RESUMEN}>
+              <span className="inline-flex items-center rounded-md bg-primary px-1 py-0.5 text-[10px] font-semibold text-primary-foreground sm:px-2 sm:text-xs">
+                {formatModuloCompacto(fila.modulo)}
+              </span>
             </TableCell>
-            <CeldaKgPorcentaje kg={materiaPrima.kgAprovechable} pct={materiaPrima.pctAprovechable} color={COLOR_APROVECHABLE} />
-            <CeldaKgPorcentaje kg={materiaPrima.kgNacionalCampo} pct={materiaPrima.pctNacionalCampo} color={COLOR_NACIONAL} />
-            <TableCell numeric className={CELDA_RESUMEN}>
-              {formatNumero(materiaPrima.kgRecepcionado)}
+            <TableCell className={cn(CELDA_RESUMEN, "font-medium")}>{fila.variedad}</TableCell>
+            <CeldaKgPorcentaje
+              kg={fila.aprovechableKg}
+              pct={fila.total > 0 ? (fila.aprovechableKg / fila.total) * 100 : 0}
+              color={COLOR_APROVECHABLE}
+            />
+            <CeldaKgPorcentaje
+              kg={fila.nacionalKg}
+              pct={fila.total > 0 ? (fila.nacionalKg / fila.total) * 100 : 0}
+              color={COLOR_NACIONAL}
+            />
+            <TableCell numeric className={cn(CELDA_RESUMEN, "font-semibold")}>
+              {formatNumero(fila.total)}
               <span className="hidden sm:inline"> kg</span>
             </TableCell>
           </TableRow>
-        </TableBody>
-      </Table>
-    </div>
+        ))}
+        <TableRow className="bg-emerald-50 font-semibold">
+          <TableCell colSpan={2} className={CELDA_RESUMEN}>
+            <span className="sm:hidden">TOTAL</span>
+            <span className="hidden sm:inline">TOTAL GENERAL</span>
+          </TableCell>
+          <CeldaKgPorcentaje kg={materiaPrima.kgAprovechable} pct={materiaPrima.pctAprovechable} color={COLOR_APROVECHABLE} />
+          <CeldaKgPorcentaje kg={materiaPrima.kgNacionalCampo} pct={materiaPrima.pctNacionalCampo} color={COLOR_NACIONAL} />
+          <TableCell numeric className={CELDA_RESUMEN}>
+            {formatNumero(materiaPrima.kgRecepcionado)}
+            <span className="hidden sm:inline"> kg</span>
+          </TableCell>
+        </TableRow>
+      </TableBody>
+    </Table>
   );
 }
 
@@ -450,37 +448,35 @@ function StockCamaraTabla({ filas }: { filas: FilaStockCamara[] }) {
   const totalBandejas = filas.reduce((acc, f) => acc + f.bandejas, 0);
   const totalKg = filas.reduce((acc, f) => acc + f.pesoNetoKg, 0);
   return (
-    <div className="scrollbar-hide overflow-x-auto rounded-lg border">
-      <Table>
-        <TableHeader className="bg-muted/40">
-          <TableRow>
-            <TableHead>N.º Tarja</TableHead>
-            <TableHead>N.º de Pallet</TableHead>
-            <TableHead>Variedad</TableHead>
-            <TableHead>Etiqueta</TableHead>
-            <TableHead numeric>Bandejas</TableHead>
-            <TableHead numeric>Peso neto</TableHead>
+    <Table containerClassName="scrollbar-hide overflow-x-auto rounded-lg border">
+      <TableHeader className="bg-muted/40">
+        <TableRow>
+          <TableHead>N.º Tarja</TableHead>
+          <TableHead>N.º de Pallet</TableHead>
+          <TableHead>Variedad</TableHead>
+          <TableHead>Etiqueta</TableHead>
+          <TableHead numeric>Bandejas</TableHead>
+          <TableHead numeric>Peso neto</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {filas.map((f) => (
+          <TableRow key={f.tarjaId}>
+            <TableCell className="font-medium">{f.numeroTarja}</TableCell>
+            <TableCell>{f.numeroPallet}</TableCell>
+            <TableCell>{f.variedad}</TableCell>
+            <TableCell>{f.etiqueta}</TableCell>
+            <TableCell numeric>{f.bandejas.toLocaleString("es-PE")}</TableCell>
+            <TableCell numeric>{formatNumero(f.pesoNetoKg)} kg</TableCell>
           </TableRow>
-        </TableHeader>
-        <TableBody>
-          {filas.map((f) => (
-            <TableRow key={f.tarjaId}>
-              <TableCell className="font-medium">{f.numeroTarja}</TableCell>
-              <TableCell>{f.numeroPallet}</TableCell>
-              <TableCell>{f.variedad}</TableCell>
-              <TableCell>{f.etiqueta}</TableCell>
-              <TableCell numeric>{f.bandejas.toLocaleString("es-PE")}</TableCell>
-              <TableCell numeric>{formatNumero(f.pesoNetoKg)} kg</TableCell>
-            </TableRow>
-          ))}
-          <TableRow className="bg-muted/50 font-semibold">
-            <TableCell colSpan={4}>Total</TableCell>
-            <TableCell numeric>{totalBandejas.toLocaleString("es-PE")}</TableCell>
-            <TableCell numeric>{formatNumero(totalKg)} kg</TableCell>
-          </TableRow>
-        </TableBody>
-      </Table>
-    </div>
+        ))}
+        <TableRow className="bg-muted/50 font-semibold">
+          <TableCell colSpan={4}>Total</TableCell>
+          <TableCell numeric>{totalBandejas.toLocaleString("es-PE")}</TableCell>
+          <TableCell numeric>{formatNumero(totalKg)} kg</TableCell>
+        </TableRow>
+      </TableBody>
+    </Table>
   );
 }
 
@@ -489,30 +485,28 @@ function IndustrialTabla({ industrial }: { industrial: Industrial }) {
     return <p className="text-sm text-muted-foreground">Sin datos de Recepción Industrial en el filtro elegido.</p>;
   }
   return (
-    <div className="scrollbar-hide overflow-x-auto rounded-lg border">
-      <Table>
-        <TableHeader className="bg-muted/40">
-          <TableRow>
-            <TableHead>Variedad</TableHead>
-            <TableHead numeric>Kg</TableHead>
-            <TableHead numeric>Jabas</TableHead>
+    <Table containerClassName="scrollbar-hide overflow-x-auto rounded-lg border">
+      <TableHeader className="bg-muted/40">
+        <TableRow>
+          <TableHead>Variedad</TableHead>
+          <TableHead numeric>Kg</TableHead>
+          <TableHead numeric>Jabas</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {industrial.filas.map((f) => (
+          <TableRow key={f.variedad}>
+            <TableCell className="font-medium">{f.variedad}</TableCell>
+            <TableCell numeric>{formatNumero(f.kg)}</TableCell>
+            <TableCell numeric>{f.jabas.toLocaleString("es-PE")}</TableCell>
           </TableRow>
-        </TableHeader>
-        <TableBody>
-          {industrial.filas.map((f) => (
-            <TableRow key={f.variedad}>
-              <TableCell className="font-medium">{f.variedad}</TableCell>
-              <TableCell numeric>{formatNumero(f.kg)}</TableCell>
-              <TableCell numeric>{f.jabas.toLocaleString("es-PE")}</TableCell>
-            </TableRow>
-          ))}
-          <TableRow className="bg-muted/50 font-semibold">
-            <TableCell>Total</TableCell>
-            <TableCell numeric>{formatNumero(industrial.totalKg)}</TableCell>
-            <TableCell numeric>{industrial.totalJabas.toLocaleString("es-PE")}</TableCell>
-          </TableRow>
-        </TableBody>
-      </Table>
-    </div>
+        ))}
+        <TableRow className="bg-muted/50 font-semibold">
+          <TableCell>Total</TableCell>
+          <TableCell numeric>{formatNumero(industrial.totalKg)}</TableCell>
+          <TableCell numeric>{industrial.totalJabas.toLocaleString("es-PE")}</TableCell>
+        </TableRow>
+      </TableBody>
+    </Table>
   );
 }
