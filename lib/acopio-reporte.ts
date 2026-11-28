@@ -3,6 +3,57 @@ import { rangoFechaCosecha, rangoSemanaISO } from "@/lib/utils";
 
 export type FilaResumenRecepcion = { modulo: string; variedad: string; aprovechableKg: number; nacionalKg: number; total: number };
 
+export type FilaStockCamara = {
+  tarjaId: string;
+  numeroTarja: string;
+  // Correlativo propio de esta tabla (1, 2, 3...), no el número real del
+  // Pallet — pedido explícito, 2026-11-28.
+  numeroPallet: number;
+  variedad: string;
+  etiqueta: string;
+  bandejas: number;
+  pesoNetoKg: number;
+};
+
+// "DOTA SB" -> "SB", "DOTA PINTA" -> "PINTA" (ver FORMATOS_LINEA_PESAJE en
+// lib/constants/modulos.ts): la primera palabra es el destino/marca, el
+// resto es la etiqueta/formato del producto en sí — eso es lo que se
+// muestra acá, no el código completo.
+function etiquetaDesdeFormato(formato: string): string {
+  const partes = formato.trim().split(/\s+/);
+  return partes.length > 1 ? partes.slice(1).join(" ") : formato;
+}
+
+// Stock en Cámara (pedido explícito, 2026-11-28): pallets de Materia Prima
+// con tarja generada que todavía no salieron en ningún despacho — mismo
+// criterio que /acopio/despacho/nuevo (ver ese page.tsx). A diferencia del
+// resto del reporte, no se filtra por fecha de cosecha ni por los demás
+// filtros del formulario: es una foto del stock físico actual, no un
+// histórico.
+export async function obtenerStockCamara(): Promise<FilaStockCamara[]> {
+  const tarjas = await prisma.tarja.findMany({
+    where: { despachoId: null, pallet: { estado: "CERRADO" } },
+    include: { pallet: { include: { lineas: true } } },
+    orderBy: { numero: "asc" },
+  });
+
+  return tarjas.map((t, i) => {
+    // Se asume que un mismo pallet físico no mezcla variedad/formato entre
+    // sus líneas (se arman por módulo/turno/variedad) — se toma la primera
+    // si hubiera más de una.
+    const primeraLinea = t.pallet.lineas[0];
+    return {
+      tarjaId: t.id,
+      numeroTarja: t.numero,
+      numeroPallet: i + 1,
+      variedad: primeraLinea?.variedad ?? "—",
+      etiqueta: primeraLinea ? etiquetaDesdeFormato(primeraLinea.formato) : "—",
+      bandejas: t.pallet.cantidadBandejas,
+      pesoNetoKg: Number(t.pallet.pesoNetoKg),
+    };
+  });
+}
+
 export type FilaDetalleRecepcion = {
   id: string;
   placa: string;

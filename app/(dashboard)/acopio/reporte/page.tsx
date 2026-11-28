@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { prisma } from "@/lib/db/prisma";
 import { cn, fechaHoyPeru, semanaISOConAnio } from "@/lib/utils";
-import { obtenerDatosReporteRecepcion, resolverFechaCosechaFiltro } from "@/lib/acopio-reporte";
+import { obtenerDatosReporteRecepcion, obtenerStockCamara, resolverFechaCosechaFiltro } from "@/lib/acopio-reporte";
 import { MODULOS_ACOPIO, VARIEDADES_COSECHA } from "@/lib/constants/modulos";
 import { ReporteAcopioView } from "./reporte-acopio-view";
 import { ReporteNavTabs } from "./reporte-nav-tabs";
@@ -64,7 +64,7 @@ export default async function ReporteAcopioPage({
   });
   const campania = Number(campaniaParam);
 
-  const [datosRecepcion, lineasIndustrial, fechasFruta, fechasIndustrial] = await Promise.all([
+  const [datosRecepcion, lineasIndustrial, fechasFruta, fechasIndustrial, stockCamara] = await Promise.all([
     obtenerDatosReporteRecepcion({ fechaCosecha, tipoOperacion, modulo, variedad }),
     // Reporte Industrial (segunda pestaña): IngresoIndustrialPallet no tiene
     // módulo/turno en la base de datos (solo Ingreso de Materia Prima los
@@ -83,6 +83,7 @@ export default async function ReporteAcopioPage({
     // con datos, no solo las del filtro ya aplicado.
     prisma.ingresoFruta.findMany({ select: { fechaCosecha: true }, distinct: ["fechaCosecha"] }),
     prisma.ingresoIndustrialPallet.findMany({ select: { fechaCosecha: true }, distinct: ["fechaCosecha"] }),
+    obtenerStockCamara(),
   ]);
 
   const semanasDisponiblesMap = new Map<string, { anio: number; semana: number }>();
@@ -251,6 +252,7 @@ export default async function ReporteAcopioPage({
           cantidadIngresos={datosRecepcion.cantidadIngresos}
           pdfHref={pdfHref}
           materiaPrima={datosRecepcion}
+          stockCamara={stockCamara}
           industrial={{ filas: filasIndustrial, totalKg: totalIndustrialKg, totalJabas: totalIndustrialJabas }}
         />
       )}

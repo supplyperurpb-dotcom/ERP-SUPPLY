@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatModuloCompacto } from "@/lib/constants/modulos";
 import { cn } from "@/lib/utils";
-import type { FilaResumenRecepcion, DatosReporteRecepcion } from "@/lib/acopio-reporte";
+import type { FilaResumenRecepcion, DatosReporteRecepcion, FilaStockCamara } from "@/lib/acopio-reporte";
 
 // Verde = Aprovechable, turquesa = Nacional — pedido explícito del usuario
 // (texto + foto de referencia del dashboard "Reporte de Recepción"). Verde
@@ -40,6 +40,7 @@ export function ReporteAcopioView({
   cantidadIngresos,
   pdfHref,
   materiaPrima,
+  stockCamara,
   industrial,
 }: {
   generadoEn: string;
@@ -49,6 +50,7 @@ export function ReporteAcopioView({
   cantidadIngresos: number;
   pdfHref: string;
   materiaPrima: DatosReporteRecepcion;
+  stockCamara: FilaStockCamara[];
   industrial: Industrial;
 }) {
   const refMateriaPrima = useRef<HTMLDivElement>(null);
@@ -172,22 +174,27 @@ export function ReporteAcopioView({
           </Button>
         </div>
 
-        {/* Reporte a la mitad izquierda de la pantalla, con el mismo espacio
-            reservado a la derecha para otro reporte (pedido explícito,
-            2026-11-28) — por ahora esa segunda columna queda vacía. */}
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          <div ref={refMateriaPrima} className="rounded-xl border bg-card p-5 shadow-sm sm:p-6">
-            <Encabezado titulo="Reporte de Recepción" subtitulo={subtitulo} cantidadIngresos={cantidadIngresos} />
+        <div ref={refMateriaPrima} className="rounded-xl border bg-card p-5 shadow-sm sm:p-6">
+          <Encabezado titulo="Reporte de Recepción y Despacho" subtitulo={subtitulo} cantidadIngresos={cantidadIngresos} />
 
-            <div className="my-5 border-t" />
+          <div className="my-5 border-t" />
 
-            <SeccionTitulo numero={1}>Indicadores generales</SeccionTitulo>
-            <IndicadoresGenerales materiaPrima={materiaPrima} cantidadIngresos={cantidadIngresos} />
+          <SeccionTitulo numero={1}>Indicadores generales</SeccionTitulo>
+          <IndicadoresGenerales materiaPrima={materiaPrima} cantidadIngresos={cantidadIngresos} />
 
-            <div className="my-5 border-t" />
+          <div className="my-5 border-t" />
 
-            <SeccionTitulo numero={2}>Resumen por módulo y variedad</SeccionTitulo>
-            <ResumenVariedadModuloTabla resumen={materiaPrima.resumen} materiaPrima={materiaPrima} />
+          {/* Resumen (izquierda) y Stock en Cámara (derecha), lado a lado
+              (pedido explícito, 2026-11-28) — en celular se apilan. */}
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            <div>
+              <SeccionTitulo numero={2}>Resumen por módulo y variedad</SeccionTitulo>
+              <ResumenVariedadModuloTabla resumen={materiaPrima.resumen} materiaPrima={materiaPrima} />
+            </div>
+            <div>
+              <SeccionTitulo numero={3}>Stock en Cámara</SeccionTitulo>
+              <StockCamaraTabla filas={stockCamara} />
+            </div>
           </div>
         </div>
       </TabsContent>
@@ -437,6 +444,47 @@ function ResumenVariedadModuloTabla({
               {formatNumero(materiaPrima.kgRecepcionado)}
               <span className="hidden sm:inline"> kg</span>
             </TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
+function StockCamaraTabla({ filas }: { filas: FilaStockCamara[] }) {
+  if (filas.length === 0) {
+    return <p className="text-sm text-muted-foreground">No hay tarjas pendientes de despacho.</p>;
+  }
+  const totalBandejas = filas.reduce((acc, f) => acc + f.bandejas, 0);
+  const totalKg = filas.reduce((acc, f) => acc + f.pesoNetoKg, 0);
+  return (
+    <div className="scrollbar-hide overflow-x-auto rounded-lg border">
+      <Table>
+        <TableHeader className="bg-muted/40">
+          <TableRow>
+            <TableHead>N.º Tarja</TableHead>
+            <TableHead>N.º de Pallet</TableHead>
+            <TableHead>Variedad</TableHead>
+            <TableHead>Etiqueta</TableHead>
+            <TableHead numeric>Bandejas</TableHead>
+            <TableHead numeric>Peso neto</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {filas.map((f) => (
+            <TableRow key={f.tarjaId}>
+              <TableCell className="font-medium">{f.numeroTarja}</TableCell>
+              <TableCell>{f.numeroPallet}</TableCell>
+              <TableCell>{f.variedad}</TableCell>
+              <TableCell>{f.etiqueta}</TableCell>
+              <TableCell numeric>{f.bandejas.toLocaleString("es-PE")}</TableCell>
+              <TableCell numeric>{formatNumero(f.pesoNetoKg)} kg</TableCell>
+            </TableRow>
+          ))}
+          <TableRow className="bg-muted/50 font-semibold">
+            <TableCell colSpan={4}>Total</TableCell>
+            <TableCell numeric>{totalBandejas.toLocaleString("es-PE")}</TableCell>
+            <TableCell numeric>{formatNumero(totalKg)} kg</TableCell>
           </TableRow>
         </TableBody>
       </Table>
