@@ -117,3 +117,12 @@
 .scrollbar-hide::-webkit-scrollbar {
   display: none; /* Chrome/Safari/Edge nuevo */
 }
+
+/* Cursor de "cargando" mientras una navegación interna está en curso (ver
+   NavigationCursorIndicator) — pedido explícito: da una señal visual de
+   que ya se hizo clic y la vista de destino está en camino, no solo en
+   el propio enlace sino en toda la pantalla. */
+html.navegando,
+html.navegando * {
+  cursor: progress !important;
+}

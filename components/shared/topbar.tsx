@@ -1,7 +1,12 @@
+"use client";
+
 import Link from "next/link";
-import { Home, LogOut, Menu, PanelLeftOpen, User } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useTransition } from "react";
+import { Home, LogOut, Menu, PanelLeftOpen, RefreshCw, User } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -31,6 +36,15 @@ export function Topbar({
   onMostrarSidebar?: () => void;
 }) {
   const iniciales = `${usuario.nombres[0] ?? ""}${usuario.apellidos[0] ?? ""}`.toUpperCase();
+  const router = useRouter();
+  const [actualizando, startActualizar] = useTransition();
+
+  // Refresca los datos de la pantalla actual sin navegar a otra (pedido
+  // explícito, 2026-11-28): router.refresh() vuelve a correr los Server
+  // Components de la ruta en la que ya se está, no cambia la URL.
+  function actualizar() {
+    startActualizar(() => router.refresh());
+  }
 
   return (
     <header className="flex h-16 items-center justify-between border-b bg-card px-4">
@@ -60,6 +74,9 @@ export function Topbar({
       </div>
 
       <div className="flex items-center gap-1">
+        <Button variant="ghost" size="icon" onClick={actualizar} disabled={actualizando} title="Actualizar datos">
+          <RefreshCw className={cn("h-5 w-5", actualizando && "animate-spin")} />
+        </Button>
         <NotificacionesBell notificaciones={notificaciones} />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

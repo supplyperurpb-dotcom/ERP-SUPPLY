@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { SidebarNav } from "@/components/shared/sidebar-nav";
 import { Topbar } from "@/components/shared/topbar";
+import { NavigationCursorIndicator } from "@/components/shared/navigation-cursor-indicator";
 import type { RolNombre } from "@/lib/auth/constants";
 import type { UsuarioActual } from "@/lib/auth/session";
 import type { NotificacionPendiente } from "@/lib/notificaciones";
@@ -49,6 +50,7 @@ export function DashboardShell({
 
   return (
     <div className="flex h-screen overflow-hidden">
+      <NavigationCursorIndicator />
       {menuAbierto && (
         <div
           className="fixed inset-0 z-40 bg-black/50 md:hidden"
