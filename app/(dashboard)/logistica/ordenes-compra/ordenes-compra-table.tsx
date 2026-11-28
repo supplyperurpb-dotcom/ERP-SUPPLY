@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useConfirm } from "@/components/shared/confirm-dialog-provider";
 import { AnularOrdenBoton } from "./aprobar-rechazar-botones";
@@ -57,9 +58,11 @@ function correlativo(numero: string): number {
 }
 
 const POR_PAGINA = 40;
+const TODOS_ESTADOS = "__todos__";
 
 export function OrdenesCompraTable({ filas }: { filas: FilaOrdenCompra[] }) {
   const [busqueda, setBusqueda] = useState("");
+  const [filtroEstado, setFiltroEstado] = useState<EstadoDocumento | "">("");
   const [seleccionadas, setSeleccionadas] = useState<string[]>([]);
   const [ordenNumero, setOrdenNumero] = useState<"asc" | "desc" | null>(null);
   const [pagina, setPagina] = useState(1);
@@ -69,16 +72,16 @@ export function OrdenesCompraTable({ filas }: { filas: FilaOrdenCompra[] }) {
 
   const filasFiltradas = useMemo(() => {
     const termino = busqueda.trim().toLowerCase();
-    const resultado = termino
-      ? filas.filter(
-          (f) => f.numero.toLowerCase().includes(termino) || f.proveedorRazonSocial.toLowerCase().includes(termino)
-        )
-      : filas;
+    const resultado = filas
+      .filter(
+        (f) => !termino || f.numero.toLowerCase().includes(termino) || f.proveedorRazonSocial.toLowerCase().includes(termino)
+      )
+      .filter((f) => !filtroEstado || f.estado === filtroEstado);
     if (!ordenNumero) return resultado;
     return [...resultado].sort((a, b) =>
       ordenNumero === "asc" ? correlativo(a.numero) - correlativo(b.numero) : correlativo(b.numero) - correlativo(a.numero)
     );
-  }, [filas, busqueda, ordenNumero]);
+  }, [filas, busqueda, filtroEstado, ordenNumero]);
 
   const totalPaginas = Math.max(1, Math.ceil(filasFiltradas.length / POR_PAGINA));
   const paginaActual = Math.min(pagina, totalPaginas);
@@ -86,6 +89,11 @@ export function OrdenesCompraTable({ filas }: { filas: FilaOrdenCompra[] }) {
 
   function cambiarBusqueda(valor: string) {
     setBusqueda(valor);
+    setPagina(1);
+  }
+
+  function cambiarFiltroEstado(valor: string) {
+    setFiltroEstado(valor === TODOS_ESTADOS ? "" : (valor as EstadoDocumento));
     setPagina(1);
   }
 
@@ -126,14 +134,29 @@ export function OrdenesCompraTable({ filas }: { filas: FilaOrdenCompra[] }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
-        <div className="relative max-w-sm flex-1">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder="Buscar por número de OC/OS o proveedor..."
-            value={busqueda}
-            onChange={(e) => cambiarBusqueda(e.target.value)}
-            className="pl-8"
-          />
+        <div className="flex flex-1 flex-wrap items-center gap-2">
+          <div className="relative max-w-sm flex-1">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder="Buscar por número de OC/OS o proveedor..."
+              value={busqueda}
+              onChange={(e) => cambiarBusqueda(e.target.value)}
+              className="pl-8"
+            />
+          </div>
+          <Select value={filtroEstado || TODOS_ESTADOS} onValueChange={cambiarFiltroEstado}>
+            <SelectTrigger className="w-44">
+              <SelectValue placeholder="Estatus" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={TODOS_ESTADOS}>Todos los estatus</SelectItem>
+              {(Object.keys(ESTADO_LABEL) as EstadoDocumento[]).map((estado) => (
+                <SelectItem key={estado} value={estado}>
+                  {ESTADO_LABEL[estado]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         {seleccionadasEnVista.length > 0 && (
           <Button disabled={pending} onClick={handleAprobarSeleccionadas}>
