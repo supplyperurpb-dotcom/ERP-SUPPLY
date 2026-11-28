@@ -83,7 +83,7 @@ export default async function ReporteAcopioPage({
     // con datos, no solo las del filtro ya aplicado.
     prisma.ingresoFruta.findMany({ select: { fechaCosecha: true }, distinct: ["fechaCosecha"] }),
     prisma.ingresoIndustrialPallet.findMany({ select: { fechaCosecha: true }, distinct: ["fechaCosecha"] }),
-    obtenerStockCamara(),
+    obtenerStockCamara(fechaCosecha),
   ]);
 
   const semanasDisponiblesMap = new Map<string, { anio: number; semana: number }>();

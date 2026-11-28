@@ -24,15 +24,14 @@ function etiquetaDesdeFormato(formato: string): string {
   return partes.length > 1 ? partes.slice(1).join(" ") : formato;
 }
 
-// Stock en Cámara (pedido explícito, 2026-11-28): pallets de Materia Prima
-// con tarja generada que todavía no salieron en ningún despacho — mismo
-// criterio que /acopio/despacho/nuevo (ver ese page.tsx). A diferencia del
-// resto del reporte, no se filtra por fecha de cosecha ni por los demás
-// filtros del formulario: es una foto del stock físico actual, no un
-// histórico.
-export async function obtenerStockCamara(): Promise<FilaStockCamara[]> {
+// Stock en Cámara (pedido explícito, 2026-11-28; ajustado el mismo día):
+// todas las tarjas generadas dentro del rango de fecha del reporte (mismo
+// `fechaCosecha` que ya filtra el resto del reporte, por `Tarja.createdAt`),
+// se hayan despachado o no — a diferencia de la versión original, un pallet
+// ya despachado el mismo día sigue apareciendo acá.
+export async function obtenerStockCamara(fechaCreacion?: { gte?: Date; lte?: Date }): Promise<FilaStockCamara[]> {
   const tarjas = await prisma.tarja.findMany({
-    where: { despachoId: null, pallet: { estado: "CERRADO" } },
+    where: { pallet: { estado: "CERRADO" }, ...(fechaCreacion ? { createdAt: fechaCreacion } : {}) },
     include: { pallet: { include: { lineas: true } } },
     orderBy: { numero: "asc" },
   });

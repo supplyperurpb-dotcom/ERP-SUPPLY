@@ -30,9 +30,7 @@ export async function GET(request: Request) {
       modulo: modulo ?? null,
       variedad: variedad ?? null,
     }),
-    // Igual que el dashboard: no depende de los filtros de fecha, es una
-    // foto del stock físico actual.
-    obtenerStockCamara(),
+    obtenerStockCamara(fechaCosecha),
   ]);
 
   const rangoFechasTexto = desde || hasta ? `${desde ?? "…"} – ${hasta ?? "…"}` : "Todas";
