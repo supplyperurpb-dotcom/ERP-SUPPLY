@@ -320,9 +320,8 @@ function IndicadoresGenerales({ materiaPrima, cantidadIngresos }: { materiaPrima
             <span className="text-sm font-medium text-muted-foreground">Aprovechable</span>
           </div>
           <p className="mt-1 text-xl font-bold tabular-nums sm:text-2xl" style={{ color: COLOR_APROVECHABLE }}>
-            {formatNumero(kgAprovechable)} kg
+            {formatNumero(kgAprovechable)} kg | {formatPorcentaje(pctAprovechable)}
           </p>
-          <p className="text-sm text-muted-foreground">{formatPorcentaje(pctAprovechable)}</p>
         </div>
         <div>
           <div className="flex items-center gap-1.5">
@@ -330,9 +329,8 @@ function IndicadoresGenerales({ materiaPrima, cantidadIngresos }: { materiaPrima
             <span className="text-sm font-medium text-muted-foreground">Nacional</span>
           </div>
           <p className="mt-1 text-xl font-bold tabular-nums sm:text-2xl" style={{ color: COLOR_NACIONAL }}>
-            {formatNumero(kgNacionalCampo)} kg
+            {formatNumero(kgNacionalCampo)} kg | {formatPorcentaje(pctNacionalCampo)}
           </p>
-          <p className="text-sm text-muted-foreground">{formatPorcentaje(pctNacionalCampo)}</p>
         </div>
       </div>
     </div>
