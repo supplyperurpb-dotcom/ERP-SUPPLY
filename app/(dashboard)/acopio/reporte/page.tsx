@@ -115,17 +115,6 @@ export default async function ReporteAcopioPage({
   const sinDatos = datosRecepcion.detalle.length === 0 && lineasIndustrial.length === 0;
   const campaniaTexto = campaniaParam && Number.isFinite(campania) ? `Campaña ${campania}` : null;
 
-  // Query string de los filtros actuales, para que "Generar Tarja PDF" abra
-  // el PDF con exactamente lo que se está viendo en pantalla.
-  const paramsPdf = new URLSearchParams();
-  if (desdeEfectivo) paramsPdf.set("desde", desdeEfectivo);
-  if (hastaEfectivo) paramsPdf.set("hasta", hastaEfectivo);
-  if (semanaParam) paramsPdf.set("semana", semanaParam);
-  if (tipoOperacion) paramsPdf.set("tipo", tipoOperacion);
-  if (campaniaParam) paramsPdf.set("campania", campaniaParam);
-  if (modulo) paramsPdf.set("modulo", modulo);
-  if (variedad) paramsPdf.set("variedad", variedad);
-  const pdfHref = `/api/pdf/reporte-recepcion?${paramsPdf.toString()}`;
   const generadoEn = new Date().toLocaleString("es-PE", {
     timeZone: "America/Lima",
     day: "2-digit",
@@ -250,7 +239,6 @@ export default async function ReporteAcopioPage({
           campaniaTexto={campaniaTexto}
           rangoFechas={{ desde: desdeEfectivo ?? null, hasta: hastaEfectivo ?? null }}
           cantidadIngresos={datosRecepcion.cantidadIngresos}
-          pdfHref={pdfHref}
           materiaPrima={datosRecepcion}
           stockCamara={stockCamara}
           industrial={{ filas: filasIndustrial, totalKg: totalIndustrialKg, totalJabas: totalIndustrialJabas }}

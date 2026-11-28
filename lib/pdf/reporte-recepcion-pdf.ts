@@ -15,6 +15,15 @@ const TURQUESA = rgb(0x0d / 255, 0x94 / 255, 0x88 / 255);
 
 export type FilaResumenPdf = { modulo: string; variedad: string; aprovechableKg: number; nacionalKg: number; total: number };
 
+export type FilaStockCamaraPdf = {
+  numeroTarja: string;
+  numeroPallet: number;
+  variedad: string;
+  etiqueta: string;
+  bandejas: number;
+  pesoNetoKg: number;
+};
+
 export async function generarReporteRecepcionPdf({
   generadoEn,
   rangoFechasTexto,
@@ -28,6 +37,7 @@ export async function generarReporteRecepcionPdf({
   kgNacionalCampo,
   pctNacionalCampo,
   resumen,
+  stockCamara,
 }: {
   generadoEn: string;
   rangoFechasTexto: string;
@@ -41,6 +51,7 @@ export async function generarReporteRecepcionPdf({
   kgNacionalCampo: number;
   pctNacionalCampo: number;
   resumen: FilaResumenPdf[];
+  stockCamara: FilaStockCamaraPdf[];
 }): Promise<Uint8Array> {
   const pdfDoc = await PDFDocument.create();
   let page = pdfDoc.addPage([ANCHO, ALTO]);
@@ -199,6 +210,66 @@ export async function generarReporteRecepcionPdf({
   y -= 12;
   derecho(`${pctAprovechable.toFixed(1)}%`, 7.5, colAprovDerX, regular, y, VERDE);
   derecho(`${pctNacionalCampo.toFixed(1)}%`, 7.5, colNacionalDerX, regular, y, TURQUESA);
+  y -= 32;
+
+  // --- "Stock en Cámara": pallets con tarja generada que todavía no
+  // salieron en ningún despacho (pedido explícito, 2026-11-28) — mismas
+  // columnas que la tabla del dashboard (reporte-acopio-view.tsx).
+  const colTarjaX = MARGEN;
+  const colPalletX = MARGEN + 110;
+  const colVariedadStockX = MARGEN + 180;
+  const colEtiquetaX = MARGEN + 260;
+  const colBandejasDerX = MARGEN + 440;
+  const colPesoDerX = ANCHO - MARGEN;
+
+  function encabezadoStockCamara() {
+    page.drawText("Stock en Cámara", { x: MARGEN, y, size: 11, font: bold, color: NEGRO });
+    y -= 18;
+    page.drawRectangle({ x: MARGEN, y: y - 4, width: ANCHO - MARGEN * 2, height: 16, color: GRIS_CLARO });
+    page.drawText("N.º Tarja", { x: colTarjaX + 4, y, size: 8, font: bold, color: NEGRO });
+    page.drawText("N.º Pallet", { x: colPalletX + 4, y, size: 8, font: bold, color: NEGRO });
+    page.drawText("Variedad", { x: colVariedadStockX + 4, y, size: 8, font: bold, color: NEGRO });
+    page.drawText("Etiqueta", { x: colEtiquetaX + 4, y, size: 8, font: bold, color: NEGRO });
+    derecho("Bandejas", 8, colBandejasDerX, bold, y, NEGRO);
+    derecho("Peso neto", 8, colPesoDerX, bold, y, NEGRO);
+    y -= 20;
+  }
+
+  function filaStockCaberEn(alturaFila: number) {
+    if (y - alturaFila < MARGEN + 40) {
+      page = pdfDoc.addPage([ANCHO, ALTO]);
+      y = ALTO - 50;
+      encabezadoStockCamara();
+    }
+  }
+
+  encabezadoStockCamara();
+  if (stockCamara.length === 0) {
+    page.drawText("No hay tarjas pendientes de despacho.", { x: MARGEN, y, size: 9, font: regular, color: GRIS });
+    y -= 16;
+  } else {
+    let totalBandejas = 0;
+    let totalKg = 0;
+    for (const fila of stockCamara) {
+      filaStockCaberEn(16);
+      totalBandejas += fila.bandejas;
+      totalKg += fila.pesoNetoKg;
+      page.drawText(fila.numeroTarja, { x: colTarjaX + 4, y, size: 9, font: bold, color: NEGRO });
+      page.drawText(String(fila.numeroPallet), { x: colPalletX + 4, y, size: 9, font: regular, color: NEGRO });
+      page.drawText(fila.variedad, { x: colVariedadStockX + 4, y, size: 9, font: regular, color: NEGRO });
+      page.drawText(fila.etiqueta, { x: colEtiquetaX + 4, y, size: 9, font: regular, color: NEGRO });
+      derecho(fila.bandejas.toLocaleString("es-PE"), 9, colBandejasDerX, regular, y, NEGRO);
+      derecho(`${fila.pesoNetoKg.toFixed(2)} kg`, 9, colPesoDerX, bold, y, NEGRO);
+      y -= 16;
+    }
+
+    filaStockCaberEn(20);
+    const GRIS_TOTAL = rgb(0.95, 0.95, 0.95);
+    page.drawRectangle({ x: MARGEN, y: y - 4, width: ANCHO - MARGEN * 2, height: 16, color: GRIS_TOTAL });
+    page.drawText("Total", { x: colTarjaX + 4, y, size: 9, font: bold, color: NEGRO });
+    derecho(totalBandejas.toLocaleString("es-PE"), 9, colBandejasDerX, bold, y, NEGRO);
+    derecho(`${totalKg.toFixed(2)} kg`, 9, colPesoDerX, bold, y, NEGRO);
+  }
 
   const piePagina = `Generado el ${generadoEn}`;
   for (const pagina of pdfDoc.getPages() as PDFPage[]) {

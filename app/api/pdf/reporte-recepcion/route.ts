@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { obtenerDatosReporteRecepcion, resolverFechaCosechaFiltro } from "@/lib/acopio-reporte";
+import { obtenerDatosReporteRecepcion, obtenerStockCamara, resolverFechaCosechaFiltro } from "@/lib/acopio-reporte";
 import { generarReporteRecepcionPdf } from "@/lib/pdf/reporte-recepcion-pdf";
 
 const TIPOS_OPERACION = ["Exportable", "Descarte Campo"] as const;
@@ -23,12 +23,17 @@ export async function GET(request: Request) {
     : null;
 
   const fechaCosecha = resolverFechaCosechaFiltro({ desde, hasta, semana, campania });
-  const datos = await obtenerDatosReporteRecepcion({
-    fechaCosecha,
-    tipoOperacion,
-    modulo: modulo ?? null,
-    variedad: variedad ?? null,
-  });
+  const [datos, stockCamara] = await Promise.all([
+    obtenerDatosReporteRecepcion({
+      fechaCosecha,
+      tipoOperacion,
+      modulo: modulo ?? null,
+      variedad: variedad ?? null,
+    }),
+    // Igual que el dashboard: no depende de los filtros de fecha, es una
+    // foto del stock físico actual.
+    obtenerStockCamara(),
+  ]);
 
   const rangoFechasTexto = desde || hasta ? `${desde ?? "…"} – ${hasta ?? "…"}` : "Todas";
   const anioCampania = Number(campania);
@@ -55,6 +60,14 @@ export async function GET(request: Request) {
     kgNacionalCampo: datos.kgNacionalCampo,
     pctNacionalCampo: datos.pctNacionalCampo,
     resumen: datos.resumen,
+    stockCamara: stockCamara.map((f) => ({
+      numeroTarja: f.numeroTarja,
+      numeroPallet: f.numeroPallet,
+      variedad: f.variedad,
+      etiqueta: f.etiqueta,
+      bandejas: f.bandejas,
+      pesoNetoKg: f.pesoNetoKg,
+    })),
   });
 
   return new NextResponse(new Uint8Array(bytes), {

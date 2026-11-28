@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import Image from "next/image";
-import { Copy, Eye, FileText } from "lucide-react";
+import { Copy, Eye } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -38,7 +38,6 @@ export function ReporteAcopioView({
   campaniaTexto,
   rangoFechas,
   cantidadIngresos,
-  pdfHref,
   materiaPrima,
   stockCamara,
   industrial,
@@ -48,7 +47,6 @@ export function ReporteAcopioView({
   campaniaTexto: string | null;
   rangoFechas: { desde: string | null; hasta: string | null };
   cantidadIngresos: number;
-  pdfHref: string;
   materiaPrima: DatosReporteRecepcion;
   stockCamara: FilaStockCamara[];
   industrial: Industrial;
@@ -165,12 +163,6 @@ export function ReporteAcopioView({
           <Button variant="outline" size="sm" disabled={exportando !== null} onClick={() => copiarImagen(refMateriaPrima)}>
             <Copy className="mr-2 h-4 w-4" />
             {exportando === "copiar" ? "Copiando..." : "Copiar imagen"}
-          </Button>
-          <Button variant="outline" size="sm" asChild>
-            <a href={pdfHref} target="_blank" rel="noopener noreferrer">
-              <FileText className="mr-2 h-4 w-4" />
-              Generar Reporte
-            </a>
           </Button>
         </div>
 
