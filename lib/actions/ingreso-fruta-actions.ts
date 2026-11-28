@@ -275,7 +275,7 @@ export async function crearIngresoFrutaAction(data: IngresoFrutaInput): Promise<
             creadoPorId: usuario?.id,
           },
         });
-        await generarTarjaSiCorresponde(nuevoPallet.id, tx);
+        await generarTarjaSiCorresponde(nuevoPallet.id, usuario?.id, tx);
         tempIdAPalletId.set(tempId, nuevoPallet.id);
       }
 
@@ -294,7 +294,7 @@ export async function crearIngresoFrutaAction(data: IngresoFrutaInput): Promise<
             creadoPorId: usuario?.id,
           },
         });
-        await generarTarjaIndustrialSiCorresponde(nuevoPallet.id, tx);
+        await generarTarjaIndustrialSiCorresponde(nuevoPallet.id, usuario?.id, tx);
         tempIdAPalletId.set(tempId, nuevoPallet.id);
       }
 
@@ -312,7 +312,7 @@ export async function crearIngresoFrutaAction(data: IngresoFrutaInput): Promise<
             estado: nuevaCantidad >= CAPACIDAD_MAXIMA_BANDEJAS_POR_PALLET ? "CERRADO" : "ABIERTO",
           },
         });
-        await generarTarjaSiCorresponde(palletId, tx);
+        await generarTarjaSiCorresponde(palletId, usuario?.id, tx);
       }
 
       for (const [palletId, lineas] of gruposExistenteIndustrial) {
@@ -329,7 +329,7 @@ export async function crearIngresoFrutaAction(data: IngresoFrutaInput): Promise<
             estado: nuevaCantidad >= CAPACIDAD_MAXIMA_BANDEJAS_POR_PALLET ? "CERRADO" : "ABIERTO",
           },
         });
-        await generarTarjaIndustrialSiCorresponde(palletId, tx);
+        await generarTarjaIndustrialSiCorresponde(palletId, usuario?.id, tx);
       }
 
       return tx.ingresoFruta.create({
@@ -512,7 +512,7 @@ export async function actualizarIngresoFrutaAction(
             creadoPorId: usuario?.id,
           },
         });
-        await generarTarjaSiCorresponde(nuevoPallet.id, tx);
+        await generarTarjaSiCorresponde(nuevoPallet.id, usuario?.id, tx);
         tempIdAPalletId.set(tempId, nuevoPallet.id);
       }
 
@@ -531,7 +531,7 @@ export async function actualizarIngresoFrutaAction(
             creadoPorId: usuario?.id,
           },
         });
-        await generarTarjaIndustrialSiCorresponde(nuevoPallet.id, tx);
+        await generarTarjaIndustrialSiCorresponde(nuevoPallet.id, usuario?.id, tx);
         tempIdAPalletId.set(tempId, nuevoPallet.id);
       }
 
@@ -549,7 +549,7 @@ export async function actualizarIngresoFrutaAction(
             estado: nuevaCantidad >= CAPACIDAD_MAXIMA_BANDEJAS_POR_PALLET ? "CERRADO" : "ABIERTO",
           },
         });
-        await generarTarjaSiCorresponde(palletId, tx);
+        await generarTarjaSiCorresponde(palletId, usuario?.id, tx);
       }
 
       for (const [palletId, lineas] of gruposExistenteIndustrial) {
@@ -566,7 +566,7 @@ export async function actualizarIngresoFrutaAction(
             estado: nuevaCantidad >= CAPACIDAD_MAXIMA_BANDEJAS_POR_PALLET ? "CERRADO" : "ABIERTO",
           },
         });
-        await generarTarjaIndustrialSiCorresponde(palletId, tx);
+        await generarTarjaIndustrialSiCorresponde(palletId, usuario?.id, tx);
       }
 
       // 5. Crear las líneas nuevas y actualizar la cabecera del ingreso.

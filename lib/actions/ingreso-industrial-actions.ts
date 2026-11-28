@@ -253,7 +253,7 @@ export async function crearIngresoIndustrialAction(data: IngresoIndustrialInput)
             creadoPorId: usuario?.id,
           },
         });
-        await generarTarjaIndustrialSiCorresponde(nuevoPallet.id, tx);
+        await generarTarjaIndustrialSiCorresponde(nuevoPallet.id, usuario?.id, tx);
         tempIdAPalletId.set(tempId, nuevoPallet.id);
       }
 
@@ -271,7 +271,7 @@ export async function crearIngresoIndustrialAction(data: IngresoIndustrialInput)
             estado: nuevaCantidad >= CAPACIDAD_MAXIMA_BANDEJAS_POR_PALLET ? "CERRADO" : "ABIERTO",
           },
         });
-        await generarTarjaIndustrialSiCorresponde(palletId, tx);
+        await generarTarjaIndustrialSiCorresponde(palletId, usuario?.id, tx);
       }
 
       return tx.ingresoIndustrial.create({
@@ -403,7 +403,7 @@ export async function actualizarIngresoIndustrialAction(
             creadoPorId: usuario?.id,
           },
         });
-        await generarTarjaIndustrialSiCorresponde(nuevoPallet.id, tx);
+        await generarTarjaIndustrialSiCorresponde(nuevoPallet.id, usuario?.id, tx);
         tempIdAPalletId.set(tempId, nuevoPallet.id);
       }
 
@@ -421,7 +421,7 @@ export async function actualizarIngresoIndustrialAction(
             estado: nuevaCantidad >= CAPACIDAD_MAXIMA_BANDEJAS_POR_PALLET ? "CERRADO" : "ABIERTO",
           },
         });
-        await generarTarjaIndustrialSiCorresponde(palletId, tx);
+        await generarTarjaIndustrialSiCorresponde(palletId, usuario?.id, tx);
       }
 
       // 5. Crear las líneas nuevas y actualizar la cabecera del ingreso.
