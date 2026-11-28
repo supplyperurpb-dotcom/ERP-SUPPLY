@@ -386,7 +386,7 @@ function ResumenVariedadModuloTabla({
           </TableHead>
           <TableHead numeric className={cn("bg-muted/40", CELDA_RESUMEN)} style={{ color: COLOR_APROVECHABLE }}>
             <span className="sm:hidden">APROV.</span>
-            <span className="hidden sm:inline">Aprov.</span>
+            <span className="hidden sm:inline">Aprovechable</span>
           </TableHead>
           <TableHead numeric className={cn("bg-muted/40", CELDA_RESUMEN)} style={{ color: COLOR_NACIONAL }}>
             <span className="sm:hidden">NAC.</span>
@@ -425,7 +425,7 @@ function ResumenVariedadModuloTabla({
         <TableRow className="bg-emerald-50 font-semibold">
           <TableCell colSpan={2} className={CELDA_RESUMEN}>
             <span className="sm:hidden">TOTAL</span>
-            <span className="hidden sm:inline">TOTAL GENERAL</span>
+            <span className="hidden sm:inline">Total</span>
           </TableCell>
           <CeldaKgPorcentaje kg={materiaPrima.kgAprovechable} pct={materiaPrima.pctAprovechable} color={COLOR_APROVECHABLE} />
           <CeldaKgPorcentaje kg={materiaPrima.kgNacionalCampo} pct={materiaPrima.pctNacionalCampo} color={COLOR_NACIONAL} />
