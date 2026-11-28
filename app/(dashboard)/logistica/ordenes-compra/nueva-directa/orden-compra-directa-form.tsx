@@ -21,6 +21,7 @@ import {
   IGV_TASA,
   LUGARES_ENTREGA,
   NOMBRE_ORDEN,
+  UNIDADES_MEDIDA_SERVICIO,
   type CategoriaCompraCodigo,
   type TipoOrdenCodigo,
 } from "@/lib/constants/compras";
@@ -163,6 +164,10 @@ export function OrdenCompraDirectaForm({
         toast.error(`Describe el detalle del servicio de ${f.codigo}`);
         return;
       }
+      if (categoria === "SERVICIO" && !f.unidadMedida.trim()) {
+        toast.error(`Selecciona la unidad de medida de ${f.codigo}`);
+        return;
+      }
     }
     // El Programa de Entregas es solo para Compras (pedido explícito,
     // 2026-11-27): una orden de Servicio se guarda directo, sin ese paso.
@@ -205,6 +210,7 @@ export function OrdenCompraDirectaForm({
           centroCosto: f.centroCosto,
           campo: f.campo,
           descripcion: f.descripcion,
+          unidadMedida: f.unidadMedida,
           entregas: (entregasPorItem[String(index)] ?? [])
             .filter((e) => Number(e.cantidad) > 0 && e.fechaTentativa)
             .map((e) => ({
@@ -383,6 +389,7 @@ export function OrdenCompraDirectaForm({
                     <TableHead className="min-w-[220px]">Descripción del servicio</TableHead>
                   )}
                   <TableHead className="w-24">Cantidad</TableHead>
+                  {categoria === "SERVICIO" && <TableHead className="w-36">Unidad de medida</TableHead>}
                   <TableHead className="w-28">Precio unitario</TableHead>
                   <TableHead className="w-16">Gravado</TableHead>
                   <TableHead className="w-44">Centro de costo</TableHead>
@@ -424,6 +431,22 @@ export function OrdenCompraDirectaForm({
                     <TableCell className="align-top">
                       <NumberInput value={fila.cantidad} onChange={(v) => actualizarFila(index, { cantidad: v })} />
                     </TableCell>
+                    {categoria === "SERVICIO" && (
+                      <TableCell className="align-top">
+                        <Select value={fila.unidadMedida} onValueChange={(v) => actualizarFila(index, { unidadMedida: v })}>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Selecciona..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {UNIDADES_MEDIDA_SERVICIO.map((u) => (
+                              <SelectItem key={u} value={u}>
+                                {u}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </TableCell>
+                    )}
                     <TableCell className="align-top">
                       <NumberInput
                         value={fila.precioUnitario}

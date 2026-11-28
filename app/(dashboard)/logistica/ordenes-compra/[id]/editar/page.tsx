@@ -94,6 +94,7 @@ export default async function EditarOrdenCompraPage({ params }: { params: Promis
                 descripcion: item.descripcion ?? "",
                 centroCosto: item.centroCosto,
                 campo: item.campo ?? "",
+                unidadMedida: item.unidadMedida ?? item.sku.unidadMedida,
               },
             ])
           ),

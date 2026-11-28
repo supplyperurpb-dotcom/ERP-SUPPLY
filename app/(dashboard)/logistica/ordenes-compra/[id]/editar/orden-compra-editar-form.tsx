@@ -17,7 +17,14 @@ import { ProveedorSelectCombobox, type ProveedorOpcionSelect } from "@/component
 import { useConfirm } from "@/components/shared/confirm-dialog-provider";
 import { SkuCombobox, type SkuOpcionCombobox } from "@/components/shared/sku-combobox";
 import { formatMoneda } from "@/lib/utils";
-import { IGV_TASA, LUGARES_ENTREGA, NOMBRE_ORDEN, NOMBRE_SOLICITUD, type CategoriaCompraCodigo } from "@/lib/constants/compras";
+import {
+  IGV_TASA,
+  LUGARES_ENTREGA,
+  NOMBRE_ORDEN,
+  NOMBRE_SOLICITUD,
+  UNIDADES_MEDIDA_SERVICIO,
+  type CategoriaCompraCodigo,
+} from "@/lib/constants/compras";
 import { MONEDAS } from "@/lib/constants/moneda";
 import { editarOrdenCompraAction } from "@/lib/actions/orden-compra-actions";
 import type { SolicitudConPendientes } from "@/lib/compras";
@@ -43,6 +50,9 @@ type FilaEditable = {
   // solicitud y no se mandan al guardar — ver el render de esta fila.
   centroCosto: string;
   campo: string;
+  // Solo para categoría Servicio, en una orden Directa (pedido explícito,
+  // 2026-11-28) — ver UNIDADES_MEDIDA_SERVICIO.
+  unidadMedida: string;
 };
 
 type SkuOpcion = SkuOpcionCombobox & { categoria: string };
@@ -61,6 +71,7 @@ type FilaNueva = {
   descripcionServicio: string;
   centroCosto: string;
   campo: string;
+  unidadMedida: string;
   solicitudPedidoItemId?: string;
   cantidadPendiente?: number;
 };
@@ -77,6 +88,7 @@ function nuevaFilaDesdeSku(sku: SkuOpcion, centroCostoInicial: string, campoInic
     descripcionServicio: "",
     centroCosto: centroCostoInicial,
     campo: campoInicial,
+    unidadMedida: sku.unidadMedida,
   };
 }
 
@@ -218,6 +230,7 @@ export function OrdenCompraEditarForm({
         descripcionServicio: item.descripcionServicio ?? "",
         centroCosto: item.centroCosto,
         campo: item.campo ?? "",
+        unidadMedida: item.unidadMedida,
         solicitudPedidoItemId: item.id,
         cantidadPendiente: item.cantidadPendiente,
       },
@@ -281,6 +294,10 @@ export function OrdenCompraEditarForm({
         toast.error(`Describe el detalle del servicio de ${f.codigo}`);
         return;
       }
+      if (categoria === "SERVICIO" && esDirecta && !f.unidadMedida.trim()) {
+        toast.error(`Selecciona la unidad de medida de ${f.codigo}`);
+        return;
+      }
     }
     // El Programa de Entregas es solo para Compras (pedido explícito,
     // 2026-11-27): una orden de Servicio se guarda directo, sin ese paso.
@@ -336,6 +353,7 @@ export function OrdenCompraEditarForm({
               // original, así que mandarlos no cambia nada ahí.
               centroCosto: fila.centroCosto,
               campo: fila.campo || undefined,
+              unidadMedida: fila.unidadMedida || undefined,
               entregas: (entregasPorItem[item.id] ?? [])
                 .filter((e) => Number(e.cantidad) > 0 && e.fechaTentativa)
                 .map((e) => ({
@@ -353,6 +371,7 @@ export function OrdenCompraEditarForm({
             precioUnitario: Number(f.precioUnitario),
             gravado: f.gravado,
             descripcion: f.descripcionServicio,
+            unidadMedida: f.unidadMedida || undefined,
             entregas: (entregasPorItem[f.tempId] ?? [])
               .filter((e) => Number(e.cantidad) > 0 && e.fechaTentativa)
               .map((e) => ({
@@ -488,6 +507,7 @@ export function OrdenCompraEditarForm({
                   <TableHead>Centro de costo</TableHead>
                   <TableHead>Campo</TableHead>
                   <TableHead className="w-24">Cantidad</TableHead>
+                  {categoria === "SERVICIO" && <TableHead className="w-36">Unidad de medida</TableHead>}
                   <TableHead className="w-28">Precio unitario</TableHead>
                   <TableHead className="w-16">Gravado</TableHead>
                   <TableHead className="text-right w-24">Subtotal</TableHead>
@@ -549,6 +569,26 @@ export function OrdenCompraEditarForm({
                       <TableCell className="align-top">
                         <NumberInput value={fila.cantidad} onChange={(v) => actualizarFila(item.id, { cantidad: v })} />
                       </TableCell>
+                      {categoria === "SERVICIO" && (
+                        <TableCell className="align-top">
+                          {esDirecta ? (
+                            <Select value={fila.unidadMedida} onValueChange={(v) => actualizarFila(item.id, { unidadMedida: v })}>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Selecciona..." />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {UNIDADES_MEDIDA_SERVICIO.map((u) => (
+                                  <SelectItem key={u} value={u}>
+                                    {u}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          ) : (
+                            fila.unidadMedida || "—"
+                          )}
+                        </TableCell>
+                      )}
                       <TableCell className="align-top">
                         <NumberInput value={fila.precioUnitario} onChange={(v) => actualizarFila(item.id, { precioUnitario: v })} />
                       </TableCell>
@@ -592,7 +632,12 @@ export function OrdenCompraEditarForm({
                           skus={skusDeCategoria}
                           value={f.skuId}
                           onSelect={(sku) =>
-                            actualizarFilaNueva(f.tempId, { skuId: sku.id, codigo: sku.codigo, descripcion: sku.descripcion })
+                            actualizarFilaNueva(f.tempId, {
+                              skuId: sku.id,
+                              codigo: sku.codigo,
+                              descripcion: sku.descripcion,
+                              unidadMedida: sku.unidadMedida,
+                            })
                           }
                         />
                       ) : (
@@ -650,6 +695,26 @@ export function OrdenCompraEditarForm({
                         <p className="mt-1 text-xs text-muted-foreground">Pendiente: {f.cantidadPendiente}</p>
                       )}
                     </TableCell>
+                    {categoria === "SERVICIO" && (
+                      <TableCell className="align-top">
+                        {esDirecta ? (
+                          <Select value={f.unidadMedida} onValueChange={(v) => actualizarFilaNueva(f.tempId, { unidadMedida: v })}>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Selecciona..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {UNIDADES_MEDIDA_SERVICIO.map((u) => (
+                                <SelectItem key={u} value={u}>
+                                  {u}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        ) : (
+                          f.unidadMedida || "—"
+                        )}
+                      </TableCell>
+                    )}
                     <TableCell className="align-top">
                       <NumberInput value={f.precioUnitario} onChange={(v) => actualizarFilaNueva(f.tempId, { precioUnitario: v })} />
                     </TableCell>

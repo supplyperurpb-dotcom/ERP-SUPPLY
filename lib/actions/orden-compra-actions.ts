@@ -402,6 +402,7 @@ export async function crearOrdenCompraDirectaAction(data: OrdenCompraDirectaInpu
             centroCosto: item.centroCosto,
             campo: item.campo || null,
             descripcion: item.descripcion || null,
+            unidadMedida: item.unidadMedida || null,
           },
         });
         // Programa de Entregas: ver mismo comentario en crearOrdenCompraAction.
@@ -776,6 +777,7 @@ export async function editarOrdenCompraAction(id: string, data: EditarOrdenCompr
             // esto no la desvía del centro de costo/campo aprobado.
             ...(item.centroCosto && { centroCosto: item.centroCosto }),
             ...(item.campo !== undefined && { campo: item.campo || null }),
+            ...(item.unidadMedida !== undefined && { unidadMedida: item.unidadMedida || null }),
           },
         });
         // Programa de Entregas (pedido explícito, 2026-11-25): al editar se
@@ -810,6 +812,7 @@ export async function editarOrdenCompraAction(id: string, data: EditarOrdenCompr
             centroCosto: item.centroCosto!,
             campo: item.campo || null,
             descripcion: item.descripcion || null,
+            unidadMedida: item.unidadMedida || null,
           },
         });
         if (item.entregas.length > 0) {

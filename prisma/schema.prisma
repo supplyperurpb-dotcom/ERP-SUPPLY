@@ -1018,6 +1018,11 @@ model OrdenCompraItem {
   // SolicitudPedidoItem.descripcion y se puede seguir editando aquí para
   // afinar el detalle y alcance del servicio.
   descripcion           String?
+  // Unidad de medida real del servicio prestado (pedido explícito,
+  // 2026-11-28): solo se pide/edita en una orden de Servicio Directa — en
+  // una orden con Solped (o de Compra) se sigue usando Sku.unidadMedida tal
+  // cual, null acá. Null en líneas de antes de este campo.
+  unidadMedida          String?
   // "Cerrar posición": pedido explícito -- una línea que no va a recibirse
   // más (no llegará, o ya no se quiere) se marca cerrada en vez de dejarla
   // pendiente para siempre. Mientras esté cerrada, cantidadPendienteIngresoOC

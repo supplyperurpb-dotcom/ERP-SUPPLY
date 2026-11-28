@@ -94,7 +94,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       codigo: item.sku.codigo,
       descripcion: item.descripcion ? `${item.sku.descripcion} — ${item.descripcion}` : item.sku.descripcion,
       cantidad: Number(item.cantidad),
-      unidadMedida: item.sku.unidadMedida,
+      unidadMedida: item.unidadMedida ?? item.sku.unidadMedida,
       precioUnitario: Number(item.precioUnitario),
       gravado: item.gravado,
       subtotal: Number(item.subtotal),

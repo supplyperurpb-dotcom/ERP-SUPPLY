@@ -174,6 +174,12 @@ export const PREFIJO_ORDEN: Record<CategoriaCompraCodigo, string> = {
 // ya se usaba fuera del sistema (ver siguienteNumeroOrden en lib/compras.ts).
 export const CORRELATIVO_INICIAL_ORDEN = 4660;
 
+// Unidad de medida real del servicio prestado en una línea de Orden de
+// Servicio Directa (pedido explícito, 2026-11-28) — el Sku de Servicio
+// siempre queda en "UND" (solo agrupa), esto permite describir la unidad
+// real de cada línea puntual (p. ej. metros lineales de manga plástica).
+export const UNIDADES_MEDIDA_SERVICIO = ["M", "M2", "M3", "M. LINEAL", "KM", "HA", "HR", "KG", "TN", "UND", "DIA"] as const;
+
 export const NOMBRE_SOLICITUD: Record<CategoriaCompraCodigo, string> = {
   COMPRA: "Solicitud de compra",
   SERVICIO: "Solicitud de servicio",

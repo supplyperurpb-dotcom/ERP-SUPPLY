@@ -469,7 +469,7 @@ export default async function OrdenCompraDetallePage({ params }: { params: Promi
                     <TableCell>{nombreArea(item.centroCosto)}</TableCell>
                     <TableCell>{item.campo ?? "—"}</TableCell>
                     <TableCell className="text-right">
-                      {formatCantidad(Number(item.cantidad))} {item.sku.unidadMedida}
+                      {formatCantidad(Number(item.cantidad))} {item.unidadMedida ?? item.sku.unidadMedida}
                     </TableCell>
                     <TableCell className="text-right">{formatMoneda(item.precioUnitario.toString(), orden.moneda)}</TableCell>
                     <TableCell>{item.gravado ? "Sí" : "No"}</TableCell>

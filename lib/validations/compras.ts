@@ -207,6 +207,11 @@ const itemOrdenCompraEditSchema = z.object({
   precioUnitario: z.coerce.number().min(0, "El precio unitario no puede ser negativo"),
   gravado: z.coerce.boolean().default(true),
   descripcion: z.string().max(500).optional().or(z.literal("")),
+  // Solo para categoría Servicio, en una orden Directa (ver
+  // UNIDADES_MEDIDA_SERVICIO) — no se exige acá a nivel de schema (esta
+  // orden puede ser "con Solped", donde no aplica); el formulario solo la
+  // muestra cuando corresponde.
+  unidadMedida: z.string().optional().or(z.literal("")),
   // Programa de Entregas (pedido explícito, 2026-11-25): al editar, el
   // usuario pasa por el mismo paso y reemplaza el programa completo de
   // cada línea (ver editarOrdenCompraAction) — no se "parchea" entrega por
@@ -263,6 +268,9 @@ const itemOrdenCompraDirectaSchema = z.object({
   // solicitud de pedido y no se vuelve a pedir acá.
   campo: z.string().trim().min(1, "Selecciona el campo"),
   descripcion: z.string().max(500).optional().or(z.literal("")),
+  // Solo para categoría Servicio: unidad de medida real de esta línea (ver
+  // UNIDADES_MEDIDA_SERVICIO) — obligatoria ahí, ver superRefine abajo.
+  unidadMedida: z.string().optional().or(z.literal("")),
   entregas: z.array(entregaProgramadaSchema).default([]),
 });
 
@@ -302,6 +310,13 @@ export const ordenCompraDirectaSchema = z
           code: z.ZodIssueCode.custom,
           message: "Describe el detalle del servicio",
           path: ["items", i, "descripcion"],
+        });
+      }
+      if (!item.unidadMedida?.trim()) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Selecciona la unidad de medida",
+          path: ["items", i, "unidadMedida"],
         });
       }
     });
