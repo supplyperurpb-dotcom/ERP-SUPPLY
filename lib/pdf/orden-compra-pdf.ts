@@ -332,26 +332,23 @@ export async function generarOrdenCompraPdf({
   };
   filaTotal("SUB TOTAL", subtotal);
   filaTotal(`IMPUESTOS I.G.V. (${Math.round(IGV_TASA * 100)}%)`, igv);
-  // Se guarda la altura exacta en la que se va a dibujar la fila TOTAL —
-  // el Comentario arranca justo en esa misma línea (pedido explícito), en
-  // el espacio libre a la izquierda de la columna de totales.
-  const yComentario = y;
   filaTotal("TOTAL", montoTotal, true);
   y -= 16;
 
   // ---------------------------------------------------------------------
-  // Comentario — alineado con la línea del TOTAL, no debajo de él.
+  // Comentario — debajo de Totales (pedido explícito, 2026-11-29: ya no
+  // alineado con la fila del Total, sino como párrafo aparte de ancho
+  // completo, igual que antes de moverlo abajo del detalle de productos).
   // ---------------------------------------------------------------------
   if (observaciones) {
-    const etiqueta = "Comentario: ";
-    const anchoEtiqueta = bold.widthOfTextAtSize(etiqueta, 8);
-    const anchoComentario = xLabelTotal - MARGEN_X - 10 - anchoEtiqueta;
-    page.drawText(etiqueta, { x: MARGEN_X, y: yComentario, size: 8, font: bold, color: NEGRO });
-    let yLineaComentario = yComentario;
-    envolverTextoPx(observaciones, regular, 8, anchoComentario).forEach((linea, i) => {
-      page.drawText(linea, { x: i === 0 ? MARGEN_X + anchoEtiqueta : MARGEN_X, y: yLineaComentario, size: 8, font: regular, color: NEGRO });
-      yLineaComentario -= 11;
-    });
+    if (y < MARGEN_INFERIOR + 40) nuevaPagina();
+    page.drawText("Comentario:", { x: MARGEN_X, y, size: 8, font: bold, color: NEGRO });
+    y -= 12;
+    for (const linea of partirTexto(observaciones, 105)) {
+      page.drawText(linea, { x: MARGEN_X, y, size: 8, font: regular, color: NEGRO });
+      y -= 11;
+    }
+    y -= 4;
   }
 
   // ---------------------------------------------------------------------
@@ -373,15 +370,17 @@ export async function generarOrdenCompraPdf({
   }
 
   // ---------------------------------------------------------------------
-  // Condiciones de facturación (solo compras físicas) — nota corta
-  // ANCLADA AL PIE de esta misma hoja (pedido explícito, reinstalado
-  // 2026-11-29: se había quitado al agregar la hoja completa de Términos
-  // y Condiciones de más abajo, pero también debe seguir apareciendo acá,
-  // en el pie de la primera hoja). Se mide su altura exacta primero
-  // (dibujar=false) y luego se dibuja ya sabiendo desde dónde arrancar
-  // para que la última línea quede a PIE_MARGEN del borde inferior.
+  // Condiciones de facturación — nota corta ANCLADA AL PIE de esta misma
+  // hoja (pedido explícito, reinstalado 2026-11-29: se había quitado al
+  // agregar la hoja completa de Términos y Condiciones de más abajo, pero
+  // también debe seguir apareciendo acá, en el pie de la primera hoja).
+  // Ahora también para Orden de Servicio (antes solo compras físicas), con
+  // el texto adaptado (sin los puntos que no aplican a un servicio: FT/HS/
+  // Certificado de metales pesados, vida útil). Se mide su altura exacta
+  // primero (dibujar=false) y luego se dibuja ya sabiendo desde dónde
+  // arrancar para que la última línea quede a PIE_MARGEN del borde inferior.
   // ---------------------------------------------------------------------
-  if (categoriaEsCompra) {
+  {
     const bloqueCondiciones = (yInicio: number | null): number => {
       let yLocal = yInicio ?? 0;
       const dibujar = yInicio !== null;
@@ -404,18 +403,26 @@ export async function generarOrdenCompraPdf({
 
       parrafo("Las facturas solo deben ser enviadas al siguiente correo facturas.peru@berry.net adjuntando:");
       yLocal -= 3;
-      bullet("Factura electrónica en PDF y archivo XML");
-      bullet("Orden de Compra");
-      bullet("Guía de Remisión firmada y sellada por almacén de RPB");
+      if (categoriaEsCompra) {
+        bullet("Factura electrónica en PDF y archivo XML");
+        bullet("Orden de Compra");
+        bullet("Guía de Remisión firmada y sellada por almacén de RPB");
+      } else {
+        bullet("Factura electrónica en PDF y archivo XML");
+        bullet("Orden de Servicio");
+        bullet("Acta de conformidad / informe / resultado de análisis firmado por el encargado del área");
+      }
       yLocal -= 3;
       parrafo("Para facturar deben referenciar el número de orden de compra u orden de servicio emitido por RPB.");
-      yLocal -= 3;
-      parrafo("No se recepcionarán productos sin Orden de Compra, FT, HS y Certificado de metales pesados.");
-      yLocal -= 3;
-      parrafo(
-        "No se aceptarán productos cuyo periodo de vida útil desde la fecha de recepción a la fecha de vencimiento sea menor a 18 meses.",
-        true
-      );
+      if (categoriaEsCompra) {
+        yLocal -= 3;
+        parrafo("No se recepcionarán productos sin Orden de Compra, FT, HS y Certificado de metales pesados.");
+        yLocal -= 3;
+        parrafo(
+          "No se aceptarán productos cuyo periodo de vida útil desde la fecha de recepción a la fecha de vencimiento sea menor a 18 meses.",
+          true
+        );
+      }
       return (yInicio ?? 0) - yLocal;
     };
 
