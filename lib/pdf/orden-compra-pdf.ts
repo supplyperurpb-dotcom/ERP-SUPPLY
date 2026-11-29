@@ -270,6 +270,11 @@ export async function generarOrdenCompraPdf({
 
   dibujarEncabezadoTabla();
 
+  // Y de la línea gris que cierra la última fila de la tabla — la línea de
+  // Totales se dibuja exactamente ahí (pedido explícito, 2026-11-29: sin
+  // espacio entre ambas), no con el margen que tenían antes.
+  let yLineaTabla = y;
+
   lineas.forEach((linea, idx) => {
     // La descripción puede traer el detalle de un servicio (más larga que
     // un nombre de producto), así que se envuelve en varias líneas en vez
@@ -287,23 +292,24 @@ export async function generarOrdenCompraPdf({
     drawTextRight(moneyFmt(linea.precioUnitario), COL.subtotal - 4, y, 7, regular);
     drawTextRight(moneyFmt(linea.subtotal), ANCHO_PAGINA - MARGEN_X - 2, y, 7, regular);
     y -= alturaFila;
+    const yLineaSeparadora = y + 3;
     page.drawLine({
-      start: { x: MARGEN_X, y: y + 3 },
-      end: { x: ANCHO_PAGINA - MARGEN_X, y: y + 3 },
+      start: { x: MARGEN_X, y: yLineaSeparadora },
+      end: { x: ANCHO_PAGINA - MARGEN_X, y: yLineaSeparadora },
       thickness: 0.3,
       color: GRIS_CLARO,
     });
+    yLineaTabla = yLineaSeparadora;
     y -= 5;
   });
 
-  y -= 8;
-
   // ---------------------------------------------------------------------
   // Totales — pedido explícito (2026-11-29): van pegados abajo del detalle
-  // de productos, ya no después del Comentario.
+  // de productos, ya no después del Comentario, y la línea de arriba
+  // coincide exactamente con la que cierra el último ítem (sin espacio).
   // ---------------------------------------------------------------------
+  y = yLineaTabla;
   if (y < MARGEN_INFERIOR + 95) nuevaPagina();
-  y -= 4;
   page.drawLine({
     start: { x: ANCHO_PAGINA - MARGEN_X - 230, y },
     end: { x: ANCHO_PAGINA - MARGEN_X, y },
@@ -367,13 +373,60 @@ export async function generarOrdenCompraPdf({
   }
 
   // ---------------------------------------------------------------------
-  // Condiciones de facturación y recepción (solo compras físicas) —
-  // pedido explícito: SIEMPRE pegadas al pie de la página en la que
-  // terminen cayendo, sin importar cuánto contenido haya arriba. Se mide
-  // su altura exacta primero (dibujar=false) y luego se dibuja ya
-  // sabiendo desde dónde arrancar para que la última línea quede a
-  // PIE_MARGEN del borde inferior.
+  // Condiciones de facturación (solo compras físicas) — nota corta
+  // ANCLADA AL PIE de esta misma hoja (pedido explícito, reinstalado
+  // 2026-11-29: se había quitado al agregar la hoja completa de Términos
+  // y Condiciones de más abajo, pero también debe seguir apareciendo acá,
+  // en el pie de la primera hoja). Se mide su altura exacta primero
+  // (dibujar=false) y luego se dibuja ya sabiendo desde dónde arrancar
+  // para que la última línea quede a PIE_MARGEN del borde inferior.
   // ---------------------------------------------------------------------
+  if (categoriaEsCompra) {
+    const bloqueCondiciones = (yInicio: number | null): number => {
+      let yLocal = yInicio ?? 0;
+      const dibujar = yInicio !== null;
+      const linea = (texto: string, x: number, font: PDFFont) => {
+        if (dibujar) page.drawText(texto, { x, y: yLocal, size: 8, font, color: NEGRO });
+        yLocal -= 11;
+      };
+      const parrafo = (texto: string, negrita = false) => {
+        for (const l of envolverTextoPx(texto, negrita ? bold : regular, 8, ANCHO_TABLA)) {
+          linea(l, MARGEN_X, negrita ? bold : regular);
+        }
+      };
+      const bullet = (texto: string) => {
+        const lineasTexto = envolverTextoPx(texto, regular, 8, ANCHO_TABLA - 24);
+        lineasTexto.forEach((l, i) => {
+          if (i === 0 && dibujar) page.drawText("•", { x: MARGEN_X + 6, y: yLocal, size: 8, font: regular, color: NEGRO });
+          linea(l, MARGEN_X + 18, regular);
+        });
+      };
+
+      parrafo("Las facturas solo deben ser enviadas al siguiente correo facturas.peru@berry.net adjuntando:");
+      yLocal -= 3;
+      bullet("Factura electrónica en PDF y archivo XML");
+      bullet("Orden de Compra");
+      bullet("Guía de Remisión firmada y sellada por almacén de RPB");
+      yLocal -= 3;
+      parrafo("Para facturar deben referenciar el número de orden de compra u orden de servicio emitido por RPB.");
+      yLocal -= 3;
+      parrafo("No se recepcionarán productos sin Orden de Compra, FT, HS y Certificado de metales pesados.");
+      yLocal -= 3;
+      parrafo(
+        "No se aceptarán productos cuyo periodo de vida útil desde la fecha de recepción a la fecha de vencimiento sea menor a 18 meses.",
+        true
+      );
+      return (yInicio ?? 0) - yLocal;
+    };
+
+    const PIE_MARGEN = 30;
+    const alturaCondiciones = bloqueCondiciones(null);
+    const yAnclado = PIE_MARGEN + alturaCondiciones;
+    if (y < yAnclado) nuevaPagina();
+    y = yAnclado;
+    bloqueCondiciones(y);
+  }
+
   // Términos y condiciones: hoja completa aparte (pedido explícito,
   // 2026-11-26), igual para OC y OS — siempre en la hoja siguiente a
   // donde termina el detalle de arriba, nunca compartiendo página con él.
