@@ -299,21 +299,8 @@ export async function generarOrdenCompraPdf({
   y -= 8;
 
   // ---------------------------------------------------------------------
-  // Comentario.
-  // ---------------------------------------------------------------------
-  if (observaciones) {
-    if (y < MARGEN_INFERIOR + 40) nuevaPagina();
-    page.drawText("Comentario", { x: MARGEN_X, y, size: 8, font: bold, color: NEGRO });
-    y -= 12;
-    for (const linea of partirTexto(observaciones, 105)) {
-      page.drawText(linea, { x: MARGEN_X, y, size: 8, font: regular, color: NEGRO });
-      y -= 11;
-    }
-    y -= 4;
-  }
-
-  // ---------------------------------------------------------------------
-  // Totales.
+  // Totales — pedido explícito (2026-11-29): van pegados abajo del detalle
+  // de productos, ya no después del Comentario.
   // ---------------------------------------------------------------------
   if (y < MARGEN_INFERIOR + 95) nuevaPagina();
   y -= 4;
@@ -339,8 +326,27 @@ export async function generarOrdenCompraPdf({
   };
   filaTotal("SUB TOTAL", subtotal);
   filaTotal(`IMPUESTOS I.G.V. (${Math.round(IGV_TASA * 100)}%)`, igv);
+  // Se guarda la altura exacta en la que se va a dibujar la fila TOTAL —
+  // el Comentario arranca justo en esa misma línea (pedido explícito), en
+  // el espacio libre a la izquierda de la columna de totales.
+  const yComentario = y;
   filaTotal("TOTAL", montoTotal, true);
   y -= 16;
+
+  // ---------------------------------------------------------------------
+  // Comentario — alineado con la línea del TOTAL, no debajo de él.
+  // ---------------------------------------------------------------------
+  if (observaciones) {
+    const etiqueta = "Comentario: ";
+    const anchoEtiqueta = bold.widthOfTextAtSize(etiqueta, 8);
+    const anchoComentario = xLabelTotal - MARGEN_X - 10 - anchoEtiqueta;
+    page.drawText(etiqueta, { x: MARGEN_X, y: yComentario, size: 8, font: bold, color: NEGRO });
+    let yLineaComentario = yComentario;
+    envolverTextoPx(observaciones, regular, 8, anchoComentario).forEach((linea, i) => {
+      page.drawText(linea, { x: i === 0 ? MARGEN_X + anchoEtiqueta : MARGEN_X, y: yLineaComentario, size: 8, font: regular, color: NEGRO });
+      yLineaComentario -= 11;
+    });
+  }
 
   // ---------------------------------------------------------------------
   // Pie: usuarios y referencias internas — pegado a continuación del

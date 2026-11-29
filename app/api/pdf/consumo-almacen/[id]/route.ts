@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { descargarArchivo } from "@/lib/storage";
+import { codigoAprobador } from "@/lib/utils";
 import { generarConsumoAlmacenPdf } from "@/lib/pdf/consumo-almacen-pdf";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -32,7 +33,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     horaRetiro: consumo.horaRetiro,
     retiradoPorNombre: consumo.retiradoPor ?? "—",
     retiradoPorDni: consumo.retiradoPorDni,
-    registradoPor: registrador ? `${registrador.nombres} ${registrador.apellidos}` : "—",
+    // Pedido explícito, 2026-11-29: ya no el nombre completo, sino el mismo
+    // código corto usado en el resto del sistema (inicial + primer
+    // apellido, ver codigoAprobador) — "JOSE RUIZ GARCES" -> "JRUIZ".
+    registradoPor: registrador ? codigoAprobador(registrador.nombres, registrador.apellidos) : "—",
     vehiculoPlaca: consumo.vehiculoPlaca,
     horometroKilometraje: consumo.horometroKilometraje ? Number(consumo.horometroKilometraje) : null,
     observaciones: consumo.observaciones,

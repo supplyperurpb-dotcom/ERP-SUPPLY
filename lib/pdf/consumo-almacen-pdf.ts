@@ -264,7 +264,7 @@ export async function generarConsumoAlmacenPdf({
     const anchoCol2 = ANCHO_UTIL - colAncho - 2;
 
     page.drawText("RETIRADO POR", { x: MARGEN, y, size: TAM_LABEL, font: bold, color: GRIS });
-    page.drawText("REGISTRADO POR", { x: MARGEN + colAncho, y, size: TAM_LABEL, font: bold, color: GRIS });
+    page.drawText("DESPACHADO POR", { x: MARGEN + colAncho, y, size: TAM_LABEL, font: bold, color: GRIS });
     y -= GAP_LABEL_VALOR;
 
     const nombreFormateado = formatearNombreInicial(nombreRetirado);
