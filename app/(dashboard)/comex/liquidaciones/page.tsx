@@ -1,4 +1,7 @@
+import Link from "next/link";
+import { BarChart3 } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
+import { Button } from "@/components/ui/button";
 import { prisma } from "@/lib/db/prisma";
 import { LiquidacionesView } from "./liquidaciones-view";
 
@@ -33,7 +36,18 @@ export default async function LiquidacionesPage() {
 
   return (
     <div>
-      <PageHeader titulo="Dashboard de Liquidaciones" descripcion="Exportaciones · solo líneas ya liquidadas" />
+      <PageHeader
+        titulo="Dashboard de Liquidaciones"
+        descripcion="Exportaciones · solo líneas ya liquidadas"
+        acciones={
+          <Button variant="outline" asChild>
+            <Link href="/comex/dashboard-exportaciones">
+              <BarChart3 className="mr-2 h-4 w-4" />
+              Resumen
+            </Link>
+          </Button>
+        }
+      />
       <LiquidacionesView
         filas={filas.map((f) => ({
           dispatchDate: f.dispatchDate,
