@@ -45,17 +45,29 @@ export function SustentosOrdenField({
   async function handleArchivo(clave: string, archivo: File | undefined) {
     if (!archivo) return;
     emitir(slots.map((s) => (s.clave === clave ? { ...s, archivo: "", nombreArchivo: "", subiendo: true } : s)));
-    const formData = new FormData();
-    formData.set("archivo", archivo);
-    const resultado = await subirArchivoSustentoOrdenAction(formData);
-    if (resultado.error || !resultado.path || !resultado.nombreArchivo) {
-      toast.error(resultado.error ?? "No se pudo subir el archivo");
+    try {
+      const formData = new FormData();
+      formData.set("archivo", archivo);
+      const resultado = await subirArchivoSustentoOrdenAction(formData);
+      if (resultado.error || !resultado.path || !resultado.nombreArchivo) {
+        toast.error(resultado.error ?? "No se pudo subir el archivo");
+        emitir(slots.map((s) => (s.clave === clave ? { ...s, subiendo: false } : s)));
+        return;
+      }
+      emitir(
+        slots.map((s) =>
+          s.clave === clave ? { ...s, archivo: resultado.path!, nombreArchivo: resultado.nombreArchivo!, subiendo: false } : s
+        )
+      );
+    } catch (e) {
+      // Pedido explícito (bug reportado, 2026-12-01): sin este catch, un
+      // error no controlado (red caída, archivo que supera el límite de
+      // Server Actions de Next, etc.) dejaba el slot colgado en
+      // "Subiendo..." para siempre, porque nada volvía a poner
+      // subiendo=false.
+      toast.error(e instanceof Error ? e.message : "No se pudo subir el archivo.");
       emitir(slots.map((s) => (s.clave === clave ? { ...s, subiendo: false } : s)));
-      return;
     }
-    emitir(
-      slots.map((s) => (s.clave === clave ? { ...s, archivo: resultado.path!, nombreArchivo: resultado.nombreArchivo!, subiendo: false } : s))
-    );
   }
 
   const haySubiendo = slots.some((s) => s.subiendo);

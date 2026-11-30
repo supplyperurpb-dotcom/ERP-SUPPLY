@@ -124,22 +124,30 @@ function SustentoBorrador({
   function handleArchivoElegido(archivo: File | undefined) {
     if (!archivo) return;
     startTransition(async () => {
-      const formData = new FormData();
-      formData.set("archivo", archivo);
-      const subida = await subirArchivoSustentoAction(formData);
-      if (subida.error || !subida.path || !subida.nombreArchivo) {
-        toast.error(subida.error ?? "No se pudo subir el archivo");
+      try {
+        const formData = new FormData();
+        formData.set("archivo", archivo);
+        const subida = await subirArchivoSustentoAction(formData);
+        if (subida.error || !subida.path || !subida.nombreArchivo) {
+          toast.error(subida.error ?? "No se pudo subir el archivo");
+          return;
+        }
+        const resultado = await agregarSustentoRegistroAvanceAction(registroAvanceId, descripcion, subida.path, subida.nombreArchivo);
+        if (resultado?.error) {
+          toast.error(resultado.error);
+          return;
+        }
+        toast.success("Sustento añadido");
+        onGuardado();
+      } catch (e) {
+        // Pedido explícito (bug reportado, 2026-12-01): sin este catch, un
+        // error no controlado (red caída, archivo que supera el límite de
+        // Server Actions de Next, etc.) dejaba el botón deshabilitado
+        // ("pending") sin avisar nada.
+        toast.error(e instanceof Error ? e.message : "No se pudo subir el archivo.");
+      } finally {
         if (inputArchivoRef.current) inputArchivoRef.current.value = "";
-        return;
       }
-      const resultado = await agregarSustentoRegistroAvanceAction(registroAvanceId, descripcion, subida.path, subida.nombreArchivo);
-      if (resultado?.error) {
-        toast.error(resultado.error);
-        if (inputArchivoRef.current) inputArchivoRef.current.value = "";
-        return;
-      }
-      toast.success("Sustento añadido");
-      onGuardado();
     });
   }
 

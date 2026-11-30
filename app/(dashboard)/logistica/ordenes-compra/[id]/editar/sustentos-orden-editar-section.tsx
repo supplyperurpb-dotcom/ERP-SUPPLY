@@ -54,6 +54,8 @@ export function SustentosOrdenEditarSection({
       }
       toast.success("Sustento añadido");
       router.refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "No se pudo subir el archivo.");
     } finally {
       setSubiendo(false);
       if (inputRef.current) inputRef.current.value = "";
