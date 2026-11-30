@@ -56,14 +56,25 @@ export function DetalleLiquidacionesTabla({ filas }: { filas: FilaDetalleLiquida
     setPagina(1);
   }
 
+  // Subtotal de Impacto y Valor neto (USD) — pedido explícito: sobre todas
+  // las filas filtradas, no solo la página actual.
+  const subtotalImpacto = useMemo(() => filasFiltradas.reduce((acc, f) => acc + f.impactoUsd, 0), [filasFiltradas]);
+  const subtotalValor = useMemo(() => filasFiltradas.reduce((acc, f) => acc + f.valor, 0), [filasFiltradas]);
+
   return (
     <SectionCard
       title="Detalle de liquidaciones"
       actions={
         filasFiltradas.length > 0 && (
-          <p className="text-sm text-muted-foreground">
-            {filasFiltradas.length} liquidación{filasFiltradas.length === 1 ? "" : "es"}
-          </p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+            <span className="text-muted-foreground">
+              {filasFiltradas.length} liquidación{filasFiltradas.length === 1 ? "" : "es"}
+            </span>
+            <span className={cn("font-medium", colorDiferencia(subtotalImpacto))}>
+              Impacto: {formatMoneda(subtotalImpacto, "USD")}
+            </span>
+            <span className="font-medium text-foreground">Valor neto: {formatMoneda(subtotalValor, "USD")}</span>
+          </div>
         )
       }
     >

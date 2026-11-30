@@ -2,27 +2,31 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Package, Anchor, CheckCircle2, Clock, Receipt, Ship, ChevronRight } from "lucide-react";
+import { Receipt, Ship, ChevronRight } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { KPICard } from "@/components/ui/cards/kpi-card";
 import {
   filtrarFacturacion,
   agruparPorDimension,
+  calcularKpis,
+  calcularPorLiquidar,
   calcularParticipacion,
   calcularEvolucionPrecioSemanal,
+  calcularKgPorSemanaYCampo,
+  aplicarProyeccionCierre,
+  calcularCierreProyectado,
   type FilaFacturacion,
+  type Participacion,
 } from "@/lib/facturacion-exportacion";
-import { calcularResumenKg, calcularResumenEconomico } from "@/lib/comex/dashboard-resumen";
-import { PALETA_FACTURADO, PALETA_LIQUIDADO, PALETA_PENDIENTE, PALETA_ARRIBADOS } from "../dashboard-exportaciones/colores";
+import { PALETA_LIQUIDADO, PALETA_ARRIBADOS } from "../dashboard-exportaciones/colores";
+import { KpiCards } from "../dashboard-exportaciones/kpi-cards";
+import { PorLiquidarCard } from "../dashboard-exportaciones/por-liquidar-card";
 import { DimensionBreakdownChart } from "../dashboard-exportaciones/dimension-breakdown-chart";
 import { PremiumConvencionalCard } from "../dashboard-exportaciones/premium-convencional-card";
 import { colorBadgeMercado } from "../liquidaciones/badge-colores";
-import { formatCantidad, formatMoneda } from "@/lib/utils";
 import { EvolucionPreciosSimpleChart } from "./evolucion-precios-simple-chart";
-import { ResumenEconomicoCard } from "./resumen-economico-card";
 
 const TODOS = "__todos__";
 
@@ -34,11 +38,36 @@ export function ResumenView({ filas }: { filas: FilaFacturacion[] }) {
     [filas, mercado]
   );
 
-  const resumenKg = useMemo(() => calcularResumenKg(filasFiltradas), [filasFiltradas]);
-  const resumenEconomico = useMemo(() => calcularResumenEconomico(filasFiltradas), [filasFiltradas]);
+  const kpis = useMemo(() => calcularKpis(filasFiltradas), [filasFiltradas]);
+  const porLiquidar = useMemo(() => calcularPorLiquidar(filasFiltradas), [filasFiltradas]);
   const porMercado = useMemo(() => agruparPorDimension(filasFiltradas, "market"), [filasFiltradas]);
   const participacionTipo = useMemo(() => calcularParticipacion(filasFiltradas, "type"), [filasFiltradas]);
   const evolucionPrecioSemanal = useMemo(() => calcularEvolucionPrecioSemanal(filasFiltradas), [filasFiltradas]);
+
+  // Premium vs Convencional PROYECTADO acumulado a cierre de año (pedido
+  // explícito) — mismo cálculo que "Kg por Semana Según Etiqueta" de
+  // Resumen de Exportaciones/Embarques (semanas reales + proyección de
+  // cierre), solo que acá se arma como Participacion[] para reusar
+  // PremiumConvencionalCard tal cual.
+  const kgPorSemanaTipoBase = useMemo(() => calcularKgPorSemanaYCampo(filasFiltradas, "type"), [filasFiltradas]);
+  const kgPorSemanaTipo = useMemo(
+    () => aplicarProyeccionCierre(kgPorSemanaTipoBase.puntos, kgPorSemanaTipoBase.series),
+    [kgPorSemanaTipoBase]
+  );
+  const cierreProyectado = useMemo(() => calcularCierreProyectado(kgPorSemanaTipo), [kgPorSemanaTipo]);
+  const participacionTipoProyectado = useMemo((): Participacion[] => {
+    if (!cierreProyectado) return [];
+    let premiumKg = 0;
+    let convencionalKg = 0;
+    for (const p of kgPorSemanaTipo) {
+      premiumKg += Number(p.PREMIUM ?? 0);
+      convencionalKg += Number(p.CONVENCIONAL ?? 0);
+    }
+    return [
+      { etiqueta: "PREMIUM", netWeight: premiumKg, participacionPct: cierreProyectado.premiumPct, puCif: null },
+      { etiqueta: "CONVENCIONAL", netWeight: convencionalKg, participacionPct: cierreProyectado.convencionalPct, puCif: null },
+    ];
+  }, [cierreProyectado, kgPorSemanaTipo]);
 
   if (filas.length === 0) {
     return <p className="text-sm text-muted-foreground">Todavía no hay datos importados en Resumen de Exportaciones.</p>;
@@ -67,45 +96,25 @@ export function ResumenView({ filas }: { filas: FilaFacturacion[] }) {
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <KPICard
-          label="Kg Facturados"
-          value={`${formatCantidad(resumenKg.facturadoKg)} Kg`}
-          secondaryLine={formatMoneda(resumenKg.facturadoValor, "USD")}
-          paleta={PALETA_FACTURADO}
-          icon={Package}
-        />
-        <KPICard
-          label="Kg Arribados"
-          value={`${formatCantidad(resumenKg.arribadoKg)} Kg`}
-          secondaryLine={formatMoneda(resumenKg.arribadoValor, "USD")}
-          paleta={PALETA_ARRIBADOS}
-          icon={Anchor}
-        />
-        <KPICard
-          label="Kg Liquidados"
-          value={`${formatCantidad(resumenKg.liquidadoKg)} Kg`}
-          secondaryLine={formatMoneda(resumenKg.liquidadoValor, "USD")}
-          paleta={PALETA_LIQUIDADO}
-          icon={CheckCircle2}
-        />
-        <KPICard
-          label="Kg por Liquidar"
-          value={`${formatCantidad(resumenKg.pendienteKg)} Kg`}
-          secondaryLine={formatMoneda(resumenKg.pendienteValor, "USD")}
-          paleta={PALETA_PENDIENTE}
-          icon={Clock}
-        />
+      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-[1.15fr_1.15fr_1fr_1fr]">
+        <KpiCards kpis={kpis} />
+        <div className="lg:col-span-2">
+          <PorLiquidarCard datos={porLiquidar} />
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <EvolucionPreciosSimpleChart puntos={evolucionPrecioSemanal} />
-        <ResumenEconomicoCard datos={resumenEconomico} />
+        <DimensionBreakdownChart titulo="Distribución por Mercado" filas={porMercado} colorPara={colorBadgeMercado} />
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <PremiumConvencionalCard titulo="Premium vs Convencional" datos={participacionTipo} variante="facturado" />
-        <DimensionBreakdownChart titulo="Distribución por Mercado" filas={porMercado} colorPara={colorBadgeMercado} />
+        <PremiumConvencionalCard
+          titulo="Premium vs Convencional (Proyectado a cierre de año)"
+          datos={participacionTipoProyectado}
+          variante="facturado"
+        />
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
