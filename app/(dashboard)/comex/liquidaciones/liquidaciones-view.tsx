@@ -9,7 +9,7 @@ import {
   calcularLiquidacionPorDimension,
   obtenerDetalleLiquidaciones,
 } from "@/lib/comex/dashboard-liquidaciones";
-import { calcularEvolucionPrecioSemanal, type FilaFacturacion } from "@/lib/facturacion-exportacion";
+import { calcularEvolucionPrecioSemanal, kgLiquidadoValido, type FilaFacturacion } from "@/lib/facturacion-exportacion";
 import { colorBadgeMercado, colorBadgeEtiqueta, colorBadgeFormato } from "./badge-colores";
 import { KpiLiquidacionesCards } from "./kpi-liquidaciones-cards";
 import { LiquidacionDimensionSection } from "./liquidacion-dimension-section";
@@ -22,9 +22,14 @@ export function LiquidacionesView({ filas }: { filas: FilaFacturacion[] }) {
   // Semana de arribo (weekAta) — pedido explícito: solo acota Por mercado/
   // Por etiqueta/Por formato, no los KPIs, ni Por semana, ni el Detalle.
   const [semanaArribo, setSemanaArribo] = useState<number | null>(null);
+  // Solo semanas con algo ya LIQUIDADO (pedido explícito) — una semana con
+  // filas pendientes nada más no aporta nada a Por mercado/etiqueta/formato
+  // (esas tablas solo cuentan kg liquidado) y no debería listarse.
   const semanasArribo = useMemo(
     () =>
-      [...new Set(filas.map((f) => f.weekAta).filter((w): w is number => w !== null))].sort((a, b) => a - b),
+      [...new Set(filas.filter((f) => kgLiquidadoValido(f) > 0).map((f) => f.weekAta).filter((w): w is number => w !== null))].sort(
+        (a, b) => a - b
+      ),
     [filas]
   );
   const filasPorArribo = useMemo(
