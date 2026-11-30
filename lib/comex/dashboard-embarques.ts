@@ -3,9 +3,10 @@
 // el mismo FilaFacturacion/facturacion_exportacion de Resumen de
 // Exportaciones y Liquidaciones (ver lib/facturacion-exportacion.ts) — así
 // los totales de los 3 dashboards de COMEX siempre cuadran entre sí. Por
-// eso "Contenedores" y "Vuelos" se definen como conteo de PO despachadas
-// por transportMode (pedido explícito), no como un conteo real de
-// contenedores/vuelos (ese dato no vive en facturacion_exportacion).
+// eso "# Embarques Marítimos"/"# Embarques Aéreos" se definen como conteo
+// de PO despachadas por transportMode (pedido explícito), no como un
+// conteo real de contenedores/vuelos (ese dato no vive en
+// facturacion_exportacion).
 //
 // El Detalle de embarques sí necesita Naviera/Contenedor/BL/ETD/ETA/ATA,
 // que tampoco viven en facturacion_exportacion — esos campos solo existen
@@ -14,30 +15,69 @@
 // los saca de ahí; se cruzan por PO en el Server Component (page.tsx), ya
 // que HistoricalBilling es una tabla aparte.
 
-import type { FilaFacturacion } from "@/lib/facturacion-exportacion";
+import { valorPonderado, type FilaFacturacion } from "@/lib/facturacion-exportacion";
 
 export type KpisEmbarques = {
   /** Total neto embarcado (netWeight), sin importar si ya se liquidó. */
   kgEmbarcado: number;
-  /** PO distintas con transportMode MARITIMO (pedido explícito: "cantidad de PO marítimas despachadas"). */
-  contenedores: number;
-  /** PO distintas con transportMode AEREO (pedido explícito: "cantidad de PO despachadas vía aérea"). */
-  vuelos: number;
-  /** PO distintas con statusEmbarque EN TRANSITO. */
-  enTransito: number;
+  /** Pedido explícito: TODA la valorización de Embarques es ponderada —
+   * cada línea aporta su valor liquidado si ya está LIQUIDADO, o su valor
+   * facturado si todavía no (ver valorPonderado). */
+  valorEmbarcado: number;
+  /** PO distintas con transportMode MARITIMO ("# Embarques Marítimos", pedido explícito). */
+  embarquesMaritimos: number;
+  /** PO distintas con transportMode AEREO ("# Embarques Aéreos", pedido explícito). */
+  embarquesAereos: number;
+  arribadoKg: number;
+  arribadoValor: number;
+  enTransitoKg: number;
+  enTransitoValor: number;
 };
 
 export function calcularKpisEmbarques(filas: FilaFacturacion[]): KpisEmbarques {
-  const kgEmbarcado = filas.reduce((acc, f) => acc + f.netWeight, 0);
   const posMaritimas = new Set(filas.filter((f) => f.transportMode === "MARITIMO").map((f) => f.po));
   const posAereas = new Set(filas.filter((f) => f.transportMode === "AEREO").map((f) => f.po));
-  const posEnTransito = new Set(filas.filter((f) => f.statusEmbarque === "EN TRANSITO").map((f) => f.po));
+  const arribadas = filas.filter((f) => f.statusEmbarque === "ARRIBADO");
+  const enTransito = filas.filter((f) => f.statusEmbarque === "EN TRANSITO");
   return {
-    kgEmbarcado,
-    contenedores: posMaritimas.size,
-    vuelos: posAereas.size,
-    enTransito: posEnTransito.size,
+    kgEmbarcado: filas.reduce((acc, f) => acc + f.netWeight, 0),
+    valorEmbarcado: filas.reduce((acc, f) => acc + valorPonderado(f), 0),
+    embarquesMaritimos: posMaritimas.size,
+    embarquesAereos: posAereas.size,
+    arribadoKg: arribadas.reduce((acc, f) => acc + f.netWeight, 0),
+    arribadoValor: arribadas.reduce((acc, f) => acc + valorPonderado(f), 0),
+    enTransitoKg: enTransito.reduce((acc, f) => acc + f.netWeight, 0),
+    enTransitoValor: enTransito.reduce((acc, f) => acc + valorPonderado(f), 0),
   };
+}
+
+export type CampoEmbarqueDimension = "market" | "label" | "format" | "variety";
+
+export type FilaEmbarqueDimension = {
+  etiqueta: string;
+  kg: number;
+  /** Ponderado: liquidado si ya liquidó, facturado si no (ver valorPonderado). */
+  valor: number;
+  /** valor/kg de esta etiqueta, null si no tiene kg. */
+  puPonderado: number | null;
+};
+
+// Igual idea que agruparPorDimension (lib/facturacion-exportacion.ts), pero
+// con valor PONDERADO en vez de puramente facturado — pedido explícito:
+// "toda la valorización en Embarques es ponderada". Usado por las pestañas
+// Por mercado/etiqueta/formato/variedad.
+export function calcularEmbarquePorDimension(filas: FilaFacturacion[], campo: CampoEmbarqueDimension): FilaEmbarqueDimension[] {
+  const mapa = new Map<string, { kg: number; valor: number }>();
+  for (const f of filas) {
+    const etiqueta = f[campo];
+    const actual = mapa.get(etiqueta) ?? { kg: 0, valor: 0 };
+    actual.kg += f.netWeight;
+    actual.valor += valorPonderado(f);
+    mapa.set(etiqueta, actual);
+  }
+  return [...mapa.entries()]
+    .map(([etiqueta, t]) => ({ etiqueta, kg: t.kg, valor: t.valor, puPonderado: t.kg > 0 ? t.valor / t.kg : null }))
+    .sort((a, b) => b.kg - a.kg);
 }
 
 export type LogisticaEmbarque = {

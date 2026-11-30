@@ -3,94 +3,68 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { formatMoneda, formatCantidad } from "@/lib/utils";
 import { DimensionBreakdownChart } from "../dashboard-exportaciones/dimension-breakdown-chart";
 import { ValorBadge } from "../liquidaciones/valor-badge";
-import type { FilaDimension } from "@/lib/facturacion-exportacion";
+import type { FilaEmbarqueDimension } from "@/lib/comex/dashboard-embarques";
 
-function TablaDimension({
-  nombreColumna,
-  filas,
-  colorPara,
-}: {
-  nombreColumna: string;
-  filas: FilaDimension[];
-  colorPara?: (etiqueta: string) => string;
-}) {
-  const totalKg = filas.reduce((acc, f) => acc + f.netWeight, 0);
-  const totalValor = filas.reduce((acc, f) => acc + f.invoicedAmount, 0);
-  const totalEmbarques = filas.reduce((acc, f) => acc + f.embarques, 0);
-
-  if (filas.length === 0) {
-    return <p className="py-6 text-center text-sm text-muted-foreground">Sin datos para este filtro.</p>;
-  }
-
-  return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>{nombreColumna}</TableHead>
-          <TableHead numeric>Kg embarcados</TableHead>
-          <TableHead numeric>Embarques</TableHead>
-          <TableHead numeric>Facturado (USD)</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {filas.map((f) => (
-          <TableRow key={f.etiqueta}>
-            <TableCell>{colorPara ? <ValorBadge color={colorPara(f.etiqueta)}>{f.etiqueta}</ValorBadge> : f.etiqueta}</TableCell>
-            <TableCell numeric>{formatCantidad(f.netWeight)} kg</TableCell>
-            <TableCell numeric>{f.embarques}</TableCell>
-            <TableCell numeric>{formatMoneda(f.invoicedAmount, "USD")}</TableCell>
-          </TableRow>
-        ))}
-        <TableRow className="bg-muted/50 font-semibold">
-          <TableCell>Total</TableCell>
-          <TableCell numeric>{formatCantidad(totalKg)} kg</TableCell>
-          <TableCell numeric>{totalEmbarques}</TableCell>
-          <TableCell numeric>{formatMoneda(totalValor, "USD")}</TableCell>
-        </TableRow>
-      </TableBody>
-    </Table>
-  );
-}
-
-// Barra + tabla de "Embarques por mercado"/"por etiqueta"/"por formato" —
-// reusa el mismo gráfico de barras horizontales de Resumen de
-// Exportaciones (DimensionBreakdownChart); cuando se pasa colorPara, usa
-// los mismos colores que Liquidaciones (ver badge-colores.ts) para que los
-// 3 dashboards de COMEX se lean como un solo sistema — "Por formato" en
-// Liquidaciones no pinta todos los formatos, así que acá tampoco pasa esa
-// prop (queda en texto plano, igual criterio).
+// Barra (izquierda) + tabla (derecha) de "Embarques por mercado"/"por
+// etiqueta"/"por formato"/"por variedad" — reusa el mismo gráfico de
+// barras horizontales de Resumen de Exportaciones (DimensionBreakdownChart);
+// cuando se pasa colorPara, usa los mismos colores que Liquidaciones (ver
+// badge-colores.ts). Pedido explícito: en vez de una columna de "Embarques"
+// (conteo), la tabla muestra el PU ponderado (USD/kg) — liquidado si ya
+// liquidó, facturado si no (ver calcularEmbarquePorDimension).
 export function DimensionEmbarquesSection({
   titulo,
   nombreColumna,
   filas,
   colorPara,
-  layout = "lado-a-lado",
 }: {
   titulo: string;
   nombreColumna: string;
-  filas: FilaDimension[];
+  filas: FilaEmbarqueDimension[];
   colorPara?: (etiqueta: string) => string;
-  /** "lado-a-lado" (por defecto): gráfico y tabla en 2 tarjetas separadas,
-   * una al lado de la otra. "apilado" (pedido explícito, Por formato): una
-   * sola tarjeta, con la tabla debajo del gráfico. */
-  layout?: "lado-a-lado" | "apilado";
 }) {
-  if (layout === "apilado") {
-    return (
-      <SectionCard title={titulo}>
-        <div className="space-y-4">
-          <DimensionBreakdownChart titulo={titulo} filas={filas} colorPara={colorPara} contenedor={false} />
-          <TablaDimension nombreColumna={nombreColumna} filas={filas} colorPara={colorPara} />
-        </div>
-      </SectionCard>
-    );
-  }
+  const totalKg = filas.reduce((acc, f) => acc + f.kg, 0);
+  const totalValor = filas.reduce((acc, f) => acc + f.valor, 0);
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <DimensionBreakdownChart titulo={titulo} filas={filas} colorPara={colorPara} />
+      <DimensionBreakdownChart
+        titulo={titulo}
+        filas={filas.map((f) => ({ etiqueta: f.etiqueta, netWeight: f.kg, invoicedAmount: f.valor, embarques: 0 }))}
+        mostrarEmbarques={false}
+        colorPara={colorPara}
+      />
       <SectionCard title={titulo}>
-        <TablaDimension nombreColumna={nombreColumna} filas={filas} colorPara={colorPara} />
+        {filas.length === 0 ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">Sin datos para este filtro.</p>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{nombreColumna}</TableHead>
+                <TableHead numeric>Kg embarcados</TableHead>
+                <TableHead numeric>PU ponderado</TableHead>
+                <TableHead numeric>Valorizado (USD)</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filas.map((f) => (
+                <TableRow key={f.etiqueta}>
+                  <TableCell>{colorPara ? <ValorBadge color={colorPara(f.etiqueta)}>{f.etiqueta}</ValorBadge> : f.etiqueta}</TableCell>
+                  <TableCell numeric>{formatCantidad(f.kg)} kg</TableCell>
+                  <TableCell numeric>{f.puPonderado !== null ? formatMoneda(f.puPonderado, "USD") : "—"}</TableCell>
+                  <TableCell numeric>{formatMoneda(f.valor, "USD")}</TableCell>
+                </TableRow>
+              ))}
+              <TableRow className="bg-muted/50 font-semibold">
+                <TableCell>Total</TableCell>
+                <TableCell numeric>{formatCantidad(totalKg)} kg</TableCell>
+                <TableCell numeric>{totalKg > 0 ? formatMoneda(totalValor / totalKg, "USD") : "—"}</TableCell>
+                <TableCell numeric>{formatMoneda(totalValor, "USD")}</TableCell>
+              </TableRow>
+            </TableBody>
+          </Table>
+        )}
       </SectionCard>
     </div>
   );
