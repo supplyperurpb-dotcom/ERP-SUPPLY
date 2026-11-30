@@ -1,9 +1,7 @@
-import Link from "next/link";
-import { BarChart3, LayoutDashboard } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
-import { Button } from "@/components/ui/button";
 import { prisma } from "@/lib/db/prisma";
 import { extraerLogisticaEmbarque, type LogisticaEmbarque } from "@/lib/comex/dashboard-embarques";
+import { ComexNavButtons } from "../comex-nav-buttons";
 import { EmbarquesView } from "./embarques-view";
 
 export default async function EmbarquesPage() {
@@ -55,22 +53,7 @@ export default async function EmbarquesPage() {
       <PageHeader
         titulo="Embarques"
         descripcion="Exportaciones · embarques por PO (marítimo/aéreo)"
-        acciones={
-          <>
-            <Button variant="outline" asChild>
-              <Link href="/comex/dashboard-exportaciones">
-                <BarChart3 className="mr-2 h-4 w-4" />
-                General
-              </Link>
-            </Button>
-            <Button variant="outline" asChild>
-              <Link href="/comex/resumen">
-                <LayoutDashboard className="mr-2 h-4 w-4" />
-                Resumen
-              </Link>
-            </Button>
-          </>
-        }
+        acciones={<ComexNavButtons />}
       />
       <EmbarquesView
         filas={filas.map((f) => ({

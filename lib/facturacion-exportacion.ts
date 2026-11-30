@@ -125,7 +125,7 @@ export function calcularKpis(filas: FilaFacturacion[]): KpisFacturacion {
   );
 }
 
-export type CampoDimension = "customer" | "market" | "originPort" | "destinationCountry" | "format" | "type" | "label";
+export type CampoDimension = "customer" | "market" | "originPort" | "destinationCountry" | "format" | "type" | "label" | "variety";
 
 export type FilaDimension = {
   etiqueta: string;

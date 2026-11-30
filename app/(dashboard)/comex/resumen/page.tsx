@@ -1,5 +1,6 @@
 import { PageHeader } from "@/components/shared/page-header";
 import { prisma } from "@/lib/db/prisma";
+import { ComexNavButtons } from "../comex-nav-buttons";
 import { ResumenView } from "./resumen-view";
 
 export default async function ResumenPage() {
@@ -33,7 +34,11 @@ export default async function ResumenPage() {
 
   return (
     <div>
-      <PageHeader titulo="Dashboard General de Exportaciones" descripcion="Resumen ejecutivo de la campaña" />
+      <PageHeader
+        titulo="Dashboard General de Exportaciones"
+        descripcion="Resumen ejecutivo de la campaña"
+        acciones={<ComexNavButtons />}
+      />
       <ResumenView
         filas={filas.map((f) => ({
           dispatchDate: f.dispatchDate,
