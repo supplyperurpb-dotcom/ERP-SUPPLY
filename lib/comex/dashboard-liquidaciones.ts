@@ -18,26 +18,6 @@ import {
 // "label" (acá sí hace falta).
 export type CampoLiquidacionDimension = "market" | "label";
 
-export type FiltrosLiquidaciones = {
-  /** "YYYY-MM-DD", inclusive — sobre dispatchDate. */
-  fechaDesde?: string;
-  /** "YYYY-MM-DD", inclusive — sobre dispatchDate. */
-  fechaHasta?: string;
-};
-
-function fechaISO(d: Date): string {
-  return d.toISOString().slice(0, 10);
-}
-
-export function filtrarLiquidaciones(filas: FilaFacturacion[], filtros: FiltrosLiquidaciones): FilaFacturacion[] {
-  return filas.filter((f) => {
-    const fecha = fechaISO(f.dispatchDate);
-    if (filtros.fechaDesde && fecha < filtros.fechaDesde) return false;
-    if (filtros.fechaHasta && fecha > filtros.fechaHasta) return false;
-    return true;
-  });
-}
-
 export type KpisLiquidaciones = {
   kgLiquidado: number;
   valorLiquidado: number;
@@ -102,22 +82,6 @@ export function calcularLiquidacionPorDimension(
       participacionPct: totalKg > 0 ? (t.kg / totalKg) * 100 : 0,
     }))
     .sort((a, b) => b.kg - a.kg);
-}
-
-export type PuntoEvolucionLiquidado = { semana: number; kgLiquidado: number };
-
-// Kg liquidado por semana de despacho (mismo dispWeek que el resto del
-// dashboard) — para "Evolución semanal de liquidaciones". Recorre todas las
-// filas (no solo las LIQUIDADO) para que el eje de semanas no tenga huecos;
-// kgLiquidadoValido ya devuelve 0 para lo que todavía no está liquidado.
-export function calcularEvolucionSemanalLiquidado(filas: FilaFacturacion[]): PuntoEvolucionLiquidado[] {
-  const mapa = new Map<number, number>();
-  for (const f of filas) {
-    mapa.set(f.dispWeek, (mapa.get(f.dispWeek) ?? 0) + kgLiquidadoValido(f));
-  }
-  return [...mapa.entries()]
-    .sort(([a], [b]) => a - b)
-    .map(([semana, kgLiquidado]) => ({ semana, kgLiquidado }));
 }
 
 export type FilaDetalleLiquidacion = {
