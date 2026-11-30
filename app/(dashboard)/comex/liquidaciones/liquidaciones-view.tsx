@@ -8,6 +8,7 @@ import {
   obtenerDetalleLiquidaciones,
 } from "@/lib/comex/dashboard-liquidaciones";
 import { calcularEvolucionPrecioSemanal, type FilaFacturacion } from "@/lib/facturacion-exportacion";
+import { colorBadgeMercado, colorBadgeEtiqueta } from "./badge-colores";
 import { KpiLiquidacionesCards } from "./kpi-liquidaciones-cards";
 import { LiquidacionDimensionSection } from "./liquidacion-dimension-section";
 import { EvolucionPrecioChart } from "../dashboard-exportaciones/evolucion-precio-chart";
@@ -17,6 +18,7 @@ export function LiquidacionesView({ filas }: { filas: FilaFacturacion[] }) {
   const kpis = useMemo(() => calcularKpisLiquidaciones(filas), [filas]);
   const porMercado = useMemo(() => calcularLiquidacionPorDimension(filas, "market"), [filas]);
   const porEtiqueta = useMemo(() => calcularLiquidacionPorDimension(filas, "label"), [filas]);
+  const porFormato = useMemo(() => calcularLiquidacionPorDimension(filas, "format"), [filas]);
   const evolucionPrecioSemanal = useMemo(() => calcularEvolucionPrecioSemanal(filas), [filas]);
   const detalle = useMemo(() => obtenerDetalleLiquidaciones(filas), [filas]);
 
@@ -28,15 +30,13 @@ export function LiquidacionesView({ filas }: { filas: FilaFacturacion[] }) {
     <div className="space-y-6">
       <KpiLiquidacionesCards kpis={kpis} />
 
-      <Tabs defaultValue="mercado">
+      <Tabs defaultValue="semana">
         <TabsList>
-          <TabsTrigger value="mercado">Por mercado</TabsTrigger>
           <TabsTrigger value="semana">Por semana</TabsTrigger>
+          <TabsTrigger value="mercado">Por mercado</TabsTrigger>
           <TabsTrigger value="etiqueta">Por etiqueta</TabsTrigger>
+          <TabsTrigger value="formato">Por formato</TabsTrigger>
         </TabsList>
-        <TabsContent value="mercado">
-          <LiquidacionDimensionSection titulo="Liquidaciones por mercado" nombreColumna="Mercado" filas={porMercado} />
-        </TabsContent>
         <TabsContent value="semana">
           <EvolucionPrecioChart
             titulo="Evolución semanal de precios"
@@ -44,8 +44,24 @@ export function LiquidacionesView({ filas }: { filas: FilaFacturacion[] }) {
             puntos={evolucionPrecioSemanal}
           />
         </TabsContent>
+        <TabsContent value="mercado">
+          <LiquidacionDimensionSection
+            titulo="Liquidaciones por mercado"
+            nombreColumna="Mercado"
+            filas={porMercado}
+            colorPara={colorBadgeMercado}
+          />
+        </TabsContent>
         <TabsContent value="etiqueta">
-          <LiquidacionDimensionSection titulo="Liquidaciones por etiqueta" nombreColumna="Etiqueta" filas={porEtiqueta} />
+          <LiquidacionDimensionSection
+            titulo="Liquidaciones por etiqueta"
+            nombreColumna="Etiqueta"
+            filas={porEtiqueta}
+            colorPara={colorBadgeEtiqueta}
+          />
+        </TabsContent>
+        <TabsContent value="formato">
+          <LiquidacionDimensionSection titulo="Liquidaciones por formato" nombreColumna="Formato" filas={porFormato} />
         </TabsContent>
       </Tabs>
 

@@ -12,11 +12,11 @@ import {
   type FilaFacturacion,
 } from "@/lib/facturacion-exportacion";
 
-// Solo estas 2 dimensiones tiene sentido desglosar acá ("por mercado" / "por
-// etiqueta", ver pestañas del Dashboard de Liquidaciones) — no reusa
-// CampoDimension de lib/facturacion-exportacion.ts porque esa NO incluye
-// "label" (acá sí hace falta).
-export type CampoLiquidacionDimension = "market" | "label";
+// Solo estas dimensiones tiene sentido desglosar acá ("por mercado" / "por
+// semana" / "por etiqueta" / "por formato", ver pestañas del Dashboard de
+// Liquidaciones) — no reusa CampoDimension de lib/facturacion-exportacion.ts
+// porque esa NO incluye "label" (acá sí hace falta).
+export type CampoLiquidacionDimension = "market" | "label" | "format";
 
 export type KpisLiquidaciones = {
   kgLiquidado: number;

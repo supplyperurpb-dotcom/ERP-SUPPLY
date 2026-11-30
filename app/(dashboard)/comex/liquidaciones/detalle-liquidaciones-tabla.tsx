@@ -4,42 +4,120 @@ import { useMemo, useState } from "react";
 import { SectionCard } from "@/components/ui/cards/section-card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatMoneda, formatCantidad } from "@/lib/utils";
+import { colorBadgeMercado, colorBadgeEtiqueta } from "./badge-colores";
+import { ValorBadge } from "./valor-badge";
 import type { FilaDetalleLiquidacion } from "@/lib/comex/dashboard-liquidaciones";
 
 const POR_PAGINA = 40;
+const TODOS = "__todos__";
 
-// Detalle línea por línea de lo ya liquidado — sin columna de Factura
-// (pedido explícito: ese dato no vive en facturacion_exportacion). Paginado
-// de a 40 filas, mismo patrón que la tabla de Órdenes de Compra.
+// Detalle línea por línea de lo ya liquidado — sin columna de Fecha ni de
+// Factura (pedido explícito: ese dato no vive en facturacion_exportacion).
+// Filtrable por PO (texto libre), Mercado y Etiqueta (listas cerradas,
+// solo con los valores que realmente aparecen en `filas`). Paginado de a
+// 40 filas, mismo patrón que la tabla de Órdenes de Compra.
 export function DetalleLiquidacionesTabla({ filas }: { filas: FilaDetalleLiquidacion[] }) {
+  const [po, setPo] = useState("");
+  const [mercado, setMercado] = useState("");
+  const [etiqueta, setEtiqueta] = useState("");
   const [pagina, setPagina] = useState(1);
-  const totalPaginas = Math.max(1, Math.ceil(filas.length / POR_PAGINA));
+
+  const mercados = useMemo(() => [...new Set(filas.map((f) => f.mercado))].sort(), [filas]);
+  const etiquetas = useMemo(() => [...new Set(filas.map((f) => f.etiqueta))].sort(), [filas]);
+
+  const filasFiltradas = useMemo(() => {
+    const poBuscado = po.trim().toLowerCase();
+    return filas.filter(
+      (f) =>
+        (!poBuscado || f.po.toLowerCase().includes(poBuscado)) &&
+        (!mercado || f.mercado === mercado) &&
+        (!etiqueta || f.etiqueta === etiqueta)
+    );
+  }, [filas, po, mercado, etiqueta]);
+
+  const totalPaginas = Math.max(1, Math.ceil(filasFiltradas.length / POR_PAGINA));
   const paginaSegura = Math.min(pagina, totalPaginas);
   const filasPagina = useMemo(
-    () => filas.slice((paginaSegura - 1) * POR_PAGINA, paginaSegura * POR_PAGINA),
-    [filas, paginaSegura]
+    () => filasFiltradas.slice((paginaSegura - 1) * POR_PAGINA, paginaSegura * POR_PAGINA),
+    [filasFiltradas, paginaSegura]
   );
+
+  function actualizarFiltro(setter: (v: string) => void, valor: string) {
+    setter(valor);
+    setPagina(1);
+  }
 
   return (
     <SectionCard
       title="Detalle de liquidaciones"
       actions={
-        filas.length > 0 && (
+        filasFiltradas.length > 0 && (
           <p className="text-sm text-muted-foreground">
-            {filas.length} liquidación{filas.length === 1 ? "" : "es"}
+            {filasFiltradas.length} liquidación{filasFiltradas.length === 1 ? "" : "es"}
           </p>
         )
       }
     >
-      {filas.length === 0 ? (
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <Input
+          placeholder="Buscar por PO..."
+          value={po}
+          onChange={(e) => actualizarFiltro(setPo, e.target.value)}
+          className="w-48"
+        />
+        <Select value={mercado || TODOS} onValueChange={(v) => actualizarFiltro(setMercado, v === TODOS ? "" : v)}>
+          <SelectTrigger className="w-40">
+            <SelectValue placeholder="Mercado" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={TODOS}>Todos los mercados</SelectItem>
+            {mercados.map((m) => (
+              <SelectItem key={m} value={m}>
+                {m}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={etiqueta || TODOS} onValueChange={(v) => actualizarFiltro(setEtiqueta, v === TODOS ? "" : v)}>
+          <SelectTrigger className="w-40">
+            <SelectValue placeholder="Etiqueta" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={TODOS}>Todas las etiquetas</SelectItem>
+            {etiquetas.map((e) => (
+              <SelectItem key={e} value={e}>
+                {e}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {(po || mercado || etiqueta) && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setPo("");
+              setMercado("");
+              setEtiqueta("");
+              setPagina(1);
+            }}
+          >
+            Limpiar filtros
+          </Button>
+        )}
+      </div>
+
+      {filasFiltradas.length === 0 ? (
         <p className="py-6 text-center text-sm text-muted-foreground">Sin liquidaciones para este filtro.</p>
       ) : (
         <>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Fecha</TableHead>
                 <TableHead>PO</TableHead>
                 <TableHead>Mercado</TableHead>
                 <TableHead>Etiqueta</TableHead>
@@ -51,10 +129,13 @@ export function DetalleLiquidacionesTabla({ filas }: { filas: FilaDetalleLiquida
             <TableBody>
               {filasPagina.map((f, i) => (
                 <TableRow key={`${f.po}-${f.mercado}-${f.etiqueta}-${i}`}>
-                  <TableCell>{f.fecha.toLocaleDateString("es-PE")}</TableCell>
                   <TableCell>{f.po}</TableCell>
-                  <TableCell>{f.mercado}</TableCell>
-                  <TableCell>{f.etiqueta}</TableCell>
+                  <TableCell>
+                    <ValorBadge color={colorBadgeMercado(f.mercado)}>{f.mercado}</ValorBadge>
+                  </TableCell>
+                  <TableCell>
+                    <ValorBadge color={colorBadgeEtiqueta(f.etiqueta)}>{f.etiqueta}</ValorBadge>
+                  </TableCell>
                   <TableCell numeric>{formatCantidad(f.kg)} kg</TableCell>
                   <TableCell numeric>{formatMoneda(f.precio, "USD")}</TableCell>
                   <TableCell numeric>{formatMoneda(f.valor, "USD")}</TableCell>
