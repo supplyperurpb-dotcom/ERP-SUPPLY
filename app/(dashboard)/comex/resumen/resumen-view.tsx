@@ -100,12 +100,12 @@ export function ResumenView({ filas }: { filas: FilaFacturacion[] }) {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <EvolucionPreciosSimpleChart puntos={evolucionPrecioSemanal} />
-        <DimensionBreakdownChart titulo="Distribución por Mercado" filas={porMercado} colorPara={colorBadgeMercado} />
+        <ResumenEconomicoCard datos={resumenEconomico} />
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <PremiumConvencionalCard titulo="Premium vs Convencional" datos={participacionTipo} variante="facturado" />
-        <ResumenEconomicoCard datos={resumenEconomico} />
+        <DimensionBreakdownChart titulo="Distribución por Mercado" filas={porMercado} colorPara={colorBadgeMercado} />
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
