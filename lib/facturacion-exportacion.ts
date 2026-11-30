@@ -58,10 +58,10 @@ function fechaISO(d: Date): string {
 // en Net Kilos Liquidated / CIF Liquidated (Tariffs) — se tratan como si
 // esa fila todavía no tuviera nada liquidado. Lo facturado (netWeight,
 // invoicedAmount) no se filtra por esto, solo lo liquidado.
-function kgLiquidadoValido(f: FilaFacturacion): number {
+export function kgLiquidadoValido(f: FilaFacturacion): number {
   return f.settlementStatus === "LIQUIDADO" ? f.netKilosLiquidated : 0;
 }
-function valorLiquidadoValido(f: FilaFacturacion): number {
+export function valorLiquidadoValido(f: FilaFacturacion): number {
   return f.settlementStatus === "LIQUIDADO" ? f.cifLiquidatedTariffs : 0;
 }
 

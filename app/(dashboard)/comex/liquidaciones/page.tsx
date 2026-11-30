@@ -1,15 +1,64 @@
 import { PageHeader } from "@/components/shared/page-header";
-import { EmptyState } from "@/components/shared/empty-state";
-import { Receipt } from "lucide-react";
+import { prisma } from "@/lib/db/prisma";
+import { LiquidacionesView } from "./liquidaciones-view";
 
-export default function LiquidacionesPage() {
+export default async function LiquidacionesPage() {
+  const filas = await prisma.facturacionExportacion.findMany({
+    select: {
+      dispatchDate: true,
+      dispWeek: true,
+      customer: true,
+      market: true,
+      originPort: true,
+      destinationCountry: true,
+      format: true,
+      po: true,
+      transportMode: true,
+      weekEta: true,
+      weekAta: true,
+      statusEmbarque: true,
+      settlementStatus: true,
+      variety: true,
+      type: true,
+      label: true,
+      destino: true,
+      totalFob: true,
+      invoicedAmount: true,
+      cifLiquidatedTariffs: true,
+      netWeight: true,
+      netKilosLiquidated: true,
+    },
+    orderBy: { dispatchDate: "asc" },
+  });
+
   return (
     <div>
-      <PageHeader titulo="Liquidaciones" />
-      <EmptyState
-        icono={Receipt}
-        titulo="Dashboard en construcción"
-        descripcion="Acá va a ir el nuevo dashboard de Liquidaciones."
+      <PageHeader titulo="Dashboard de Liquidaciones" descripcion="Exportaciones · solo líneas ya liquidadas" />
+      <LiquidacionesView
+        filas={filas.map((f) => ({
+          dispatchDate: f.dispatchDate,
+          dispWeek: f.dispWeek,
+          customer: f.customer,
+          market: f.market,
+          originPort: f.originPort,
+          destinationCountry: f.destinationCountry,
+          format: f.format,
+          po: f.po,
+          transportMode: f.transportMode,
+          weekEta: f.weekEta,
+          weekAta: f.weekAta,
+          statusEmbarque: f.statusEmbarque,
+          settlementStatus: f.settlementStatus,
+          variety: f.variety,
+          type: f.type,
+          label: f.label,
+          destino: f.destino,
+          totalFob: Number(f.totalFob),
+          invoicedAmount: Number(f.invoicedAmount),
+          cifLiquidatedTariffs: Number(f.cifLiquidatedTariffs),
+          netWeight: Number(f.netWeight),
+          netKilosLiquidated: Number(f.netKilosLiquidated),
+        }))}
       />
     </div>
   );
