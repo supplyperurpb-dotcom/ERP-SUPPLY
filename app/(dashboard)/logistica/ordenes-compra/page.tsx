@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db/prisma";
 import { formatDate, formatMoneda } from "@/lib/utils";
 import { CATEGORIAS_COMPRA } from "@/lib/constants/compras";
 import { getUsuarioActual } from "@/lib/auth/session";
-import { esComprador, obtenerAprobadoresEspeciales, resolverAprobadorEfectivo } from "@/lib/compras";
+import { esComprador, obtenerAprobadoresEspeciales, puedeAnularOrden, resolverAprobadorEfectivo } from "@/lib/compras";
 import { OrdenesCompraTable, type FilaOrdenCompra } from "./ordenes-compra-table";
 import { NuevaOrdenDialog } from "./nueva-orden-dialog";
 import type { AreaEmpresa } from "@prisma/client";
@@ -52,7 +52,9 @@ export default async function OrdenesCompraPage() {
   // mismo criterio en anularOrdenCompraAction) — si lo está, primero hay
   // que deshacer su(s) firma(s) de aprobación.
   const esGerenteSupply = usuario ? resolverAprobadorEfectivo("GERENTE_SUPPLY", aprobadoresEspeciales)?.usuarioId === usuario.id : false;
-  const puedeAnularGlobal = esCompradorUsuario || esGerenteSupply;
+  // Juan Rioja no debe tener la opción de anular aunque sea Comprador
+  // (pedido explícito, 2026-12-01) — ver puedeAnularOrden.
+  const puedeAnularGlobal = (usuario ? puedeAnularOrden(usuario) : false) || esGerenteSupply;
 
   const filas: FilaOrdenCompra[] = ordenes.map((orden) => {
     const puedeAnular = puedeAnularGlobal && orden.estado !== "RECHAZADO" && orden.estado !== "ANULADO" && orden.estado !== "APROBADO";

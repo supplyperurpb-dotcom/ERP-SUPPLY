@@ -27,7 +27,7 @@ import {
   type CategoriaCompraCodigo,
 } from "@/lib/constants/compras";
 import { getUsuarioActual } from "@/lib/auth/session";
-import { esComprador, obtenerAprobadoresEspeciales, resolverAprobadorEfectivo } from "@/lib/compras";
+import { esComprador, obtenerAprobadoresEspeciales, puedeAnularOrden, resolverAprobadorEfectivo } from "@/lib/compras";
 import type { EstadoDocumento, EstadoFirma } from "@prisma/client";
 
 const ESTADO_LABEL: Record<EstadoDocumento, string> = {
@@ -123,13 +123,14 @@ export default async function OrdenCompraDetallePage({ params }: { params: Promi
   const puedeCerrarPosiciones = !!usuario && esComprador(usuario);
 
   // Anular una OC/OS es para Compradores y el Gerente de Supply Chain
-  // (pedido explícito, 2026-11-27); solo si no está ya aprobada — si lo
-  // está, primero hay que deshacer su(s) firma(s) de aprobación (ver mismo
-  // criterio en anularOrdenCompraAction).
+  // (pedido explícito, 2026-11-27) — salvo Juan Rioja, que no debe tener
+  // esta opción aunque sea Comprador (ver puedeAnularOrden); solo si no
+  // está ya aprobada — si lo está, primero hay que deshacer su(s) firma(s)
+  // de aprobación (ver mismo criterio en anularOrdenCompraAction).
   const esGerenteSupply = usuario ? resolverAprobadorEfectivo("GERENTE_SUPPLY", aprobadoresEspeciales)?.usuarioId === usuario.id : false;
   const puedeAnular =
     !!usuario &&
-    (esComprador(usuario) || esGerenteSupply) &&
+    (puedeAnularOrden(usuario) || esGerenteSupply) &&
     orden.estado !== "RECHAZADO" &&
     orden.estado !== "ANULADO" &&
     orden.estado !== "APROBADO";

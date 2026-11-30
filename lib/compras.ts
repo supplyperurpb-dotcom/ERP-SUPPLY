@@ -43,6 +43,17 @@ export function puedeVerCampoPacking(usuario: { roles: RolNombre[]; email: strin
   return esComprador(usuario) || usuario.email === EMAIL_APROBADOR_GENERAL_ACOTADO_A_SU_AREA;
 }
 
+// Excepción puntual de una sola persona (pedido explícito, 2026-12-01):
+// Juan Rioja es Comprador (crea/edita OC/OS, cierra posiciones) pero no
+// debe tener la opción de ANULAR órdenes — no es un rol nuevo, mismo
+// patrón de "email hardcodeado" que EMAIL_APROBADOR_GENERAL_ACOTADO_A_SU_AREA.
+const EMAIL_SIN_ANULAR_ORDEN = "juan.rioja@rpb.interno";
+
+export function puedeAnularOrden(usuario: { roles: RolNombre[]; email: string }): boolean {
+  if (usuario.email === EMAIL_SIN_ANULAR_ORDEN) return false;
+  return esComprador(usuario);
+}
+
 export type ItemPendiente = {
   id: string; // SolicitudPedidoItem.id
   skuId: string;

@@ -12,6 +12,7 @@ import {
   esComprador,
   montoEnUsd,
   obtenerAprobadoresEspeciales,
+  puedeAnularOrden,
   resolverAprobadorEfectivo,
   rolesFirmaRequeridos,
   siguienteNumeroOrden,
@@ -856,7 +857,7 @@ export async function anularOrdenCompraAction(id: string, comentario?: string): 
     // (pedido explícito, 2026-11-27) — ya no exige el rol ANULADOR aparte.
     const aprobadoresEspeciales = await obtenerAprobadoresEspeciales();
     const esGerenteSupply = resolverAprobadorEfectivo("GERENTE_SUPPLY", aprobadoresEspeciales)?.usuarioId === usuario.id;
-    if (!esComprador(usuario) && !esGerenteSupply) {
+    if (!puedeAnularOrden(usuario) && !esGerenteSupply) {
       return { error: "Solo un Comprador o el Gerente de Supply Chain puede anular órdenes de compra." };
     }
 
