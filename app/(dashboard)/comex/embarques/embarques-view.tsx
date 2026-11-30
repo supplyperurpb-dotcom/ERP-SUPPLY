@@ -2,12 +2,12 @@
 
 import { useMemo } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { agruparPorDimension, calcularEmbarquesCombinadoPorSemana, calcularResumenPorEstado, type FilaFacturacion } from "@/lib/facturacion-exportacion";
+import { agruparPorDimension, calcularEmbarquesCombinadoPorSemana, type FilaFacturacion } from "@/lib/facturacion-exportacion";
 import { calcularKpisEmbarques, obtenerDetalleEmbarques, type LogisticaEmbarque } from "@/lib/comex/dashboard-embarques";
+import { colorBadgeMercado, colorBadgeEtiqueta, colorBadgeFormato } from "../liquidaciones/badge-colores";
 import { StackedBarChart } from "../dashboard-exportaciones/stacked-bar-chart";
-import { EstadoResumenCards } from "../dashboard-exportaciones/estado-resumen-cards";
 import { KpiEmbarquesCards } from "./kpi-embarques-cards";
-import { MercadoEmbarquesSection } from "./mercado-embarques-section";
+import { DimensionEmbarquesSection } from "./dimension-embarques-section";
 import { DetalleEmbarquesTabla } from "./detalle-embarques-tabla";
 
 export function EmbarquesView({
@@ -19,8 +19,9 @@ export function EmbarquesView({
 }) {
   const kpis = useMemo(() => calcularKpisEmbarques(filas), [filas]);
   const porMercado = useMemo(() => agruparPorDimension(filas, "market"), [filas]);
+  const porEtiqueta = useMemo(() => agruparPorDimension(filas, "label"), [filas]);
+  const porFormato = useMemo(() => agruparPorDimension(filas, "format"), [filas]);
   const embarquesCombinadoPorSemana = useMemo(() => calcularEmbarquesCombinadoPorSemana(filas), [filas]);
-  const resumenEstado = useMemo(() => calcularResumenPorEstado(filas), [filas]);
   const detalle = useMemo(() => obtenerDetalleEmbarques(filas, logisticaPorPo), [filas, logisticaPorPo]);
 
   if (filas.length === 0) {
@@ -35,7 +36,8 @@ export function EmbarquesView({
         <TabsList>
           <TabsTrigger value="semana">Por semana</TabsTrigger>
           <TabsTrigger value="mercado">Por mercado</TabsTrigger>
-          <TabsTrigger value="estado">Por estado</TabsTrigger>
+          <TabsTrigger value="etiqueta">Por etiqueta</TabsTrigger>
+          <TabsTrigger value="formato">Por formato</TabsTrigger>
         </TabsList>
         <TabsContent value="semana">
           <StackedBarChart
@@ -49,10 +51,28 @@ export function EmbarquesView({
           />
         </TabsContent>
         <TabsContent value="mercado">
-          <MercadoEmbarquesSection filas={porMercado} />
+          <DimensionEmbarquesSection
+            titulo="Embarques por mercado"
+            nombreColumna="Mercado"
+            filas={porMercado}
+            colorPara={colorBadgeMercado}
+          />
         </TabsContent>
-        <TabsContent value="estado">
-          <EstadoResumenCards resumen={resumenEstado} />
+        <TabsContent value="etiqueta">
+          <DimensionEmbarquesSection
+            titulo="Embarques por etiqueta"
+            nombreColumna="Etiqueta"
+            filas={porEtiqueta}
+            colorPara={colorBadgeEtiqueta}
+          />
+        </TabsContent>
+        <TabsContent value="formato">
+          <DimensionEmbarquesSection
+            titulo="Embarques por formato"
+            nombreColumna="Formato"
+            filas={porFormato}
+            colorPara={colorBadgeFormato}
+          />
         </TabsContent>
       </Tabs>
 

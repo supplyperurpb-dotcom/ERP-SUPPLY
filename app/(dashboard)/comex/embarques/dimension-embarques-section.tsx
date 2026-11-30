@@ -3,29 +3,41 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { formatMoneda, formatCantidad } from "@/lib/utils";
 import { DimensionBreakdownChart } from "../dashboard-exportaciones/dimension-breakdown-chart";
 import { ValorBadge } from "../liquidaciones/valor-badge";
-import { colorBadgeMercado } from "../liquidaciones/badge-colores";
 import type { FilaDimension } from "@/lib/facturacion-exportacion";
 
-// Barra + tabla de "Embarques por mercado" — reusa el mismo gráfico de
-// barras horizontales de Resumen de Exportaciones (DimensionBreakdownChart)
-// y los mismos colores de Mercado que Liquidaciones (ver badge-colores.ts),
-// para que los 3 dashboards de COMEX se lean como un solo sistema.
-export function MercadoEmbarquesSection({ filas }: { filas: FilaDimension[] }) {
+// Barra + tabla de "Embarques por mercado"/"por etiqueta"/"por formato" —
+// reusa el mismo gráfico de barras horizontales de Resumen de
+// Exportaciones (DimensionBreakdownChart); cuando se pasa colorPara, usa
+// los mismos colores que Liquidaciones (ver badge-colores.ts) para que los
+// 3 dashboards de COMEX se lean como un solo sistema — "Por formato" en
+// Liquidaciones no pinta todos los formatos, así que acá tampoco pasa esa
+// prop (queda en texto plano, igual criterio).
+export function DimensionEmbarquesSection({
+  titulo,
+  nombreColumna,
+  filas,
+  colorPara,
+}: {
+  titulo: string;
+  nombreColumna: string;
+  filas: FilaDimension[];
+  colorPara?: (etiqueta: string) => string;
+}) {
   const totalKg = filas.reduce((acc, f) => acc + f.netWeight, 0);
   const totalValor = filas.reduce((acc, f) => acc + f.invoicedAmount, 0);
   const totalEmbarques = filas.reduce((acc, f) => acc + f.embarques, 0);
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <DimensionBreakdownChart titulo="Embarques por mercado" filas={filas} colorPara={colorBadgeMercado} />
-      <SectionCard title="Embarques por mercado">
+      <DimensionBreakdownChart titulo={titulo} filas={filas} colorPara={colorPara} />
+      <SectionCard title={titulo}>
         {filas.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">Sin datos para este filtro.</p>
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Mercado</TableHead>
+                <TableHead>{nombreColumna}</TableHead>
                 <TableHead numeric>Kg embarcados</TableHead>
                 <TableHead numeric>Embarques</TableHead>
                 <TableHead numeric>Facturado (USD)</TableHead>
@@ -34,9 +46,7 @@ export function MercadoEmbarquesSection({ filas }: { filas: FilaDimension[] }) {
             <TableBody>
               {filas.map((f) => (
                 <TableRow key={f.etiqueta}>
-                  <TableCell>
-                    <ValorBadge color={colorBadgeMercado(f.etiqueta)}>{f.etiqueta}</ValorBadge>
-                  </TableCell>
+                  <TableCell>{colorPara ? <ValorBadge color={colorPara(f.etiqueta)}>{f.etiqueta}</ValorBadge> : f.etiqueta}</TableCell>
                   <TableCell numeric>{formatCantidad(f.netWeight)} kg</TableCell>
                   <TableCell numeric>{f.embarques}</TableCell>
                   <TableCell numeric>{formatMoneda(f.invoicedAmount, "USD")}</TableCell>
