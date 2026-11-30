@@ -4,38 +4,36 @@ import { useMemo, useState } from "react";
 import { SectionCard } from "@/components/ui/cards/section-card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Combobox } from "@/components/ui/combobox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatMoneda, formatCantidad } from "@/lib/utils";
 import { colorBadgeMercado, colorBadgeEtiqueta } from "./badge-colores";
 import { ValorBadge } from "./valor-badge";
 import type { FilaDetalleLiquidacion } from "@/lib/comex/dashboard-liquidaciones";
 
-const POR_PAGINA = 40;
+const POR_PAGINA = 20;
 const TODOS = "__todos__";
 
 // Detalle línea por línea de lo ya liquidado — sin columna de Fecha ni de
 // Factura (pedido explícito: ese dato no vive en facturacion_exportacion).
-// Filtrable por PO (texto libre), Mercado y Etiqueta (listas cerradas,
-// solo con los valores que realmente aparecen en `filas`). Paginado de a
-// 40 filas, mismo patrón que la tabla de Órdenes de Compra.
+// Filtrable por PO (lista desplegable con búsqueda por coincidencia, ver
+// Combobox), Mercado y Etiqueta (listas cerradas, solo con los valores que
+// realmente aparecen en `filas`). Paginado de a 20 filas; dentro de cada
+// página, el encabezado (y el bloque de filtros, que queda fuera del
+// contenedor con scroll) se mantienen fijos mientras las filas se
+// desplazan con su propia barra de scroll (pedido explícito).
 export function DetalleLiquidacionesTabla({ filas }: { filas: FilaDetalleLiquidacion[] }) {
   const [po, setPo] = useState("");
   const [mercado, setMercado] = useState("");
   const [etiqueta, setEtiqueta] = useState("");
   const [pagina, setPagina] = useState(1);
 
+  const pos = useMemo(() => [...new Set(filas.map((f) => f.po))].sort(), [filas]);
   const mercados = useMemo(() => [...new Set(filas.map((f) => f.mercado))].sort(), [filas]);
   const etiquetas = useMemo(() => [...new Set(filas.map((f) => f.etiqueta))].sort(), [filas]);
 
   const filasFiltradas = useMemo(() => {
-    const poBuscado = po.trim().toLowerCase();
-    return filas.filter(
-      (f) =>
-        (!poBuscado || f.po.toLowerCase().includes(poBuscado)) &&
-        (!mercado || f.mercado === mercado) &&
-        (!etiqueta || f.etiqueta === etiqueta)
-    );
+    return filas.filter((f) => (!po || f.po === po) && (!mercado || f.mercado === mercado) && (!etiqueta || f.etiqueta === etiqueta));
   }, [filas, po, mercado, etiqueta]);
 
   const totalPaginas = Math.max(1, Math.ceil(filasFiltradas.length / POR_PAGINA));
@@ -62,11 +60,18 @@ export function DetalleLiquidacionesTabla({ filas }: { filas: FilaDetalleLiquida
       }
     >
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Input
-          placeholder="Buscar por PO..."
+        <Combobox
+          items={pos}
           value={po}
-          onChange={(e) => actualizarFiltro(setPo, e.target.value)}
-          className="w-48"
+          onSelect={(p) => actualizarFiltro(setPo, p)}
+          itemKey={(p) => p}
+          matchValue={(p) => p}
+          searchValue={(p) => p}
+          renderItem={(p) => p}
+          placeholder="Filtrar por PO..."
+          searchPlaceholder="Buscar PO..."
+          ancho={420}
+          extraOption={{ label: "Todos los PO", value: "", onSelect: () => actualizarFiltro(setPo, "") }}
         />
         <Select value={mercado || TODOS} onValueChange={(v) => actualizarFiltro(setMercado, v === TODOS ? "" : v)}>
           <SelectTrigger className="w-40">
@@ -115,8 +120,8 @@ export function DetalleLiquidacionesTabla({ filas }: { filas: FilaDetalleLiquida
         <p className="py-6 text-center text-sm text-muted-foreground">Sin liquidaciones para este filtro.</p>
       ) : (
         <>
-          <Table>
-            <TableHeader>
+          <Table containerClassName="max-h-[520px] overflow-y-auto rounded-md border">
+            <TableHeader className="sticky top-0 z-10 bg-background">
               <TableRow>
                 <TableHead>PO</TableHead>
                 <TableHead>Mercado</TableHead>
