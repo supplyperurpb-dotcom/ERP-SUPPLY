@@ -51,7 +51,7 @@ export default async function EmbarquesPage() {
   return (
     <div>
       <PageHeader
-        titulo="Embarques"
+        titulo="Resumen de Embarques"
         descripcion="Exportaciones · embarques por PO (marítimo/aéreo)"
         acciones={<ComexNavButtons />}
       />

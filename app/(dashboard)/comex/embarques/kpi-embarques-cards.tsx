@@ -8,6 +8,8 @@ import type { KpisEmbarques } from "@/lib/comex/dashboard-embarques";
 // valorPonderado en lib/facturacion-exportacion.ts) — liquidado si ya
 // liquidó, facturado si todavía no. "# Embarques Marítimos"/"Aéreos"
 // quedan como conteo puro (no tiene sentido valorizar un conteo de PO).
+// Pedido explícito, 2026-12-01: Kg Arribados/En Tránsito van a la derecha
+// de Kg embarcados (fila de arriba); Marítimos/Aéreos quedan abajo.
 export function KpiEmbarquesCards({ kpis }: { kpis: KpisEmbarques }) {
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -18,8 +20,6 @@ export function KpiEmbarquesCards({ kpis }: { kpis: KpisEmbarques }) {
         paleta={PALETA_FACTURADO}
         icon={Package}
       />
-      <KPICard label="# Embarques Marítimos" value={String(kpis.embarquesMaritimos)} paleta={PALETA_FACTURADO} icon={Container} />
-      <KPICard label="# Embarques Aéreos" value={String(kpis.embarquesAereos)} paleta={PALETA_FACTURADO} icon={Plane} />
       <KPICard
         label="Embarques Arribados"
         value={`${formatCantidad(kpis.arribadoKg)} Kg`}
@@ -34,6 +34,8 @@ export function KpiEmbarquesCards({ kpis }: { kpis: KpisEmbarques }) {
         paleta={PALETA_EN_TRANSITO}
         icon={Truck}
       />
+      <KPICard label="# Embarques Marítimos" value={String(kpis.embarquesMaritimos)} paleta={PALETA_FACTURADO} icon={Container} />
+      <KPICard label="# Embarques Aéreos" value={String(kpis.embarquesAereos)} paleta={PALETA_FACTURADO} icon={Plane} />
     </div>
   );
 }

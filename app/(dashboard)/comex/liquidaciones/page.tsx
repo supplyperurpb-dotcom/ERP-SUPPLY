@@ -35,7 +35,7 @@ export default async function LiquidacionesPage() {
   return (
     <div>
       <PageHeader
-        titulo="Dashboard de Liquidaciones"
+        titulo="Resumen de Liquidaciones"
         descripcion="Exportaciones · solo líneas ya liquidadas"
         acciones={<ComexNavButtons />}
       />

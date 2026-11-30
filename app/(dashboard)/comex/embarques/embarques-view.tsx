@@ -1,7 +1,9 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   agruparPorDimension,
   calcularEmbarquesCombinadoPorSemana,
@@ -23,6 +25,8 @@ import { KpiEmbarquesCards } from "./kpi-embarques-cards";
 import { DimensionEmbarquesSection } from "./dimension-embarques-section";
 import { DetalleEmbarquesTabla } from "./detalle-embarques-tabla";
 
+const TODOS = "__todos__";
+
 export function EmbarquesView({
   filas,
   logisticaPorPo,
@@ -31,18 +35,27 @@ export function EmbarquesView({
   logisticaPorPo: Record<string, LogisticaEmbarque>;
 }) {
   const kpis = useMemo(() => calcularKpisEmbarques(filas), [filas]);
-  const porMercado = useMemo(() => calcularEmbarquePorDimension(filas, "market"), [filas]);
-  const porEtiqueta = useMemo(() => calcularEmbarquePorDimension(filas, "label"), [filas]);
-  const porVariedad = useMemo(() => calcularEmbarquePorDimension(filas, "variety"), [filas]);
-  const porFormato = useMemo(() => calcularEmbarquePorDimension(filas, "format"), [filas]);
-  const porPuertoOrigen = useMemo(() => agruparPorDimension(filas, "originPort"), [filas]);
-  const porPuertoDestino = useMemo(() => agruparPorDimension(filas, "destinationCountry"), [filas]);
-  const embarquesCombinadoPorSemana = useMemo(() => calcularEmbarquesCombinadoPorSemana(filas), [filas]);
+
+  // Tipo de Exportación (transportMode) — pedido explícito: acota todas
+  // las pestañas (no los KPIs de arriba ni el Detalle).
+  const [tipoExportacion, setTipoExportacion] = useState<"MARITIMO" | "AEREO" | null>(null);
+  const filasFiltradas = useMemo(
+    () => (tipoExportacion === null ? filas : filas.filter((f) => f.transportMode === tipoExportacion)),
+    [filas, tipoExportacion]
+  );
+
+  const porMercado = useMemo(() => calcularEmbarquePorDimension(filasFiltradas, "market"), [filasFiltradas]);
+  const porEtiqueta = useMemo(() => calcularEmbarquePorDimension(filasFiltradas, "label"), [filasFiltradas]);
+  const porVariedad = useMemo(() => calcularEmbarquePorDimension(filasFiltradas, "variety"), [filasFiltradas]);
+  const porFormato = useMemo(() => calcularEmbarquePorDimension(filasFiltradas, "format"), [filasFiltradas]);
+  const porPuertoOrigen = useMemo(() => agruparPorDimension(filasFiltradas, "originPort"), [filasFiltradas]);
+  const porPuertoDestino = useMemo(() => agruparPorDimension(filasFiltradas, "destinationCountry"), [filasFiltradas]);
+  const embarquesCombinadoPorSemana = useMemo(() => calcularEmbarquesCombinadoPorSemana(filasFiltradas), [filasFiltradas]);
 
   // Mismo gráfico de "Kg por Semana Según Etiqueta" (Premium/Convencional,
   // con cierre proyectado) de Resumen de Exportaciones — pedido explícito:
   // va debajo de la barra+tabla en la pestaña "Por etiqueta".
-  const kgPorSemanaTipoBase = useMemo(() => calcularKgPorSemanaYCampo(filas, "type"), [filas]);
+  const kgPorSemanaTipoBase = useMemo(() => calcularKgPorSemanaYCampo(filasFiltradas, "type"), [filasFiltradas]);
   const kgPorSemanaTipo = useMemo(
     () => ({ ...kgPorSemanaTipoBase, puntos: aplicarProyeccionCierre(kgPorSemanaTipoBase.puntos, kgPorSemanaTipoBase.series) }),
     [kgPorSemanaTipoBase]
@@ -60,14 +73,32 @@ export function EmbarquesView({
       <KpiEmbarquesCards kpis={kpis} />
 
       <Tabs defaultValue="semana">
-        <TabsList>
-          <TabsTrigger value="semana">Por semana</TabsTrigger>
-          <TabsTrigger value="mercado">Por mercado</TabsTrigger>
-          <TabsTrigger value="etiqueta">Por etiqueta</TabsTrigger>
-          <TabsTrigger value="variedad">Por variedad</TabsTrigger>
-          <TabsTrigger value="formato">Por formato</TabsTrigger>
-          <TabsTrigger value="puerto">Por Puerto</TabsTrigger>
-        </TabsList>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <TabsList>
+            <TabsTrigger value="semana">Por semana</TabsTrigger>
+            <TabsTrigger value="mercado">Por mercado</TabsTrigger>
+            <TabsTrigger value="etiqueta">Por etiqueta</TabsTrigger>
+            <TabsTrigger value="variedad">Por variedad</TabsTrigger>
+            <TabsTrigger value="formato">Por formato</TabsTrigger>
+            <TabsTrigger value="puerto">Por Puerto</TabsTrigger>
+          </TabsList>
+          <div className="flex items-center gap-2">
+            <Label className="whitespace-nowrap text-sm text-muted-foreground">Tipo de Exportación</Label>
+            <Select
+              value={tipoExportacion ?? TODOS}
+              onValueChange={(v) => setTipoExportacion(v === TODOS ? null : (v as "MARITIMO" | "AEREO"))}
+            >
+              <SelectTrigger className="w-40">
+                <SelectValue placeholder="Tipo de Exportación" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={TODOS}>Todos</SelectItem>
+                <SelectItem value="MARITIMO">Marítimo</SelectItem>
+                <SelectItem value="AEREO">Aéreo</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
         <TabsContent value="semana">
           <StackedBarChart
             titulo="Estatus de Arribos por Semana"
