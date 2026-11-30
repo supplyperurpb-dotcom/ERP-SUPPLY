@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Receipt, Ship } from "lucide-react";
+import { Receipt, Ship, LayoutDashboard } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { prisma } from "@/lib/db/prisma";
@@ -40,6 +40,12 @@ export default async function DashboardExportacionesPage() {
         titulo="Resumen de Exportaciones"
         acciones={
           <>
+            <Button variant="outline" asChild>
+              <Link href="/comex/resumen">
+                <LayoutDashboard className="mr-2 h-4 w-4" />
+                Resumen
+              </Link>
+            </Button>
             <Button variant="outline" asChild>
               <Link href="/comex/embarques">
                 <Ship className="mr-2 h-4 w-4" />
