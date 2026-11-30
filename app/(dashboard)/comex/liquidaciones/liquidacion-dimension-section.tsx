@@ -33,6 +33,7 @@ export function LiquidacionDimensionSection({
         titulo={titulo}
         filas={filas.map((f) => ({ etiqueta: f.etiqueta, netWeight: f.kg, invoicedAmount: f.valor, embarques: 0 }))}
         mostrarEmbarques={false}
+        colorPara={colorPara}
       />
       <SectionCard title={titulo}>
         {filas.length === 0 ? (

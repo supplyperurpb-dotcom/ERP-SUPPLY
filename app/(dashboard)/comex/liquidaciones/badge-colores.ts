@@ -14,7 +14,9 @@ const COLOR_BADGE_MERCADO: Record<string, string> = {
 };
 
 const COLOR_BADGE_ETIQUETA: Record<string, string> = {
-  JB: "#2563EB", // Azul
+  // Mismo azul marino que usaban (antes de este cambio) todas las barras
+  // de DimensionBreakdownChart — pedido explícito: JB toma ese mismo azul.
+  JB: "#1F3A5F",
   YL: "#D9B64E", // Amarillo
   "S&C": "#7C3AED", // Morado
   SB: "#0F766E", // mismo verde que Europa/DEMEA
