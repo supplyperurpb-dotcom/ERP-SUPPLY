@@ -78,7 +78,7 @@ export function SustentosOrdenEditarSection({
       <div className="space-y-1">
         <Input ref={inputRef} type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,image/*" disabled={subiendo} onChange={(e) => handleArchivo(e.target.files?.[0])} />
         <p className="text-xs text-muted-foreground">
-          {subiendo ? "Subiendo..." : "Añadir sustento: elige un archivo (PDF, Word, Excel o imagen, hasta 15 MB)."}
+          {subiendo ? "Subiendo..." : "Añadir sustento: elige un archivo (PDF, Word, Excel o imagen, hasta 50 MB)."}
         </p>
       </div>
     </div>

@@ -55,7 +55,7 @@ export async function subirArchivoSustentoOrdenAction(
   if (!TIPOS_SUSTENTO_PERMITIDOS.includes(archivo.type)) {
     return { error: "Formato no permitido. Sube un PDF, Word, Excel o una imagen." };
   }
-  if (archivo.size > 15 * 1024 * 1024) return { error: "El archivo no puede superar 15 MB." };
+  if (archivo.size > 50 * 1024 * 1024) return { error: "El archivo no puede superar 50 MB." };
 
   const usuario = await getUsuarioActual();
   if (!usuario) return { error: "Debes iniciar sesión." };

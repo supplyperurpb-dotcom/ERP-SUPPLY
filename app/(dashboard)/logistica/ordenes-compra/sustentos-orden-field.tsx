@@ -81,7 +81,7 @@ export function SustentosOrdenField({
           />
         ))}
       </div>
-      {value.length === 0 && <p className="text-xs text-muted-foreground">PDF, Word, Excel o una imagen, hasta 15 MB.</p>}
+      {value.length === 0 && <p className="text-xs text-muted-foreground">PDF, Word, Excel o una imagen, hasta 50 MB.</p>}
     </div>
   );
 }
