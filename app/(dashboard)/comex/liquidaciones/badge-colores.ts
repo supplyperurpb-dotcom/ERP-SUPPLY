@@ -33,8 +33,19 @@ const COLOR_BADGE_FORMATO: Record<string, string> = {
   "8x300g": "#7C3AED", // mismo morado que S&C
 };
 
-// Mercado/etiqueta/formato nuevos que todavía no tengan un color asignado
-// acá caen en este gris neutro, en vez de romper o quedar sin estilo.
+// Pedido explícito, 2026-12-01: colores de Variedad, usados en "Por
+// variedad" de Liquidaciones y Embarques.
+const COLOR_BADGE_VARIEDAD: Record<string, string> = {
+  ROSITA: "#1F3A5F", // mismo azul marino que DOTA/JB
+  RAYMI: "#14B8A6", // mismo turquesa que DOC
+  ARANA: "#16A34A", // mismo verde que DHK
+  CASCADE: "#D97706", // naranja
+  BREEZE: "#7C3AED", // mismo morado que S&C
+};
+
+// Mercado/etiqueta/formato/variedad nuevos que todavía no tengan un color
+// asignado acá caen en este gris neutro, en vez de romper o quedar sin
+// estilo.
 const COLOR_BADGE_DEFECTO = "#64748B";
 
 export function colorBadgeMercado(mercado: string): string {
@@ -47,4 +58,8 @@ export function colorBadgeEtiqueta(etiqueta: string): string {
 
 export function colorBadgeFormato(formato: string): string {
   return COLOR_BADGE_FORMATO[formato] ?? COLOR_BADGE_DEFECTO;
+}
+
+export function colorBadgeVariedad(variedad: string): string {
+  return COLOR_BADGE_VARIEDAD[variedad] ?? COLOR_BADGE_DEFECTO;
 }

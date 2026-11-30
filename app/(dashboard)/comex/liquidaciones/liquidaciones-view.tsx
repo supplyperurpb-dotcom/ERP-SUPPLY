@@ -10,7 +10,7 @@ import {
   obtenerDetalleLiquidaciones,
 } from "@/lib/comex/dashboard-liquidaciones";
 import { calcularEvolucionPrecioSemanal, kgLiquidadoValido, type FilaFacturacion } from "@/lib/facturacion-exportacion";
-import { colorBadgeMercado, colorBadgeEtiqueta, colorBadgeFormato } from "./badge-colores";
+import { colorBadgeMercado, colorBadgeEtiqueta, colorBadgeFormato, colorBadgeVariedad } from "./badge-colores";
 import { KpiLiquidacionesCards } from "./kpi-liquidaciones-cards";
 import { LiquidacionDimensionSection } from "./liquidacion-dimension-section";
 import { EvolucionPrecioChart } from "../dashboard-exportaciones/evolucion-precio-chart";
@@ -147,7 +147,12 @@ export function LiquidacionesView({ filas }: { filas: FilaFacturacion[] }) {
           />
         </TabsContent>
         <TabsContent value="variedad">
-          <LiquidacionDimensionSection titulo="Liquidaciones por variedad" nombreColumna="Variedad" filas={porVariedad} />
+          <LiquidacionDimensionSection
+            titulo="Liquidaciones por variedad"
+            nombreColumna="Variedad"
+            filas={porVariedad}
+            colorPara={colorBadgeVariedad}
+          />
         </TabsContent>
       </Tabs>
 

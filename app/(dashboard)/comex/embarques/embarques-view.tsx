@@ -16,7 +16,7 @@ import {
   obtenerDetalleEmbarques,
   type LogisticaEmbarque,
 } from "@/lib/comex/dashboard-embarques";
-import { colorBadgeMercado, colorBadgeEtiqueta, colorBadgeFormato } from "../liquidaciones/badge-colores";
+import { colorBadgeMercado, colorBadgeEtiqueta, colorBadgeFormato, colorBadgeVariedad } from "../liquidaciones/badge-colores";
 import { StackedBarChart } from "../dashboard-exportaciones/stacked-bar-chart";
 import { DimensionBreakdownChart } from "../dashboard-exportaciones/dimension-breakdown-chart";
 import { KpiEmbarquesCards } from "./kpi-embarques-cards";
@@ -112,7 +112,12 @@ export function EmbarquesView({
           />
         </TabsContent>
         <TabsContent value="variedad">
-          <DimensionEmbarquesSection titulo="Embarques por variedad" nombreColumna="Variedad" filas={porVariedad} />
+          <DimensionEmbarquesSection
+            titulo="Embarques por variedad"
+            nombreColumna="Variedad"
+            filas={porVariedad}
+            colorPara={colorBadgeVariedad}
+          />
         </TabsContent>
         <TabsContent value="formato">
           <DimensionEmbarquesSection
