@@ -71,7 +71,7 @@ export function valorLiquidadoValido(f: FilaFacturacion): number {
 // LIQUIDADO, o su valorizado facturado si todavía está pendiente. El
 // precio ponderado sale de sumar esos valorizados y dividir entre el
 // total de kg facturado (netWeight), nunca mezclando ambos kg.
-function valorPonderado(f: FilaFacturacion): number {
+export function valorPonderado(f: FilaFacturacion): number {
   return f.settlementStatus === "LIQUIDADO" ? f.cifLiquidatedTariffs : f.invoicedAmount;
 }
 

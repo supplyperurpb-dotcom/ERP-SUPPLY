@@ -4,46 +4,38 @@
 // (lib/facturacion-exportacion.ts), solo combinándolos distinto. No sabe
 // nada de React.
 
-import {
-  calcularKpis,
-  calcularResumenPorEstado,
-  calcularPorLiquidar,
-  type FilaFacturacion,
-} from "@/lib/facturacion-exportacion";
+import { calcularKpis, calcularPorLiquidar, valorPonderado, type FilaFacturacion } from "@/lib/facturacion-exportacion";
 
-export type FlujoExportacion = {
+export type ResumenKg = {
   facturadoKg: number;
+  /** Valorizado a precio de facturación (invoicedAmount). */
   facturadoValor: number;
   arribadoKg: number;
-  arribadoEmbarques: number;
+  /** Pedido explícito: mix de liquidado y facturado — cada línea ARRIBADO
+   * aporta su valor liquidado si ya está LIQUIDADO, o su valor facturado
+   * si todavía no (ver valorPonderado). */
+  arribadoValor: number;
   liquidadoKg: number;
+  /** Valorizado a precio CIF liquidado (cifLiquidatedTariffs). */
   liquidadoValor: number;
-  enTransitoKg: number;
-  enTransitoPct: number;
   pendienteKg: number;
-  pendientePct: number;
-  /** % de kg liquidado sobre kg facturado — la barra de progreso del flujo. */
-  progresoPct: number;
+  /** Valorizado a precio de facturación de cada mercado (ver calcularPorLiquidar). */
+  pendienteValor: number;
 };
 
-export function calcularFlujoExportacion(filas: FilaFacturacion[]): FlujoExportacion {
+export function calcularResumenKg(filas: FilaFacturacion[]): ResumenKg {
   const kpis = calcularKpis(filas);
-  const porEstado = calcularResumenPorEstado(filas);
-  const arribado = porEstado.find((e) => e.estado === "ARRIBADO");
-  const enTransito = porEstado.find((e) => e.estado === "EN TRANSITO");
+  const arribadas = filas.filter((f) => f.statusEmbarque === "ARRIBADO");
   const porLiquidar = calcularPorLiquidar(filas);
   return {
     facturadoKg: kpis.netWeight,
     facturadoValor: kpis.invoicedAmount,
-    arribadoKg: arribado?.netWeight ?? 0,
-    arribadoEmbarques: arribado?.n ?? 0,
+    arribadoKg: arribadas.reduce((acc, f) => acc + f.netWeight, 0),
+    arribadoValor: arribadas.reduce((acc, f) => acc + valorPonderado(f), 0),
     liquidadoKg: kpis.netKilosLiquidated,
     liquidadoValor: kpis.cifLiquidatedTariffs,
-    enTransitoKg: enTransito?.netWeight ?? 0,
-    enTransitoPct: kpis.netWeight > 0 ? ((enTransito?.netWeight ?? 0) / kpis.netWeight) * 100 : 0,
     pendienteKg: porLiquidar.kg,
-    pendientePct: kpis.netWeight > 0 ? (porLiquidar.kg / kpis.netWeight) * 100 : 0,
-    progresoPct: kpis.netWeight > 0 ? (kpis.netKilosLiquidated / kpis.netWeight) * 100 : 0,
+    pendienteValor: porLiquidar.valor,
   };
 }
 

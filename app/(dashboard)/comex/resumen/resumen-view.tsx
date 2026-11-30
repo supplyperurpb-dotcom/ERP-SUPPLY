@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Package, CheckCircle2, Clock, Receipt, Ship, ChevronRight } from "lucide-react";
+import { Package, Anchor, CheckCircle2, Clock, Receipt, Ship, ChevronRight } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -10,19 +10,18 @@ import { Button } from "@/components/ui/button";
 import { KPICard } from "@/components/ui/cards/kpi-card";
 import {
   filtrarFacturacion,
-  calcularKpis,
+  agruparPorDimension,
   calcularParticipacion,
   calcularEvolucionPrecioSemanal,
-  calcularPorLiquidar,
   type FilaFacturacion,
 } from "@/lib/facturacion-exportacion";
-import { calcularFlujoExportacion, calcularResumenEconomico } from "@/lib/comex/dashboard-resumen";
+import { calcularResumenKg, calcularResumenEconomico } from "@/lib/comex/dashboard-resumen";
 import { PALETA_FACTURADO, PALETA_LIQUIDADO, PALETA_PENDIENTE, PALETA_ARRIBADOS } from "../dashboard-exportaciones/colores";
-import { EvolucionPrecioChart } from "../dashboard-exportaciones/evolucion-precio-chart";
+import { DimensionBreakdownChart } from "../dashboard-exportaciones/dimension-breakdown-chart";
 import { PremiumConvencionalCard } from "../dashboard-exportaciones/premium-convencional-card";
-import { formatCantidad } from "@/lib/utils";
-import { FlujoExportacionCard } from "./flujo-exportacion-card";
-import { DistribucionMercadoChart } from "./distribucion-mercado-chart";
+import { colorBadgeMercado } from "../liquidaciones/badge-colores";
+import { formatCantidad, formatMoneda } from "@/lib/utils";
+import { EvolucionPreciosSimpleChart } from "./evolucion-precios-simple-chart";
 import { ResumenEconomicoCard } from "./resumen-economico-card";
 
 const TODOS = "__todos__";
@@ -35,13 +34,11 @@ export function ResumenView({ filas }: { filas: FilaFacturacion[] }) {
     [filas, mercado]
   );
 
-  const kpis = useMemo(() => calcularKpis(filasFiltradas), [filasFiltradas]);
-  const flujo = useMemo(() => calcularFlujoExportacion(filasFiltradas), [filasFiltradas]);
+  const resumenKg = useMemo(() => calcularResumenKg(filasFiltradas), [filasFiltradas]);
   const resumenEconomico = useMemo(() => calcularResumenEconomico(filasFiltradas), [filasFiltradas]);
-  const participacionMercado = useMemo(() => calcularParticipacion(filasFiltradas, "market"), [filasFiltradas]);
+  const porMercado = useMemo(() => agruparPorDimension(filasFiltradas, "market"), [filasFiltradas]);
   const participacionTipo = useMemo(() => calcularParticipacion(filasFiltradas, "type"), [filasFiltradas]);
   const evolucionPrecioSemanal = useMemo(() => calcularEvolucionPrecioSemanal(filasFiltradas), [filasFiltradas]);
-  const porLiquidarKg = useMemo(() => calcularPorLiquidar(filasFiltradas).kg, [filasFiltradas]);
 
   if (filas.length === 0) {
     return <p className="text-sm text-muted-foreground">Todavía no hay datos importados en Resumen de Exportaciones.</p>;
@@ -70,21 +67,40 @@ export function ResumenView({ filas }: { filas: FilaFacturacion[] }) {
         </CardContent>
       </Card>
 
-      <FlujoExportacionCard flujo={flujo} />
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <KPICard label="Kg Facturados" value={`${formatCantidad(kpis.netWeight)} Kg`} paleta={PALETA_FACTURADO} icon={Package} />
-        <KPICard label="Kg Liquidados" value={`${formatCantidad(kpis.netKilosLiquidated)} Kg`} paleta={PALETA_LIQUIDADO} icon={CheckCircle2} />
-        <KPICard label="Kg por Liquidar" value={`${formatCantidad(porLiquidarKg)} Kg`} paleta={PALETA_PENDIENTE} icon={Clock} />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <KPICard
+          label="Kg Facturados"
+          value={`${formatCantidad(resumenKg.facturadoKg)} Kg`}
+          secondaryLine={formatMoneda(resumenKg.facturadoValor, "USD")}
+          paleta={PALETA_FACTURADO}
+          icon={Package}
+        />
+        <KPICard
+          label="Kg Arribados"
+          value={`${formatCantidad(resumenKg.arribadoKg)} Kg`}
+          secondaryLine={formatMoneda(resumenKg.arribadoValor, "USD")}
+          paleta={PALETA_ARRIBADOS}
+          icon={Anchor}
+        />
+        <KPICard
+          label="Kg Liquidados"
+          value={`${formatCantidad(resumenKg.liquidadoKg)} Kg`}
+          secondaryLine={formatMoneda(resumenKg.liquidadoValor, "USD")}
+          paleta={PALETA_LIQUIDADO}
+          icon={CheckCircle2}
+        />
+        <KPICard
+          label="Kg por Liquidar"
+          value={`${formatCantidad(resumenKg.pendienteKg)} Kg`}
+          secondaryLine={formatMoneda(resumenKg.pendienteValor, "USD")}
+          paleta={PALETA_PENDIENTE}
+          icon={Clock}
+        />
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <EvolucionPrecioChart
-          titulo="Evolución semanal de precios"
-          descripcion="PU CIF Facturado vs PU CIF Liquidado"
-          puntos={evolucionPrecioSemanal}
-        />
-        <DistribucionMercadoChart datos={participacionMercado} />
+        <EvolucionPreciosSimpleChart puntos={evolucionPrecioSemanal} />
+        <DimensionBreakdownChart titulo="Distribución por Mercado" filas={porMercado} colorPara={colorBadgeMercado} />
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
