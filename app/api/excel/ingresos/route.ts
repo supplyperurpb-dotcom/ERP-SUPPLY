@@ -31,12 +31,30 @@ export async function GET(request: Request) {
     where: fechaIngreso ? { fechaIngreso } : undefined,
     include: {
       pallets: {
-        include: { tipoBandeja: true, tipoPallet: true, pallet: true, palletIndustrial: true, proveedor: true },
+        include: {
+          tipoBandeja: true,
+          tipoPallet: true,
+          proveedor: true,
+          // Para el despacho de SALIDA de esta fruta (no el ingreso): un
+          // Pallet/PalletIndustrial cerrado genera su Tarja/TarjaIndustrial
+          // (ver lib/tarjas.ts), y esa tarja recién queda ligada a un
+          // Despacho/DespachoIndustrial cuando se despacha — pedido
+          // explícito: fecha/placa/conductor/guía de ESE despacho.
+          pallet: { include: { tarja: { include: { despacho: true } } } },
+          palletIndustrial: { include: { tarja: { include: { despacho: true } } } },
+        },
         orderBy: { numeroPallet: "asc" },
       },
     },
     orderBy: { fechaIngreso: "desc" },
   });
+
+  // Una línea puede venir de un Pallet normal o de un PalletIndustrial
+  // (Descarte Campo) — nunca ambos a la vez (ver comentario de
+  // IngresoFrutaPallet.palletId en schema.prisma).
+  function despachoDeLinea(linea: (typeof ingresos)[number]["pallets"][number]) {
+    return linea.pallet?.tarja?.despacho ?? linea.palletIndustrial?.tarja?.despacho ?? null;
+  }
 
   type Fila = {
     "Número de ingreso": string;
@@ -60,6 +78,10 @@ export async function GET(request: Request) {
     "Tara (kg)": number;
     "Peso neto (kg)": number;
     "Pallet asignado": string;
+    "Fecha de despacho": string;
+    "Placa de despacho": string;
+    "Conductor de despacho": string;
+    "Guía de remisión de despacho": string;
     Observaciones: string;
   };
 
@@ -89,12 +111,17 @@ export async function GET(request: Request) {
         "Tara (kg)": 0,
         "Peso neto (kg)": 0,
         "Pallet asignado": "",
+        "Fecha de despacho": "",
+        "Placa de despacho": "",
+        "Conductor de despacho": "",
+        "Guía de remisión de despacho": "",
         Observaciones: ingreso.observaciones ?? "",
       });
       continue;
     }
 
     for (const linea of ingreso.pallets) {
+      const despacho = despachoDeLinea(linea);
       filas.push({
         "Número de ingreso": ingreso.numero,
         Productor: PRODUCTOR,
@@ -121,6 +148,10 @@ export async function GET(request: Request) {
           : linea.palletIndustrial
             ? `${linea.palletIndustrial.numero} (Industrial)`
             : "",
+        "Fecha de despacho": despacho ? formatDate(despacho.fechaDespacho, { timeZone: "America/Lima" }) : "",
+        "Placa de despacho": despacho?.placaCamion ?? "",
+        "Conductor de despacho": despacho?.conductor ?? "",
+        "Guía de remisión de despacho": despacho?.numeroGuiaRemision ?? "",
         Observaciones: ingreso.observaciones ?? "",
       });
     }
@@ -149,6 +180,10 @@ export async function GET(request: Request) {
     { wch: 12 }, // Tara
     { wch: 14 }, // Peso neto
     { wch: 14 }, // Pallet asignado
+    { wch: 14 }, // Fecha de despacho
+    { wch: 14 }, // Placa de despacho
+    { wch: 22 }, // Conductor de despacho
+    { wch: 22 }, // Guía de remisión de despacho
     { wch: 30 }, // Observaciones
   ];
 
