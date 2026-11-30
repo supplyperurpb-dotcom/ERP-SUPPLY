@@ -6,10 +6,18 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { formatMoneda, formatCantidad } from "@/lib/utils";
-import { colorBadgeMercado, colorBadgeEtiqueta } from "./badge-colores";
+import { cn, formatMoneda, formatCantidad } from "@/lib/utils";
+import { colorBadgeMercado, colorBadgeEtiqueta, colorBadgeFormato } from "./badge-colores";
 import { ValorBadge } from "./valor-badge";
 import type { FilaDetalleLiquidacion } from "@/lib/comex/dashboard-liquidaciones";
+
+// Verde = se liquidó más caro de lo facturado (ganancia), rojo = más
+// barato (pérdida) — mismo criterio de signo que calcularImpactoLiquidacion.
+function colorDiferencia(valor: number): string | undefined {
+  if (valor > 0) return "text-emerald-600";
+  if (valor < 0) return "text-red-600";
+  return undefined;
+}
 
 const POR_PAGINA = 20;
 const TODOS = "__todos__";
@@ -120,14 +128,19 @@ export function DetalleLiquidacionesTabla({ filas }: { filas: FilaDetalleLiquida
         <p className="py-6 text-center text-sm text-muted-foreground">Sin liquidaciones para este filtro.</p>
       ) : (
         <>
-          <Table containerClassName="max-h-[520px] overflow-y-auto rounded-md border">
+          <Table containerClassName="max-h-[520px] overflow-auto rounded-md border">
             <TableHeader className="sticky top-0 z-10 bg-background">
               <TableRow>
                 <TableHead>PO</TableHead>
                 <TableHead>Mercado</TableHead>
+                <TableHead>Formato</TableHead>
                 <TableHead>Etiqueta</TableHead>
                 <TableHead numeric>Kg</TableHead>
-                <TableHead numeric>Precio USD/kg</TableHead>
+                <TableHead numeric>Precio Facturado</TableHead>
+                <TableHead numeric>Precio Liquidado</TableHead>
+                <TableHead numeric>Diferencia/kg</TableHead>
+                <TableHead numeric>Impacto (USD)</TableHead>
+                <TableHead numeric>Diferencia %</TableHead>
                 <TableHead numeric>Valor neto (USD)</TableHead>
               </TableRow>
             </TableHeader>
@@ -139,10 +152,23 @@ export function DetalleLiquidacionesTabla({ filas }: { filas: FilaDetalleLiquida
                     <ValorBadge color={colorBadgeMercado(f.mercado)}>{f.mercado}</ValorBadge>
                   </TableCell>
                   <TableCell>
+                    <ValorBadge color={colorBadgeFormato(f.formato)}>{f.formato}</ValorBadge>
+                  </TableCell>
+                  <TableCell>
                     <ValorBadge color={colorBadgeEtiqueta(f.etiqueta)}>{f.etiqueta}</ValorBadge>
                   </TableCell>
                   <TableCell numeric>{formatCantidad(f.kg)} kg</TableCell>
+                  <TableCell numeric>{formatMoneda(f.precioFacturado, "USD")}</TableCell>
                   <TableCell numeric>{formatMoneda(f.precio, "USD")}</TableCell>
+                  <TableCell numeric className={cn(colorDiferencia(f.diferenciaPorKg))}>
+                    {formatMoneda(f.diferenciaPorKg, "USD")}
+                  </TableCell>
+                  <TableCell numeric className={cn(colorDiferencia(f.impactoUsd))}>
+                    {formatMoneda(f.impactoUsd, "USD")}
+                  </TableCell>
+                  <TableCell numeric className={cn(colorDiferencia(f.diferenciaPct ?? 0))}>
+                    {f.diferenciaPct !== null ? `${f.diferenciaPct.toFixed(1)}%` : "—"}
+                  </TableCell>
                   <TableCell numeric>{formatMoneda(f.valor, "USD")}</TableCell>
                 </TableRow>
               ))}

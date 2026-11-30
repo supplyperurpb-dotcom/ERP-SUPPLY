@@ -89,27 +89,52 @@ export type FilaDetalleLiquidacion = {
   fecha: Date;
   po: string;
   mercado: string;
+  formato: string;
   etiqueta: string;
   kg: number;
-  /** valor/kg de esta línea. */
+  /** valor/kg liquidado de esta línea. */
   precio: number;
+  /** valor/kg FACTURADO de esta línea (invoicedAmount/netWeight) — para
+   * comparar contra `precio` (liquidado). */
+  precioFacturado: number;
+  /** precio (liquidado) - precioFacturado — negativo = se liquidó más
+   * barato de lo facturado (pérdida), positivo = ganancia. Mismo criterio
+   * de signo que calcularImpactoLiquidacion (Dashboard Exportaciones). */
+  diferenciaPorKg: number;
+  /** diferenciaPorKg * kg (liquidados) — pedido explícito: "Impacto
+   * (diferencia x kg liquidados)". */
+  impactoUsd: number;
+  /** diferenciaPorKg / precioFacturado * 100 — % que representa la
+   * diferencia sobre el precio facturado. null si no hay precio facturado. */
+  diferenciaPct: number | null;
   valor: number;
 };
 
 // Detalle línea por línea de lo ya LIQUIDADO — pedido explícito: sin
-// columna de Factura (ese dato no vive en facturacion_exportacion). Más
-// reciente primero.
+// columna de Factura (ese dato no vive en facturacion_exportacion), con
+// Formato y el impacto de precio (facturado vs liquidado) de cada línea.
+// Más reciente primero.
 export function obtenerDetalleLiquidaciones(filas: FilaFacturacion[]): FilaDetalleLiquidacion[] {
   return filas
     .filter((f) => f.settlementStatus === "LIQUIDADO")
-    .map((f) => ({
-      fecha: f.dispatchDate,
-      po: f.po,
-      mercado: f.market,
-      etiqueta: f.label,
-      kg: f.netKilosLiquidated,
-      precio: f.netKilosLiquidated > 0 ? f.cifLiquidatedTariffs / f.netKilosLiquidated : 0,
-      valor: f.cifLiquidatedTariffs,
-    }))
+    .map((f) => {
+      const precio = f.netKilosLiquidated > 0 ? f.cifLiquidatedTariffs / f.netKilosLiquidated : 0;
+      const precioFacturado = f.netWeight > 0 ? f.invoicedAmount / f.netWeight : 0;
+      const diferenciaPorKg = precio - precioFacturado;
+      return {
+        fecha: f.dispatchDate,
+        po: f.po,
+        mercado: f.market,
+        formato: f.format,
+        etiqueta: f.label,
+        kg: f.netKilosLiquidated,
+        precio,
+        precioFacturado,
+        diferenciaPorKg,
+        impactoUsd: diferenciaPorKg * f.netKilosLiquidated,
+        diferenciaPct: precioFacturado > 0 ? (diferenciaPorKg / precioFacturado) * 100 : null,
+        valor: f.cifLiquidatedTariffs,
+      };
+    })
     .sort((a, b) => b.fecha.getTime() - a.fecha.getTime());
 }
