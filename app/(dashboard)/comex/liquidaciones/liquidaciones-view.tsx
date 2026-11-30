@@ -1,24 +1,41 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   calcularKpisLiquidaciones,
   calcularLiquidacionPorDimension,
   obtenerDetalleLiquidaciones,
 } from "@/lib/comex/dashboard-liquidaciones";
 import { calcularEvolucionPrecioSemanal, type FilaFacturacion } from "@/lib/facturacion-exportacion";
-import { colorBadgeMercado, colorBadgeEtiqueta } from "./badge-colores";
+import { colorBadgeMercado, colorBadgeEtiqueta, colorBadgeFormato } from "./badge-colores";
 import { KpiLiquidacionesCards } from "./kpi-liquidaciones-cards";
 import { LiquidacionDimensionSection } from "./liquidacion-dimension-section";
 import { EvolucionPrecioChart } from "../dashboard-exportaciones/evolucion-precio-chart";
 import { DetalleLiquidacionesTabla } from "./detalle-liquidaciones-tabla";
 
+const TODAS = "__todas__";
+
 export function LiquidacionesView({ filas }: { filas: FilaFacturacion[] }) {
+  // Semana de arribo (weekAta) — pedido explícito: solo acota Por mercado/
+  // Por etiqueta/Por formato, no los KPIs, ni Por semana, ni el Detalle.
+  const [semanaArribo, setSemanaArribo] = useState<number | null>(null);
+  const semanasArribo = useMemo(
+    () =>
+      [...new Set(filas.map((f) => f.weekAta).filter((w): w is number => w !== null))].sort((a, b) => a - b),
+    [filas]
+  );
+  const filasPorArribo = useMemo(
+    () => (semanaArribo === null ? filas : filas.filter((f) => f.weekAta === semanaArribo)),
+    [filas, semanaArribo]
+  );
+
   const kpis = useMemo(() => calcularKpisLiquidaciones(filas), [filas]);
-  const porMercado = useMemo(() => calcularLiquidacionPorDimension(filas, "market"), [filas]);
-  const porEtiqueta = useMemo(() => calcularLiquidacionPorDimension(filas, "label"), [filas]);
-  const porFormato = useMemo(() => calcularLiquidacionPorDimension(filas, "format"), [filas]);
+  const porMercado = useMemo(() => calcularLiquidacionPorDimension(filasPorArribo, "market"), [filasPorArribo]);
+  const porEtiqueta = useMemo(() => calcularLiquidacionPorDimension(filasPorArribo, "label"), [filasPorArribo]);
+  const porFormato = useMemo(() => calcularLiquidacionPorDimension(filasPorArribo, "format"), [filasPorArribo]);
   const evolucionPrecioSemanal = useMemo(() => calcularEvolucionPrecioSemanal(filas), [filas]);
   const detalle = useMemo(() => obtenerDetalleLiquidaciones(filas), [filas]);
 
@@ -31,12 +48,33 @@ export function LiquidacionesView({ filas }: { filas: FilaFacturacion[] }) {
       <KpiLiquidacionesCards kpis={kpis} />
 
       <Tabs defaultValue="semana">
-        <TabsList>
-          <TabsTrigger value="semana">Por semana</TabsTrigger>
-          <TabsTrigger value="mercado">Por mercado</TabsTrigger>
-          <TabsTrigger value="etiqueta">Por etiqueta</TabsTrigger>
-          <TabsTrigger value="formato">Por formato</TabsTrigger>
-        </TabsList>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <TabsList>
+            <TabsTrigger value="semana">Por semana</TabsTrigger>
+            <TabsTrigger value="mercado">Por mercado</TabsTrigger>
+            <TabsTrigger value="etiqueta">Por etiqueta</TabsTrigger>
+            <TabsTrigger value="formato">Por formato</TabsTrigger>
+          </TabsList>
+          <div className="flex items-center gap-2">
+            <Label className="whitespace-nowrap text-sm text-muted-foreground">Semana de arribo</Label>
+            <Select
+              value={semanaArribo === null ? TODAS : String(semanaArribo)}
+              onValueChange={(v) => setSemanaArribo(v === TODAS ? null : Number(v))}
+            >
+              <SelectTrigger className="w-40">
+                <SelectValue placeholder="Semana de arribo" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={TODAS}>Todas las semanas</SelectItem>
+                {semanasArribo.map((s) => (
+                  <SelectItem key={s} value={String(s)}>
+                    Semana {s}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
         <TabsContent value="semana">
           <EvolucionPrecioChart
             titulo="Evolución semanal de precios"
@@ -61,7 +99,12 @@ export function LiquidacionesView({ filas }: { filas: FilaFacturacion[] }) {
           />
         </TabsContent>
         <TabsContent value="formato">
-          <LiquidacionDimensionSection titulo="Liquidaciones por formato" nombreColumna="Formato" filas={porFormato} />
+          <LiquidacionDimensionSection
+            titulo="Liquidaciones por formato"
+            nombreColumna="Formato"
+            filas={porFormato}
+            colorPara={colorBadgeFormato}
+          />
         </TabsContent>
       </Tabs>
 

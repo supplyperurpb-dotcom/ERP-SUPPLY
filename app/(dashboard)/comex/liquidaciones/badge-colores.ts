@@ -22,8 +22,19 @@ const COLOR_BADGE_ETIQUETA: Record<string, string> = {
   SB: "#0F766E", // mismo verde que Europa/DEMEA
 };
 
-// Mercado/etiqueta nuevos que todavía no tengan un color asignado acá
-// caen en este gris neutro, en vez de romper o quedar sin estilo.
+// Pedido explícito, 2026-11-30: en "Por formato", algunos formatos toman
+// el mismo color que ya tiene su etiqueta equivalente (ver
+// COLOR_BADGE_ETIQUETA) — "12 x 18 Oz" no se pidió, queda en el gris por
+// defecto.
+const COLOR_BADGE_FORMATO: Record<string, string> = {
+  "11 oz SB": "#0F766E", // mismo verde que SB
+  "12 x 1 Dry Pint": "#D9B64E", // mismo amarillo que YL
+  "4.4 oz": "#1F3A5F", // mismo azul que JB
+  "8x300g": "#7C3AED", // mismo morado que S&C
+};
+
+// Mercado/etiqueta/formato nuevos que todavía no tengan un color asignado
+// acá caen en este gris neutro, en vez de romper o quedar sin estilo.
 const COLOR_BADGE_DEFECTO = "#64748B";
 
 export function colorBadgeMercado(mercado: string): string {
@@ -32,4 +43,8 @@ export function colorBadgeMercado(mercado: string): string {
 
 export function colorBadgeEtiqueta(etiqueta: string): string {
   return COLOR_BADGE_ETIQUETA[etiqueta] ?? COLOR_BADGE_DEFECTO;
+}
+
+export function colorBadgeFormato(formato: string): string {
+  return COLOR_BADGE_FORMATO[formato] ?? COLOR_BADGE_DEFECTO;
 }
