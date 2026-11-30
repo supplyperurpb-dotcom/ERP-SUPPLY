@@ -213,8 +213,8 @@ export type RolAprobadorEspecialCodigo = (typeof ROLES_APROBADOR_ESPECIAL)[numbe
 export const LUGARES_ENTREGA = [
   "Recojo en Tienda",
   "Recojo en Agencia",
-  "En fundo; Achirana Blue -",
-  "En fundo; San Antonio Blue -",
+  "En fundo; Achirana Blue - OTR.PAMPA DE LOS CASTILLOS NRO. 1 ANX. SAN RAMON SECTOR 1 (ALT KM 325 ENTRADA LAS FLORES -ALT KM327) ICA - ICA - SANTIAGO",
+  "En fundo; San Antonio Blue - MZA. S.N. LOTE. W-44 FND. SANTA URSULA - SECTOR DE VENTA ICA - ICA - SANTIAGO",
 ] as const;
 
 export type LugarEntregaCodigo = (typeof LUGARES_ENTREGA)[number];
