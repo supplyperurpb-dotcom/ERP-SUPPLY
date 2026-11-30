@@ -1,4 +1,7 @@
+import Link from "next/link";
+import { Receipt } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
+import { Button } from "@/components/ui/button";
 import { prisma } from "@/lib/db/prisma";
 import { DashboardExportacionesView } from "./dashboard-exportaciones-view";
 
@@ -33,7 +36,17 @@ export default async function DashboardExportacionesPage() {
 
   return (
     <div>
-      <PageHeader titulo="Resumen de Exportaciones" />
+      <PageHeader
+        titulo="Resumen de Exportaciones"
+        acciones={
+          <Button variant="outline" asChild>
+            <Link href="/comex/liquidaciones">
+              <Receipt className="mr-2 h-4 w-4" />
+              Liquidaciones
+            </Link>
+          </Button>
+        }
+      />
       <DashboardExportacionesView
         filas={filas.map((f) => ({
           dispatchDate: f.dispatchDate,
