@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db/prisma";
 import { codigoAprobador, formatDate, formatMoneda } from "@/lib/utils";
 import { CATEGORIAS_COMPRA } from "@/lib/constants/compras";
 import { getUsuarioActual } from "@/lib/auth/session";
-import { esComprador, obtenerAprobadoresEspeciales, puedeAnularOrden, resolverAprobadorEfectivo } from "@/lib/compras";
+import { esComprador, estadoOrdenParaUsuario, obtenerAprobadoresEspeciales, puedeAnularOrden, resolverAprobadorEfectivo } from "@/lib/compras";
 import { OrdenesCompraTable, type FilaOrdenCompra } from "./ordenes-compra-table";
 import { NuevaOrdenDialog } from "./nueva-orden-dialog";
 import type { AreaEmpresa } from "@prisma/client";
@@ -78,7 +78,7 @@ export default async function OrdenesCompraPage() {
       categoria: orden.categoria as "COMPRA" | "SERVICIO",
       categoriaLabel: CATEGORIAS_COMPRA.find((c) => c.valor === orden.categoria)?.nombre ?? orden.categoria,
       proveedorRazonSocial: orden.proveedor.razonSocial,
-      estado: orden.estado,
+      estado: estadoOrdenParaUsuario(orden, usuario?.id, aprobadoresEspeciales),
       fecha: formatDate(orden.fecha),
       subtotal: formatMoneda(orden.subtotal.toString(), orden.moneda),
       igv: formatMoneda(orden.igv.toString(), orden.moneda),

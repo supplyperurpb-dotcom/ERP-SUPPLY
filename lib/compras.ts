@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient } from "@prisma/client";
+import type { EstadoDocumento, EstadoFirma, Prisma, PrismaClient } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { ROLES, type RolNombre } from "@/lib/auth/constants";
 import { maximoNumero } from "@/lib/utils";
@@ -315,6 +315,28 @@ export function resolverAprobadorEfectivo(
   // Todos los de la cadena (desde `rol` hacia arriba) están de vacaciones,
   // o sin asignar: se queda en el techo (Gerente General), sin más reemplazo.
   return porRol.get(CADENA_REEMPLAZO_APROBACION[CADENA_REEMPLAZO_APROBACION.length - 1]) ?? porRol.get(rol);
+}
+
+// Estatus que debe VER un aprobador puntual de una OC/OS con firmas
+// conjuntas (pedido explícito, 2026-12-02): si la orden sigue PENDIENTE en
+// general pero la firma que le toca a él (según su rol efectivo, ver
+// resolverAprobadorEfectivo) ya está APROBADO, a él la orden le debe
+// aparecer como Aprobada — aunque falte la firma de otro aprobador.
+// Ejemplo: si una orden necesita a Carlos Gozzer y a Juan Rioja, y Carlos
+// ya firmó pero Juan no, a Carlos le sale "Aprobada" y a Juan le sigue
+// saliendo "Pendiente VB". Para cualquier otro usuario (sin firma propia
+// en la orden), o si la orden ya no está PENDIENTE, se devuelve el
+// estatus real sin cambios.
+export function estadoOrdenParaUsuario(
+  orden: { estado: EstadoDocumento; firmas: { rol: RolAprobadorEspecialCodigo; estado: EstadoFirma }[] },
+  usuarioId: string | undefined,
+  aprobadoresEspeciales: AprobadorEspecialInfo[]
+): EstadoDocumento {
+  if (orden.estado !== "PENDIENTE" || !usuarioId) return orden.estado;
+  const firmaPropiaAprobada = orden.firmas.some(
+    (f) => f.estado === "APROBADO" && resolverAprobadorEfectivo(f.rol, aprobadoresEspeciales)?.usuarioId === usuarioId
+  );
+  return firmaPropiaAprobada ? "APROBADO" : orden.estado;
 }
 
 // Convierte un monto a su equivalente en USD solo para ubicar en qué tramo

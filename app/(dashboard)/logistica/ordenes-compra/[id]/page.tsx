@@ -27,7 +27,7 @@ import {
   type CategoriaCompraCodigo,
 } from "@/lib/constants/compras";
 import { getUsuarioActual } from "@/lib/auth/session";
-import { esComprador, obtenerAprobadoresEspeciales, puedeAnularOrden, resolverAprobadorEfectivo } from "@/lib/compras";
+import { esComprador, estadoOrdenParaUsuario, obtenerAprobadoresEspeciales, puedeAnularOrden, resolverAprobadorEfectivo } from "@/lib/compras";
 import type { EstadoDocumento, EstadoFirma } from "@prisma/client";
 
 const ESTADO_LABEL: Record<EstadoDocumento, string> = {
@@ -98,6 +98,10 @@ export default async function OrdenCompraDetallePage({ params }: { params: Promi
   ]);
   const esAdmin = usuario?.roles.includes("ADMIN") ?? false;
   const usuarioFirmantePorId = new Map(usuariosFirmantes.map((u) => [u.id, u]));
+  // Mismo criterio que en el listado (ver estadoOrdenParaUsuario): si a
+  // este usuario ya le toca "Aprobada" por su propia firma conjunta, el
+  // Estatus principal no debe seguir mostrando "Pendiente VB".
+  const estadoVisible = estadoOrdenParaUsuario(orden, usuario?.id, aprobadoresEspeciales);
 
   // Editar: quien la creó, o Comprador/ADMIN (mismo criterio que al
   // crear) — en cualquier estado que no sea APROBADO/RECHAZADO/ANULADO
@@ -273,7 +277,7 @@ export default async function OrdenCompraDetallePage({ params }: { params: Promi
         <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 text-sm">
           <div>
             <p className="text-muted-foreground">Estatus</p>
-            <Badge variant={ESTADO_VARIANT[orden.estado]}>{ESTADO_LABEL[orden.estado]}</Badge>
+            <Badge variant={ESTADO_VARIANT[estadoVisible]}>{ESTADO_LABEL[estadoVisible]}</Badge>
           </div>
           <div>
             <p className="text-muted-foreground">Categoría</p>

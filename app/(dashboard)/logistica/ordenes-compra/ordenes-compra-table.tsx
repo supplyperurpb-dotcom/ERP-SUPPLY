@@ -124,6 +124,16 @@ export function OrdenesCompraTable({ filas }: { filas: FilaOrdenCompra[] }) {
     setPagina(1);
   }
 
+  const hayFiltrosActivos = !!busqueda || !!filtroEstado || !!filtroCategoria || !!filtroComprador;
+
+  function limpiarFiltros() {
+    setBusqueda("");
+    setFiltroEstado("");
+    setFiltroCategoria("");
+    setFiltroComprador("");
+    setPagina(1);
+  }
+
   function alternarOrdenNumero() {
     setOrdenNumero((prev) => (prev === "asc" ? "desc" : "asc"));
     setPagina(1);
@@ -211,6 +221,11 @@ export function OrdenesCompraTable({ filas }: { filas: FilaOrdenCompra[] }) {
                 ))}
               </SelectContent>
             </Select>
+          )}
+          {hayFiltrosActivos && (
+            <Button type="button" variant="ghost" size="sm" onClick={limpiarFiltros}>
+              Anular filtros
+            </Button>
           )}
         </div>
         {seleccionadasEnVista.length > 0 && (
