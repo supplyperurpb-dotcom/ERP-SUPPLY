@@ -538,7 +538,37 @@ export async function firmarOrdenCompraAction(
         return;
       }
 
-      const todasLasFirmas = await tx.ordenCompraFirma.findMany({ where: { ordenCompraId: id } });
+      let todasLasFirmas = await tx.ordenCompraFirma.findMany({ where: { ordenCompraId: id } });
+
+      // Regla explícita (2026-12-01): mientras el titular de GERENTE_GENERAL
+      // esté de vacaciones, su firma se da por resuelta en cuanto YA estén
+      // aprobadas, juntas, las de GERENTE_SUPPLY y DISTRICT_CONTROLLER (hoy
+      // Carlos Gozzer y Juan Rioja) — no hace falta que alguien lo reemplace
+      // firmando en su nombre, ni esperar a que él vuelva. Solo aplica si
+      // las 3 firmas están en la orden (ver rolesFirmaRequeridos: siempre
+      // vienen juntas en el tramo de más de $50,000).
+      const firmaGerenteGeneral = todasLasFirmas.find((f) => f.rol === "GERENTE_GENERAL" && f.estado === "PENDIENTE");
+      if (firmaGerenteGeneral) {
+        const titularGerenteGeneral = aprobadoresEspeciales.find((a) => a.rol === "GERENTE_GENERAL");
+        const firmaSupply = todasLasFirmas.find((f) => f.rol === "GERENTE_SUPPLY");
+        const firmaDistrict = todasLasFirmas.find((f) => f.rol === "DISTRICT_CONTROLLER");
+        const resueltaPorFirmaConjunta =
+          titularGerenteGeneral?.enVacaciones === true &&
+          firmaSupply?.estado === "APROBADO" &&
+          firmaDistrict?.estado === "APROBADO";
+        if (resueltaPorFirmaConjunta) {
+          await tx.ordenCompraFirma.update({
+            where: { id: firmaGerenteGeneral.id },
+            data: {
+              estado: "APROBADO",
+              fecha: new Date(),
+              comentario: "Resuelta automáticamente: firma conjunta de Gerente de Supply Chain y District Controller mientras Gerencia General está de vacaciones.",
+            },
+          });
+          todasLasFirmas = todasLasFirmas.map((f) => (f.id === firmaGerenteGeneral.id ? { ...f, estado: "APROBADO" as const } : f));
+        }
+      }
+
       const todasAprobadas = todasLasFirmas.every((f) => (f.id === firmaAUsar.id ? true : f.estado === "APROBADO"));
       if (todasAprobadas) {
         await tx.ordenCompra.update({

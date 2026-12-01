@@ -403,9 +403,9 @@ export default async function OrdenCompraDetallePage({ params }: { params: Promi
                           {firmante.nombres} {firmante.apellidos}
                           {firma.fecha ? ` · ${formatDateTime(firma.fecha)}` : ""}
                         </p>
-                      ) : (
+                      ) : firma.estado === "PENDIENTE" ? (
                         <p className="text-xs text-muted-foreground">Sin resolver</p>
-                      )}
+                      ) : null}
                       {firma.comentario && <p className="text-xs text-muted-foreground">&quot;{firma.comentario}&quot;</p>}
                     </div>
                   </div>
