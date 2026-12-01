@@ -107,6 +107,24 @@ export default async function OrdenCompraDetallePage({ params }: { params: Promi
   ]);
   const esAdmin = usuario?.roles.includes("ADMIN") ?? false;
   const usuarioFirmantePorId = new Map(usuariosFirmantes.map((u) => [u.id, u]));
+
+  // Un aprobador especial puro (Carlos Gozzer/Juan Rioja/Jorge Quijano/
+  // Pablo Díaz — no Comprador/ADMIN) solo puede ver esta orden si alguno de
+  // sus roles es de los que ella requiere Y ya le toca el turno (pedido
+  // explícito, 2026-12-02: "ni para consulta" ve las que no le tocan
+  // todavía) — mismo criterio que filtra el listado, ver page.tsx.
+  const esCompradorUsuario = usuario ? esComprador(usuario) : false;
+  if (usuario && !esCompradorUsuario) {
+    const misRolesEspeciales = (["GERENTE_RRHH", "GERENTE_SUPPLY", "DISTRICT_CONTROLLER", "GERENTE_GENERAL"] as const).filter(
+      (rol) => resolverAprobadorEfectivo(rol, aprobadoresEspeciales)?.usuarioId === usuario.id
+    );
+    if (misRolesEspeciales.length > 0) {
+      const puedeVerOrden = misRolesEspeciales.some(
+        (rol) => orden.firmas.some((f) => f.rol === rol) && !firmaBloqueadaPorOrdenSecuencial(orden.firmas, rol)
+      );
+      if (!puedeVerOrden) notFound();
+    }
+  }
   // Mismo criterio que en el listado (ver estadoOrdenParaUsuario): si a
   // este usuario ya le toca "Aprobada" por su propia firma conjunta, el
   // Estatus principal no debe seguir mostrando "Pendiente VB".

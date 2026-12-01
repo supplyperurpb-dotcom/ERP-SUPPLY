@@ -20,32 +20,13 @@ import type { AreaEmpresa } from "@prisma/client";
 export default async function OrdenesCompraPage() {
   const usuario = await getUsuarioActual();
 
-  // Los Compradores gestionan las compras de toda la empresa, y los
-  // aprobadores generales (Gerente de Supply, District Controller,
-  // Gerencia General) pueden aprobar cualquier OC/OS, así que ambos ven
+  // Los Compradores gestionan las compras de toda la empresa, así que ven
   // todas, no solo las de su área.
   const esCompradorUsuario = usuario ? esComprador(usuario) : false;
-  const esAprobadorGeneral = usuario?.roles.includes("APROBADOR_GENERAL") ?? false;
   // Igual que en Solicitudes de pedido: todo usuario con área asignada
   // (sea o no aprobador) solo ve las OC/OS que tengan al menos una línea
-  // de su propia área; ADMIN, Compradores y aprobadores generales ven todas.
-  const areaUsuario = usuario && !esCompradorUsuario && !esAprobadorGeneral ? usuario.area : null;
-
-  // Un borrador que todavía no se envió a aprobación (sin ninguna firma,
-  // ver enviarAprobacionOrdenCompraAction) no debe aparecer para nadie que
-  // no sea Comprador — ni siquiera un aprobador general. Una orden que
-  // volvió a BORRADOR por deshacerse una firma ya tiene sus firmas y sigue
-  // siendo visible, como antes.
-  const ordenes = await prisma.ordenCompra.findMany({
-    where: {
-      AND: [
-        areaUsuario ? { items: { some: { centroCosto: areaUsuario as AreaEmpresa } } } : {},
-        esCompradorUsuario ? {} : { NOT: { estado: "BORRADOR", firmas: { none: {} } } },
-      ],
-    },
-    include: { proveedor: true, firmas: true },
-    orderBy: { createdAt: "desc" },
-  });
+  // de su propia área; ADMIN y Compradores ven todas.
+  const areaUsuario = usuario && !esCompradorUsuario ? usuario.area : null;
 
   // Casillas de aprobación masiva (pedido explícito, 2026-11-25: para el
   // usuario del Gerente de Supply Chain, u otro aprobador especial, no solo
@@ -53,6 +34,50 @@ export default async function OrdenesCompraPage() {
   // (firmaPropiaId en [id]/page.tsx), pero sin el respaldo de ADMIN: acá es
   // solo para quien tiene su propio rol de aprobación pendiente.
   const aprobadoresEspeciales = await obtenerAprobadoresEspeciales();
+
+  // Roles especiales que ESTE usuario resuelve hoy (el titular, o quien lo
+  // reemplaza por vacaciones, ver resolverAprobadorEfectivo) — si no es
+  // Comprador/ADMIN y resuelve al menos uno, es un "aprobador especial
+  // puro" (Carlos Gozzer/Juan Rioja/Jorge Quijano/Pablo Díaz) y su
+  // visibilidad de OC/OS se restringe más abajo (pedido explícito,
+  // 2026-12-02): ya no ve TODAS las órdenes por tener el rol
+  // APROBADOR_GENERAL, solo las que debe aprobar él, y solo cuando le toca
+  // el turno (ver firmaBloqueadaPorOrdenSecuencial) — ni para consulta ve
+  // las demás.
+  const ROLES_ESPECIALES = ["GERENTE_RRHH", "GERENTE_SUPPLY", "DISTRICT_CONTROLLER", "GERENTE_GENERAL"] as const;
+  const misRolesEspeciales =
+    usuario && !esCompradorUsuario
+      ? ROLES_ESPECIALES.filter((rol) => resolverAprobadorEfectivo(rol, aprobadoresEspeciales)?.usuarioId === usuario.id)
+      : [];
+  const esAprobadorEspecialPuro = misRolesEspeciales.length > 0;
+
+  // Un borrador que todavía no se envió a aprobación (sin ninguna firma,
+  // ver enviarAprobacionOrdenCompraAction) no debe aparecer para nadie que
+  // no sea Comprador — ni siquiera un aprobador especial. Una orden que
+  // volvió a BORRADOR por deshacerse una firma ya tiene sus firmas y sigue
+  // siendo visible, como antes.
+  const ordenesCandidatas = await prisma.ordenCompra.findMany({
+    where: {
+      AND: [
+        areaUsuario && !esAprobadorEspecialPuro ? { items: { some: { centroCosto: areaUsuario as AreaEmpresa } } } : {},
+        esCompradorUsuario ? {} : { NOT: { estado: "BORRADOR", firmas: { none: {} } } },
+      ],
+    },
+    include: { proveedor: true, firmas: true },
+    orderBy: { createdAt: "desc" },
+  });
+
+  // Un aprobador especial puro solo ve la orden si alguno de sus roles es
+  // de los que esa orden requiere Y ya le toca el turno (los roles
+  // anteriores en la cadena ya aprobaron la suya) — nunca las demás,
+  // "ni para consulta".
+  const ordenes = esAprobadorEspecialPuro
+    ? ordenesCandidatas.filter((orden) =>
+        misRolesEspeciales.some(
+          (rol) => orden.firmas.some((f) => f.rol === rol) && !firmaBloqueadaPorOrdenSecuencial(orden.firmas, rol)
+        )
+      )
+    : ordenesCandidatas;
 
   // Anular una OC/OS es para Compradores y el Gerente de Supply Chain
   // (pedido explícito, 2026-11-27); solo si no está ya aprobada (ver el
@@ -119,8 +144,12 @@ export default async function OrdenesCompraPage() {
       {ordenes.length === 0 ? (
         <EmptyState
           icono={ShoppingCart}
-          titulo="Aún no hay órdenes de compra ni de servicio"
-          descripcion="Genera la primera con los botones de arriba, jalando ítems pendientes de una o varias solicitudes de la misma categoría."
+          titulo={esAprobadorEspecialPuro ? "No tienes órdenes pendientes de tu firma" : "Aún no hay órdenes de compra ni de servicio"}
+          descripcion={
+            esAprobadorEspecialPuro
+              ? "Las órdenes que te toque aprobar aparecerán acá apenas sea tu turno."
+              : "Genera la primera con los botones de arriba, jalando ítems pendientes de una o varias solicitudes de la misma categoría."
+          }
         />
       ) : (
         <OrdenesCompraTable filas={filas} />
