@@ -14,14 +14,23 @@ const MARGEN_X = 36;
 const ANCHO_TABLA = ANCHO_PAGINA - MARGEN_X * 2;
 const MARGEN_INFERIOR = 110;
 
-// Posiciones X de columnas de la tabla de ítems.
+// Posiciones X de columnas de la tabla de ítems. "Cantidad", "P. Unitario"
+// y "Subtotal" son columnas numéricas alineadas a la derecha (ver
+// drawTextRight), con coma de miles (ver moneyFmt) — su X es el borde
+// derecho donde ancla el texto, no un inicio. El valor de "cantidad" se
+// separó bastante de "um" (pedido explícito, 2026-12-02): con el viejo
+// inicio a la izquierda y poco margen, una unidad de medida larga (p. ej.
+// "M. LINEAL") se montaba encima de la cantidad.
 const COL = {
   item: MARGEN_X,
   codigo: MARGEN_X + 24,
   descripcion: MARGEN_X + 84,
   um: MARGEN_X + 306,
-  cantidad: MARGEN_X + 334,
-  unitario: MARGEN_X + 396,
+  // Cantidad, igual que P. Unitario y Subtotal (pedido explícito,
+  // 2026-12-02): columna numérica alineada a la derecha, con coma de
+  // miles — "cantidad" ya no es un X de inicio, sino el borde derecho
+  // donde ancla drawTextRight.
+  cantidad: MARGEN_X + 414,
   subtotal: MARGEN_X + 458,
 };
 
@@ -256,7 +265,7 @@ export async function generarOrdenCompraPdf({
     page.drawText("CÓDIGO", { x: COL.codigo + 2, y, size: 7, font: bold, color: NEGRO });
     page.drawText("DESCRIPCIÓN", { x: COL.descripcion + 2, y, size: 7, font: bold, color: NEGRO });
     page.drawText("UM", { x: COL.um + 2, y, size: 7, font: bold, color: NEGRO });
-    page.drawText("CANTIDAD", { x: COL.cantidad + 2, y, size: 7, font: bold, color: NEGRO });
+    drawTextRight("CANTIDAD", COL.cantidad, y, 7, bold);
     drawTextRight("P. UNITARIO", COL.subtotal - 4, y, 7, bold);
     drawTextRight("SUBTOTAL", ANCHO_PAGINA - MARGEN_X - 2, y, 7, bold);
     y -= 17;
@@ -288,7 +297,7 @@ export async function generarOrdenCompraPdf({
       page.drawText(lineasDescripcion[i], { x: COL.descripcion + 2, y: y - i * 9, size: 7, font: regular, color: NEGRO });
     }
     page.drawText(linea.unidadMedida, { x: COL.um + 2, y, size: 7, font: regular, color: NEGRO });
-    page.drawText(linea.cantidad.toFixed(2), { x: COL.cantidad + 2, y, size: 7, font: regular, color: NEGRO });
+    drawTextRight(moneyFmt(linea.cantidad), COL.cantidad, y, 7, regular);
     drawTextRight(moneyFmt(linea.precioUnitario), COL.subtotal - 4, y, 7, regular);
     drawTextRight(moneyFmt(linea.subtotal), ANCHO_PAGINA - MARGEN_X - 2, y, 7, regular);
     y -= alturaFila;
@@ -348,7 +357,12 @@ export async function generarOrdenCompraPdf({
       page.drawText(linea, { x: MARGEN_X, y, size: 8, font: regular, color: NEGRO });
       y -= 11;
     }
-    y -= 4;
+    // 1 cm de aire antes del pie (Solicitado por/Aprobado por/Generada
+    // por) — pedido explícito, 2026-12-02: antes quedaba casi pegado, y
+    // como `y` ya viene de haber recorrido todas las líneas del comentario
+    // (cuantas más haya, más abajo queda), el pie sigue cayendo debajo de
+    // un comentario largo sin superponerse, nunca en una posición fija.
+    y -= 28.35;
   }
 
   // ---------------------------------------------------------------------
