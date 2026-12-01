@@ -347,15 +347,19 @@ export function montoEnUsd(monto: number, moneda: string): number {
 }
 
 // Roles que deben firmar una OC/OS antes de quedar aprobada, según su
-// monto (en USD equivalente) y si alguna de sus líneas es de RRHH:
-// - Cualquier línea de RRHH: siempre necesita al Gerente de RRHH, además
-//   de lo que corresponda por monto.
+// monto (en USD equivalente) y si quien la generó es de RRHH:
+// - La generó alguien del área RRHH (Usuario.area, no el centro de costo
+//   de sus líneas — pedido explícito, 2026-12-02: una orden de cualquier
+//   Comprador con un ítem de costo RRHH NO obliga a Pablo Díaz a firmar,
+//   solo lo obliga cuando alguien de su propia área generó la orden):
+//   siempre necesita al Gerente de RRHH, además de lo que corresponda por
+//   monto.
 // - Menos de $10,000: Gerente de Supply.
 // - De $10,000 a $50,000: District Controller y Gerente de Supply.
 // - Más de $50,000: Gerente de Supply, District Controller y Gerente General.
-export function rolesFirmaRequeridos(montoUsd: number, centroCostos: string[]): RolAprobadorEspecialCodigo[] {
+export function rolesFirmaRequeridos(montoUsd: number, creadorEsDeRrhh: boolean): RolAprobadorEspecialCodigo[] {
   const roles: RolAprobadorEspecialCodigo[] = [];
-  if (centroCostos.includes("RRHH")) roles.push("GERENTE_RRHH");
+  if (creadorEsDeRrhh) roles.push("GERENTE_RRHH");
   if (montoUsd < 10000) {
     roles.push("GERENTE_SUPPLY");
   } else if (montoUsd <= 50000) {

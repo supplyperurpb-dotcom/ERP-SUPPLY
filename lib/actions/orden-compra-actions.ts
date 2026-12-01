@@ -451,8 +451,11 @@ export async function enviarAprobacionOrdenCompraAction(id: string): Promise<{ e
       return { error: "Agrega al menos un ítem antes de enviar la orden a aprobación." };
     }
 
-    const centroCostos = [...new Set(orden.items.map((i) => i.centroCosto))];
-    const roles = rolesFirmaRequeridos(montoEnUsd(Number(orden.montoTotal), orden.moneda), centroCostos);
+    // Quién GENERÓ la orden (orden.creadoPorId), no quién la envía a
+    // aprobación ni el centro de costo de sus líneas (pedido explícito,
+    // 2026-12-02) — ver rolesFirmaRequeridos.
+    const creador = orden.creadoPorId ? await prisma.usuario.findUnique({ where: { id: orden.creadoPorId } }) : null;
+    const roles = rolesFirmaRequeridos(montoEnUsd(Number(orden.montoTotal), orden.moneda), creador?.area === "RRHH");
 
     await prisma.$transaction(async (tx) => {
       for (const rol of roles) {

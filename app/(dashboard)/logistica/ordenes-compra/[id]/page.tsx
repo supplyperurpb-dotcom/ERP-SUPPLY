@@ -391,7 +391,7 @@ export default async function OrdenCompraDetallePage({ params }: { params: Promi
           <CardHeader>
             <CardTitle className="text-base">Aprobaciones requeridas</CardTitle>
             <p className="text-sm text-muted-foreground">
-              Según el monto de la orden{orden.firmas.some((f) => f.rol === "GERENTE_RRHH") ? " y sus ítems de RRHH" : ""},
+              Según el monto de la orden{orden.firmas.some((f) => f.rol === "GERENTE_RRHH") ? " y por haberla generado alguien de RRHH" : ""},
               necesita la firma de estos roles antes de quedar aprobada.
             </p>
           </CardHeader>
