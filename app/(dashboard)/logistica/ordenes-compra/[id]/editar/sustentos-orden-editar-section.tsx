@@ -41,7 +41,7 @@ export function SustentosOrdenEditarSection({
     if (!archivo) return;
     setSubiendo(true);
     try {
-      const preparacion = await crearUrlSubidaSustentoOrdenAction(archivo.name, archivo.type, archivo.size);
+      const preparacion = await crearUrlSubidaSustentoOrdenAction(archivo.name, archivo.size);
       if (preparacion.error || !preparacion.path || !preparacion.token || !preparacion.nombreArchivo) {
         toast.error(preparacion.error ?? "No se pudo subir el archivo");
         return;
@@ -78,9 +78,9 @@ export function SustentosOrdenEditarSection({
       </div>
 
       <div className="space-y-1">
-        <Input ref={inputRef} type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,image/*" disabled={subiendo} onChange={(e) => handleArchivo(e.target.files?.[0])} />
+        <Input ref={inputRef} type="file" disabled={subiendo} onChange={(e) => handleArchivo(e.target.files?.[0])} />
         <p className="text-xs text-muted-foreground">
-          {subiendo ? "Subiendo..." : "Añadir sustento: elige un archivo (PDF, Word, Excel o imagen, hasta 50 MB)."}
+          {subiendo ? "Subiendo..." : "Añadir sustento: elige cualquier archivo, hasta 50 MB."}
         </p>
       </div>
     </div>

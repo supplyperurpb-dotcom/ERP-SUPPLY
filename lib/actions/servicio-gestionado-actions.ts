@@ -9,18 +9,6 @@ import { crearUrlSubidaFirmada } from "@/lib/storage";
 export type ServicioGestionadoActionState = { error?: string } | undefined;
 export type TipoRegistroAvanceInput = "PORCENTUAL" | "CANTIDAD";
 
-const TIPOS_SUSTENTO_PERMITIDOS = [
-  "application/pdf",
-  "application/msword",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  "application/vnd.ms-excel",
-  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/heic",
-];
-
 async function rutaRegistro(registroAvanceId: string) {
   const registro = await prisma.registroAvance.findUnique({
     where: { id: registroAvanceId },
@@ -321,20 +309,18 @@ export async function eliminarRegistroAvanceAction(registroAvanceId: string): Pr
 // Server Action (pedido explícito, 2026-12-02 — ver crearUrlSubidaFirmada
 // en lib/storage.ts: un archivo de varios MB como FormData choca con el
 // límite de payload de Vercel, no con el límite de 50 MB de la app). Solo
-// valida tipo/tamaño y devuelve una URL firmada; el componente cliente
-// sube los bytes directo a Storage con subirArchivoDirecto (lib/storage-
+// valida el tamaño y devuelve una URL firmada; el componente cliente sube
+// los bytes directo a Storage con subirArchivoDirecto (lib/storage-
 // client.ts). El registro en la base de datos lo hace
 // agregarSustentoRegistroAvanceAction, recién con la ruta ya subida.
+// Cualquier tipo de archivo está permitido (pedido explícito, 2026-12-02:
+// antes se limitaba a PDF/Word/Excel/foto), solo se valida el tamaño.
 export async function crearUrlSubidaSustentoAction(
   nombreArchivo: string,
-  tipo: string,
   tamano: number
 ): Promise<{ path?: string; token?: string; nombreArchivo?: string; error?: string }> {
   if (tamano <= 0) {
     return { error: "Selecciona un archivo." };
-  }
-  if (!TIPOS_SUSTENTO_PERMITIDOS.includes(tipo)) {
-    return { error: "Formato no permitido. Sube un PDF, Word, Excel o una foto." };
   }
   if (tamano > 50 * 1024 * 1024) {
     return { error: "El archivo no puede superar 50 MB." };

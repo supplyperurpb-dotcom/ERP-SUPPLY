@@ -28,39 +28,24 @@ import {
 
 export type OrdenCompraActionState = { error?: string; id?: string } | undefined;
 
-// Tipos permitidos para el sustento adjunto al generar la orden (pedido
-// explícito, 2026-11-25): PDF, Word, Excel o una imagen — nunca un
-// ejecutable u otro formato arbitrario.
-const TIPOS_SUSTENTO_PERMITIDOS = [
-  "application/pdf",
-  "application/msword",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  "application/vnd.ms-excel",
-  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-];
-
 // Prepara la subida de un sustento ANTES de crear la orden (el formulario
 // arma el payload a mano, no FormData — ver SustentosOrdenField, usado por
 // orden-compra-form.tsx y orden-compra-directa-form.tsx): el archivo YA NO
 // se manda a esta Server Action (ver crearUrlSubidaFirmada en lib/storage.ts
 // — un archivo de varios MB como FormData choca con el límite de payload
 // de Vercel, sin importar el límite de 50 MB de la app). Esta acción solo
-// valida tipo/tamaño y devuelve una URL firmada; el componente cliente
-// sube los bytes directo a Storage con subirArchivoDirecto (lib/storage-
+// valida el tamaño y devuelve una URL firmada; el componente cliente sube
+// los bytes directo a Storage con subirArchivoDirecto (lib/storage-
 // client.ts) y recién después junta la ruta en el arreglo `sustentos` que
-// el submit final manda a crearOrdenCompra(Directa)Action.
+// el submit final manda a crearOrdenCompra(Directa)Action. Cualquier tipo
+// de archivo está permitido (pedido explícito, 2026-12-02: antes se
+// limitaba a PDF/Word/Excel/imagen, y el sustento puede ser cualquier otra
+// cosa — un zip, un video, un plano, etc.), solo se valida el tamaño.
 export async function crearUrlSubidaSustentoOrdenAction(
   nombreArchivo: string,
-  tipo: string,
   tamano: number
 ): Promise<{ path?: string; token?: string; nombreArchivo?: string; error?: string }> {
   if (tamano <= 0) return { error: "Selecciona un archivo." };
-  if (!TIPOS_SUSTENTO_PERMITIDOS.includes(tipo)) {
-    return { error: "Formato no permitido. Sube un PDF, Word, Excel o una imagen." };
-  }
   if (tamano > 50 * 1024 * 1024) return { error: "El archivo no puede superar 50 MB." };
 
   const usuario = await getUsuarioActual();

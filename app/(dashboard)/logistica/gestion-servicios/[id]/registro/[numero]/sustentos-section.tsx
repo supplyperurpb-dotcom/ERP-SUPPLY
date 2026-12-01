@@ -126,7 +126,7 @@ function SustentoBorrador({
     if (!archivo) return;
     startTransition(async () => {
       try {
-        const preparacion = await crearUrlSubidaSustentoAction(archivo.name, archivo.type, archivo.size);
+        const preparacion = await crearUrlSubidaSustentoAction(archivo.name, archivo.size);
         if (preparacion.error || !preparacion.path || !preparacion.token || !preparacion.nombreArchivo) {
           toast.error(preparacion.error ?? "No se pudo subir el archivo");
           return;
@@ -169,7 +169,6 @@ function SustentoBorrador({
         <Input
           ref={inputArchivoRef}
           type="file"
-          accept=".pdf,.doc,.docx,.xls,.xlsx,image/*"
           disabled={pending}
           onChange={(e) => handleArchivoElegido(e.target.files?.[0])}
           className="sm:w-56"

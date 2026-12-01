@@ -47,7 +47,7 @@ export function SustentosOrdenField({
     if (!archivo) return;
     emitir(slots.map((s) => (s.clave === clave ? { ...s, archivo: "", nombreArchivo: "", subiendo: true } : s)));
     try {
-      const preparacion = await crearUrlSubidaSustentoOrdenAction(archivo.name, archivo.type, archivo.size);
+      const preparacion = await crearUrlSubidaSustentoOrdenAction(archivo.name, archivo.size);
       if (preparacion.error || !preparacion.path || !preparacion.token || !preparacion.nombreArchivo) {
         toast.error(preparacion.error ?? "No se pudo subir el archivo");
         emitir(slots.map((s) => (s.clave === clave ? { ...s, subiendo: false } : s)));
@@ -93,7 +93,7 @@ export function SustentosOrdenField({
           />
         ))}
       </div>
-      {value.length === 0 && <p className="text-xs text-muted-foreground">PDF, Word, Excel o una imagen, hasta 50 MB.</p>}
+      {value.length === 0 && <p className="text-xs text-muted-foreground">Cualquier tipo de archivo, hasta 50 MB.</p>}
     </div>
   );
 }
@@ -118,7 +118,6 @@ function SlotSustento({
         <Input
           ref={inputRef}
           type="file"
-          accept=".pdf,.doc,.docx,.xls,.xlsx,image/*"
           disabled={slot.subiendo}
           onChange={(e) => onArchivo(e.target.files?.[0])}
         />
