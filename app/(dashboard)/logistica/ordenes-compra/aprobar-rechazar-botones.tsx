@@ -2,7 +2,7 @@
 
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, X, Ban, Undo2, Lock, LockOpen, Send } from "lucide-react";
+import { Check, X, Ban, Undo2, Lock, LockOpen, Send, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useConfirm, usePrompt } from "@/components/shared/confirm-dialog-provider";
@@ -14,6 +14,23 @@ import {
   reabrirPosicionOrdenCompraItemAction,
   enviarAprobacionOrdenCompraAction,
 } from "@/lib/actions/orden-compra-actions";
+
+// Vuelve a la pantalla anterior (lista de OC/OS u otra), con lo que esa
+// pantalla tenía: filtros, búsqueda, página — pedido explícito, 2026-12-02:
+// a diferencia de un Link a una ruta fija, history.back() regresa a la URL
+// exacta de donde se vino (p. ej. la lista ya filtrada por Comprador y
+// Estatus), y la lista persiste sus propios filtros en sessionStorage (ver
+// ordenes-compra-table.tsx) para que sigan ahí aunque la revalidación de la
+// firma recién dada fuerce que esa pantalla se vuelva a montar.
+export function AnteriorBoton() {
+  const router = useRouter();
+  return (
+    <Button variant="outline" onClick={() => router.back()}>
+      <ArrowLeft className="mr-2 h-4 w-4" />
+      Anterior
+    </Button>
+  );
+}
 
 // Saca la orden de "borrador invisible" y crea sus firmas — recién ahí
 // la ven los aprobadores (ver enviarAprobacionOrdenCompraAction). Solo

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Search, Check, ArrowUp, ArrowDown } from "lucide-react";
@@ -65,6 +65,24 @@ const TODOS_ESTADOS = "__todos__";
 const TODAS_CATEGORIAS = "__todas__";
 const TODOS_COMPRADORES = "__todos__";
 
+// Filtros/página recordados en sessionStorage (pedido explícito,
+// 2026-12-02): al entrar al detalle de una orden y volver con el botón
+// "Anterior" (ver AnteriorBoton), esta pantalla debe seguir mostrando los
+// mismos filtros y la misma página en la que estaba — incluso si
+// aprobar/firmar esa orden invalidó la caché de esta ruta y la obliga a
+// montarse de nuevo (lo que reiniciaría estos useState a sus valores por
+// defecto si no se guardaran acá). Es solo una conveniencia de UI en este
+// navegador: nunca se lee para decidir nada del lado del servidor.
+type FiltrosGuardados = {
+  busqueda: string;
+  filtroEstado: EstadoDocumento | "";
+  filtroCategoria: CategoriaCompraCodigo | "";
+  filtroComprador: string;
+  pagina: number;
+  ordenNumero: "asc" | "desc" | null;
+};
+const CLAVE_FILTROS_GUARDADOS = "oc-lista-filtros";
+
 export function OrdenesCompraTable({ filas }: { filas: FilaOrdenCompra[] }) {
   const [busqueda, setBusqueda] = useState("");
   const [filtroEstado, setFiltroEstado] = useState<EstadoDocumento | "">("");
@@ -76,6 +94,35 @@ export function OrdenesCompraTable({ filas }: { filas: FilaOrdenCompra[] }) {
   const [pending, startTransition] = useTransition();
   const router = useRouter();
   const confirmar = useConfirm();
+
+  // Restaura los filtros guardados recién DESPUÉS de montar (nunca en el
+  // render inicial): sessionStorage no existe durante el render en el
+  // servidor, así que leerlo ahí produciría un mismatch de hidratación.
+  useEffect(() => {
+    try {
+      const crudo = sessionStorage.getItem(CLAVE_FILTROS_GUARDADOS);
+      if (!crudo) return;
+      const guardados: Partial<FiltrosGuardados> = JSON.parse(crudo);
+      if (guardados.busqueda) setBusqueda(guardados.busqueda);
+      if (guardados.filtroEstado) setFiltroEstado(guardados.filtroEstado);
+      if (guardados.filtroCategoria) setFiltroCategoria(guardados.filtroCategoria);
+      if (guardados.filtroComprador) setFiltroComprador(guardados.filtroComprador);
+      if (guardados.pagina) setPagina(guardados.pagina);
+      if (guardados.ordenNumero) setOrdenNumero(guardados.ordenNumero);
+    } catch {
+      // Sin acceso a sessionStorage (ventana privada, etc.): la pantalla
+      // sigue funcionando con los filtros por defecto.
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      const filtros: FiltrosGuardados = { busqueda, filtroEstado, filtroCategoria, filtroComprador, pagina, ordenNumero };
+      sessionStorage.setItem(CLAVE_FILTROS_GUARDADOS, JSON.stringify(filtros));
+    } catch {
+      // Igual que arriba: solo se pierde la conveniencia de recordar filtros.
+    }
+  }, [busqueda, filtroEstado, filtroCategoria, filtroComprador, pagina, ordenNumero]);
 
   // Opciones del filtro "Comprador": solo los códigos que realmente
   // aparecen en esta lista (no todos los Compradores del sistema), en
