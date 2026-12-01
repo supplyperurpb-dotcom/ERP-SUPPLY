@@ -28,7 +28,14 @@ import {
   type CategoriaCompraCodigo,
 } from "@/lib/constants/compras";
 import { getUsuarioActual } from "@/lib/auth/session";
-import { esComprador, estadoOrdenParaUsuario, obtenerAprobadoresEspeciales, puedeAnularOrden, resolverAprobadorEfectivo } from "@/lib/compras";
+import {
+  esComprador,
+  estadoOrdenParaUsuario,
+  firmaBloqueadaPorRrhhPendiente,
+  obtenerAprobadoresEspeciales,
+  puedeAnularOrden,
+  resolverAprobadorEfectivo,
+} from "@/lib/compras";
 import type { EstadoDocumento, EstadoFirma } from "@prisma/client";
 
 const ESTADO_LABEL: Record<EstadoDocumento, string> = {
@@ -143,8 +150,13 @@ export default async function OrdenCompraDetallePage({ params }: { params: Promi
 
   // Firma(s) que el usuario actual puede resolver ahora mismo: la de su
   // propio rol especial si está pendiente, o — si es ADMIN y no tiene un
-  // rol propio pendiente — la primera pendiente, como respaldo.
-  const firmasPendientes = orden.firmas.filter((f) => f.estado === "PENDIENTE");
+  // rol propio pendiente — la primera pendiente, como respaldo. Si hay
+  // ítems de RRHH, se excluyen las firmas de los demás roles mientras la
+  // de GERENTE_RRHH siga pendiente (pedido explícito, 2026-12-02: RRHH
+  // firma primero) — ver firmaBloqueadaPorRrhhPendiente.
+  const firmasPendientes = orden.firmas.filter(
+    (f) => f.estado === "PENDIENTE" && !firmaBloqueadaPorRrhhPendiente(orden.firmas, f.rol)
+  );
   const firmaPropiaId = usuario
     ? firmasPendientes.find((f) => resolverAprobadorEfectivo(f.rol, aprobadoresEspeciales)?.usuarioId === usuario.id)?.id
     : undefined;
@@ -404,7 +416,11 @@ export default async function OrdenCompraDetallePage({ params }: { params: Promi
                           {firma.fecha ? ` · ${formatDateTime(firma.fecha)}` : ""}
                         </p>
                       ) : firma.estado === "PENDIENTE" ? (
-                        <p className="text-xs text-muted-foreground">Sin resolver</p>
+                        <p className="text-xs text-muted-foreground">
+                          {firmaBloqueadaPorRrhhPendiente(orden.firmas, firma.rol)
+                            ? "Sin resolver — a la espera de que firme primero el Gerente de RRHH"
+                            : "Sin resolver"}
+                        </p>
                       ) : null}
                       {firma.comentario && <p className="text-xs text-muted-foreground">&quot;{firma.comentario}&quot;</p>}
                     </div>

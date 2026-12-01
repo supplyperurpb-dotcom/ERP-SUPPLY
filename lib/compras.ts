@@ -365,3 +365,18 @@ export function rolesFirmaRequeridos(montoUsd: number, centroCostos: string[]): 
   }
   return [...new Set(roles)];
 }
+
+// Orden de firmas cuando hay ítems de RRHH (pedido explícito, 2026-12-02):
+// el Gerente de RRHH (hoy Pablo Díaz) firma PRIMERO — mientras su firma
+// siga PENDIENTE, ningún otro rol (Gerente de Supply/District Controller/
+// Gerente General) puede resolver la suya todavía, ni para aprobar ni para
+// rechazar. Si la orden no tiene firma de GERENTE_RRHH (no tiene ítems de
+// RRHH), no aplica ninguna restricción de orden.
+export function firmaBloqueadaPorRrhhPendiente(
+  firmas: { rol: RolAprobadorEspecialCodigo; estado: string }[],
+  rolAResolver: RolAprobadorEspecialCodigo
+): boolean {
+  if (rolAResolver === "GERENTE_RRHH") return false;
+  const firmaRrhh = firmas.find((f) => f.rol === "GERENTE_RRHH");
+  return firmaRrhh?.estado === "PENDIENTE";
+}

@@ -10,6 +10,7 @@ import {
   cantidadPendiente,
   categoriaDeItem,
   esComprador,
+  firmaBloqueadaPorRrhhPendiente,
   montoEnUsd,
   obtenerAprobadoresEspeciales,
   puedeAnularOrden,
@@ -507,6 +508,13 @@ export async function firmarOrdenCompraAction(
 
     if (!firmaAUsar) {
       return { error: "No tienes un rol de aprobación pendiente en esta orden." };
+    }
+
+    // Orden de firmas cuando hay ítems de RRHH (pedido explícito,
+    // 2026-12-02): el Gerente de RRHH firma primero, antes que Gerente de
+    // Supply/District Controller/Gerente General.
+    if (firmaBloqueadaPorRrhhPendiente(orden.firmas, firmaAUsar.rol)) {
+      return { error: "Esta orden tiene ítems de RRHH: primero debe firmar el Gerente de RRHH." };
     }
 
     await prisma.$transaction(async (tx) => {
