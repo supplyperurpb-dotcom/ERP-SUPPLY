@@ -116,10 +116,23 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     solpedAprobadoPor: codigosAprobadoresSolped.length > 0 ? codigosAprobadoresSolped.join(", ") : null,
   });
 
+  // Nombre del archivo con el proveedor incluido (pedido explícito,
+  // 2026-12-02: para no tener que renombrarlo a mano cada vez que se
+  // guarda en el escritorio) — se quitan los caracteres que Windows no
+  // admite en un nombre de archivo, y se manda también la variante
+  // codificada en UTF-8 (filename*) para que tildes/ñ se vean bien en
+  // cualquier navegador, con el filename= de siempre como respaldo ASCII.
+  const nombreArchivo = `${orden.numero} - ${orden.proveedor.razonSocial}`
+    .replace(/[\\/:*?"<>|]/g, "-")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[. ]+$/, "");
+  const nombreArchivoAscii = nombreArchivo.replace(/[^\x20-\x7E]/g, "_");
+
   return new NextResponse(new Uint8Array(bytes), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename="${orden.numero}.pdf"`,
+      "Content-Disposition": `inline; filename="${nombreArchivoAscii}.pdf"; filename*=UTF-8''${encodeURIComponent(nombreArchivo)}.pdf`,
     },
   });
 }
