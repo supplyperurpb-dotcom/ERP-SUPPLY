@@ -127,7 +127,15 @@ export async function generarOrdenCompraPdf({
   lineas = lineas.map((l) => ({
     ...l,
     codigo: l.codigo.toUpperCase(),
-    descripcion: l.descripcion.toUpperCase(),
+    // El detalle de un servicio viene de un textarea (el comprador puede
+    // escribir varias líneas con Enter) — se colapsa todo salto de línea/
+    // espacio repetido a un solo espacio ANTES de envolver el texto
+    // (partirTexto más abajo), porque pdf-lib interpreta un "\n" dentro de
+    // page.drawText como un salto de línea real con su propio alto, que
+    // nuestro cálculo de alto de fila no contempla — eso era lo que hacía
+    // que el texto se saliera del recuadro de la fila (pedido explícito,
+    // 2026-12-02).
+    descripcion: l.descripcion.toUpperCase().replace(/\s+/g, " ").trim(),
     unidadMedida: l.unidadMedida.toUpperCase(),
   }));
 
@@ -286,9 +294,11 @@ export async function generarOrdenCompraPdf({
 
   lineas.forEach((linea, idx) => {
     // La descripción puede traer el detalle de un servicio (más larga que
-    // un nombre de producto), así que se envuelve en varias líneas en vez
-    // de truncarse a una sola.
-    const lineasDescripcion = partirTexto(linea.descripcion, 48).slice(0, 4);
+    // un nombre de producto), así que se envuelve en tantas líneas como
+    // haga falta (pedido explícito, 2026-12-02: el alto de la fila es
+    // dinámico — antes un tope fijo de 4 líneas cortaba la descripción y
+    // esa parte final terminaba saliéndose del recuadro de la fila).
+    const lineasDescripcion = partirTexto(linea.descripcion, 48);
     const alturaFila = 9 * lineasDescripcion.length + 1;
     if (y - alturaFila < MARGEN_INFERIOR) nuevaPagina();
     page.drawText(String(idx + 1), { x: COL.item + 2, y, size: 7, font: regular, color: NEGRO });

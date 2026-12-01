@@ -92,7 +92,12 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     moneda: orden.moneda,
     lineas: orden.items.map((item) => ({
       codigo: item.sku.codigo,
-      descripcion: item.descripcion ? `${item.sku.descripcion} — ${item.descripcion}` : item.sku.descripcion,
+      // Para Servicio, solo el detalle que escribió el comprador (p. ej.
+      // "CORTINAS") — pedido explícito, 2026-12-02: antes salía la
+      // descripción genérica del SKU pegada adelante, mucho más larga.
+      // Para Compra, la del SKU sigue siendo el nombre del producto (acá
+      // item.descripcion nunca se usa, ver ItemPendiente en lib/compras.ts).
+      descripcion: orden.categoria === "SERVICIO" ? item.descripcion || item.sku.descripcion : item.sku.descripcion,
       cantidad: Number(item.cantidad),
       unidadMedida: item.unidadMedida ?? item.sku.unidadMedida,
       precioUnitario: Number(item.precioUnitario),
