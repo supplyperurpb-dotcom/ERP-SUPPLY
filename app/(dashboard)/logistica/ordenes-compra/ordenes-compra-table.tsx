@@ -14,6 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useConfirm } from "@/components/shared/confirm-dialog-provider";
 import { AnularOrdenBoton } from "./aprobar-rechazar-botones";
 import { firmarOrdenesCompraMasivoAction } from "@/lib/actions/orden-compra-actions";
+import { CATEGORIAS_COMPRA, type CategoriaCompraCodigo } from "@/lib/constants/compras";
 import type { EstadoDocumento } from "@prisma/client";
 
 const ESTADO_LABEL: Record<EstadoDocumento, string> = {
@@ -43,6 +44,8 @@ export type FilaOrdenCompra = {
   subtotal: string;
   igv: string;
   montoTotal: string;
+  /** Código del Comprador que generó la orden (p. ej. "JRUIZ"), o null si no tiene (orden antigua sin creadoPorId). */
+  compradorCodigo: string | null;
   puedeAnular: boolean;
   /** Tiene un rol de aprobación especial propio pendiente en esta orden. */
   puedeFirmar: boolean;
@@ -59,10 +62,14 @@ function correlativo(numero: string): number {
 
 const POR_PAGINA = 40;
 const TODOS_ESTADOS = "__todos__";
+const TODAS_CATEGORIAS = "__todas__";
+const TODOS_COMPRADORES = "__todos__";
 
 export function OrdenesCompraTable({ filas }: { filas: FilaOrdenCompra[] }) {
   const [busqueda, setBusqueda] = useState("");
   const [filtroEstado, setFiltroEstado] = useState<EstadoDocumento | "">("");
+  const [filtroCategoria, setFiltroCategoria] = useState<CategoriaCompraCodigo | "">("");
+  const [filtroComprador, setFiltroComprador] = useState("");
   const [seleccionadas, setSeleccionadas] = useState<string[]>([]);
   const [ordenNumero, setOrdenNumero] = useState<"asc" | "desc" | null>(null);
   const [pagina, setPagina] = useState(1);
@@ -70,18 +77,28 @@ export function OrdenesCompraTable({ filas }: { filas: FilaOrdenCompra[] }) {
   const router = useRouter();
   const confirmar = useConfirm();
 
+  // Opciones del filtro "Comprador": solo los códigos que realmente
+  // aparecen en esta lista (no todos los Compradores del sistema), en
+  // orden alfabético.
+  const compradoresDisponibles = useMemo(
+    () => [...new Set(filas.map((f) => f.compradorCodigo).filter((c): c is string => !!c))].sort(),
+    [filas]
+  );
+
   const filasFiltradas = useMemo(() => {
     const termino = busqueda.trim().toLowerCase();
     const resultado = filas
       .filter(
         (f) => !termino || f.numero.toLowerCase().includes(termino) || f.proveedorRazonSocial.toLowerCase().includes(termino)
       )
-      .filter((f) => !filtroEstado || f.estado === filtroEstado);
+      .filter((f) => !filtroEstado || f.estado === filtroEstado)
+      .filter((f) => !filtroCategoria || f.categoria === filtroCategoria)
+      .filter((f) => !filtroComprador || f.compradorCodigo === filtroComprador);
     if (!ordenNumero) return resultado;
     return [...resultado].sort((a, b) =>
       ordenNumero === "asc" ? correlativo(a.numero) - correlativo(b.numero) : correlativo(b.numero) - correlativo(a.numero)
     );
-  }, [filas, busqueda, filtroEstado, ordenNumero]);
+  }, [filas, busqueda, filtroEstado, filtroCategoria, filtroComprador, ordenNumero]);
 
   const totalPaginas = Math.max(1, Math.ceil(filasFiltradas.length / POR_PAGINA));
   const paginaActual = Math.min(pagina, totalPaginas);
@@ -94,6 +111,16 @@ export function OrdenesCompraTable({ filas }: { filas: FilaOrdenCompra[] }) {
 
   function cambiarFiltroEstado(valor: string) {
     setFiltroEstado(valor === TODOS_ESTADOS ? "" : (valor as EstadoDocumento));
+    setPagina(1);
+  }
+
+  function cambiarFiltroCategoria(valor: string) {
+    setFiltroCategoria(valor === TODAS_CATEGORIAS ? "" : (valor as CategoriaCompraCodigo));
+    setPagina(1);
+  }
+
+  function cambiarFiltroComprador(valor: string) {
+    setFiltroComprador(valor === TODOS_COMPRADORES ? "" : valor);
     setPagina(1);
   }
 
@@ -157,6 +184,34 @@ export function OrdenesCompraTable({ filas }: { filas: FilaOrdenCompra[] }) {
               ))}
             </SelectContent>
           </Select>
+          <Select value={filtroCategoria || TODAS_CATEGORIAS} onValueChange={cambiarFiltroCategoria}>
+            <SelectTrigger className="w-40">
+              <SelectValue placeholder="Categoría" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={TODAS_CATEGORIAS}>Todas las categorías</SelectItem>
+              {CATEGORIAS_COMPRA.map((c) => (
+                <SelectItem key={c.valor} value={c.valor}>
+                  {c.nombre}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {compradoresDisponibles.length > 0 && (
+            <Select value={filtroComprador || TODOS_COMPRADORES} onValueChange={cambiarFiltroComprador}>
+              <SelectTrigger className="w-40">
+                <SelectValue placeholder="Comprador" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={TODOS_COMPRADORES}>Todos los compradores</SelectItem>
+                {compradoresDisponibles.map((codigo) => (
+                  <SelectItem key={codigo} value={codigo}>
+                    {codigo}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
         </div>
         {seleccionadasEnVista.length > 0 && (
           <Button disabled={pending} onClick={handleAprobarSeleccionadas}>

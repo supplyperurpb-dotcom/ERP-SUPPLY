@@ -2,7 +2,7 @@ import { ShoppingCart } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { prisma } from "@/lib/db/prisma";
-import { formatDate, formatMoneda } from "@/lib/utils";
+import { codigoAprobador, formatDate, formatMoneda } from "@/lib/utils";
 import { CATEGORIAS_COMPRA } from "@/lib/constants/compras";
 import { getUsuarioActual } from "@/lib/auth/session";
 import { esComprador, obtenerAprobadoresEspeciales, puedeAnularOrden, resolverAprobadorEfectivo } from "@/lib/compras";
@@ -56,6 +56,14 @@ export default async function OrdenesCompraPage() {
   // (pedido explícito, 2026-12-01) — ver puedeAnularOrden.
   const puedeAnularGlobal = (usuario ? puedeAnularOrden(usuario) : false) || esGerenteSupply;
 
+  // Filtro "Comprador" (pedido explícito, 2026-12-02): quién generó la OC/OS
+  // — mismo código de 2 letras + apellido que en Consumo de almacén
+  // (codigoAprobador), no hay relación directa a Usuario en el modelo así
+  // que se resuelve aparte, en un solo query por los ids distintos.
+  const idsCreadores = [...new Set(ordenes.map((o) => o.creadoPorId).filter((id): id is string => !!id))];
+  const creadores = idsCreadores.length > 0 ? await prisma.usuario.findMany({ where: { id: { in: idsCreadores } } }) : [];
+  const creadorPorId = new Map(creadores.map((u) => [u.id, codigoAprobador(u.nombres, u.apellidos)]));
+
   const filas: FilaOrdenCompra[] = ordenes.map((orden) => {
     const puedeAnular = puedeAnularGlobal && orden.estado !== "RECHAZADO" && orden.estado !== "ANULADO" && orden.estado !== "APROBADO";
     const firmaPendientePropia =
@@ -75,6 +83,7 @@ export default async function OrdenesCompraPage() {
       subtotal: formatMoneda(orden.subtotal.toString(), orden.moneda),
       igv: formatMoneda(orden.igv.toString(), orden.moneda),
       montoTotal: formatMoneda(orden.montoTotal.toString(), orden.moneda),
+      compradorCodigo: orden.creadoPorId ? (creadorPorId.get(orden.creadoPorId) ?? null) : null,
       puedeAnular,
       puedeFirmar: !!firmaPendientePropia,
     };
