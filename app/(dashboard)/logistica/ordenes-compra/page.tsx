@@ -8,7 +8,7 @@ import { getUsuarioActual } from "@/lib/auth/session";
 import {
   esComprador,
   estadoOrdenParaUsuario,
-  firmaBloqueadaPorRrhhPendiente,
+  firmaBloqueadaPorOrdenSecuencial,
   obtenerAprobadoresEspeciales,
   puedeAnularOrden,
   resolverAprobadorEfectivo,
@@ -78,7 +78,7 @@ export default async function OrdenesCompraPage() {
         ? orden.firmas.find(
             (f) =>
               f.estado === "PENDIENTE" &&
-              !firmaBloqueadaPorRrhhPendiente(orden.firmas, f.rol) &&
+              !firmaBloqueadaPorOrdenSecuencial(orden.firmas, f.rol) &&
               resolverAprobadorEfectivo(f.rol, aprobadoresEspeciales)?.usuarioId === usuario.id
           )
         : undefined;

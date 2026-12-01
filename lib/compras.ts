@@ -370,17 +370,42 @@ export function rolesFirmaRequeridos(montoUsd: number, creadorEsDeRrhh: boolean)
   return [...new Set(roles)];
 }
 
-// Orden de firmas cuando hay ítems de RRHH (pedido explícito, 2026-12-02):
-// el Gerente de RRHH (hoy Pablo Díaz) firma PRIMERO — mientras su firma
-// siga PENDIENTE, ningún otro rol (Gerente de Supply/District Controller/
-// Gerente General) puede resolver la suya todavía, ni para aprobar ni para
-// rechazar. Si la orden no tiene firma de GERENTE_RRHH (no tiene ítems de
-// RRHH), no aplica ninguna restricción de orden.
-export function firmaBloqueadaPorRrhhPendiente(
+// Orden ESTRICTO y secuencial de firmas de una OC/OS (pedido explícito,
+// 2026-12-02): Gerente de RRHH (solo si la generó alguien de su área, ver
+// rolesFirmaRequeridos) → Gerente de Supply Chain (Carlos Gozzer) →
+// District Controller (Juan Rioja) → Gerente General (Jorge Quijano). Cada
+// rol de esta lista solo puede resolver su firma (aprobar o rechazar)
+// cuando TODOS los roles anteriores que la orden sí requiera ya tienen la
+// suya en APROBADO — si Carlos todavía no firma, a Juan ni le debe
+// aparecer en su bandeja, y lo mismo de Juan hacia Jorge.
+const ORDEN_SECUENCIAL_FIRMAS: RolAprobadorEspecialCodigo[] = [
+  "GERENTE_RRHH",
+  "GERENTE_SUPPLY",
+  "DISTRICT_CONTROLLER",
+  "GERENTE_GENERAL",
+];
+
+// Primer rol anterior (en ORDEN_SECUENCIAL_FIRMAS) que la orden SÍ requiere
+// y todavía no tiene su firma en APROBADO — o null si no hay ninguno
+// bloqueando (rolAResolver ya puede actuar). Un rol fuera de esta lista
+// (hoy no existe otro) nunca está bloqueado.
+export function rolQueDebeFirmarAntes(
+  firmas: { rol: RolAprobadorEspecialCodigo; estado: string }[],
+  rolAResolver: RolAprobadorEspecialCodigo
+): RolAprobadorEspecialCodigo | null {
+  const idx = ORDEN_SECUENCIAL_FIRMAS.indexOf(rolAResolver);
+  if (idx <= 0) return null;
+  for (let i = 0; i < idx; i++) {
+    const rolAnterior = ORDEN_SECUENCIAL_FIRMAS[i];
+    const firmaAnterior = firmas.find((f) => f.rol === rolAnterior);
+    if (firmaAnterior && firmaAnterior.estado !== "APROBADO") return rolAnterior;
+  }
+  return null;
+}
+
+export function firmaBloqueadaPorOrdenSecuencial(
   firmas: { rol: RolAprobadorEspecialCodigo; estado: string }[],
   rolAResolver: RolAprobadorEspecialCodigo
 ): boolean {
-  if (rolAResolver === "GERENTE_RRHH") return false;
-  const firmaRrhh = firmas.find((f) => f.rol === "GERENTE_RRHH");
-  return firmaRrhh?.estado === "PENDIENTE";
+  return rolQueDebeFirmarAntes(firmas, rolAResolver) !== null;
 }

@@ -5,17 +5,17 @@ import { prisma } from "@/lib/db/prisma";
 import { getUsuarioActual } from "@/lib/auth/session";
 import type { RolNombre } from "@/lib/auth/constants";
 import { crearUrlSubidaFirmada } from "@/lib/storage";
-import { IGV_TASA, type CategoriaCompraCodigo } from "@/lib/constants/compras";
+import { IGV_TASA, ROLES_APROBADOR_ESPECIAL, type CategoriaCompraCodigo } from "@/lib/constants/compras";
 import {
   cantidadPendiente,
   categoriaDeItem,
   esComprador,
-  firmaBloqueadaPorRrhhPendiente,
   montoEnUsd,
   obtenerAprobadoresEspeciales,
   puedeAnularOrden,
   resolverAprobadorEfectivo,
   rolesFirmaRequeridos,
+  rolQueDebeFirmarAntes,
   siguienteNumeroOrden,
 } from "@/lib/compras";
 import {
@@ -513,11 +513,14 @@ export async function firmarOrdenCompraAction(
       return { error: "No tienes un rol de aprobación pendiente en esta orden." };
     }
 
-    // Orden de firmas cuando hay ítems de RRHH (pedido explícito,
-    // 2026-12-02): el Gerente de RRHH firma primero, antes que Gerente de
-    // Supply/District Controller/Gerente General.
-    if (firmaBloqueadaPorRrhhPendiente(orden.firmas, firmaAUsar.rol)) {
-      return { error: "Esta orden tiene ítems de RRHH: primero debe firmar el Gerente de RRHH." };
+    // Orden estricto y secuencial de firmas (pedido explícito, 2026-12-02):
+    // Gerente de RRHH (si aplica) → Gerente de Supply Chain → District
+    // Controller → Gerente General — cada uno firma recién cuando el
+    // anterior ya aprobó la suya.
+    const rolPendienteAntes = rolQueDebeFirmarAntes(orden.firmas, firmaAUsar.rol);
+    if (rolPendienteAntes) {
+      const nombreRolPendiente = ROLES_APROBADOR_ESPECIAL.find((r) => r.valor === rolPendienteAntes)?.nombre ?? rolPendienteAntes;
+      return { error: `Todavía no te corresponde firmar: primero debe aprobar ${nombreRolPendiente}.` };
     }
 
     await prisma.$transaction(async (tx) => {

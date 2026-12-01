@@ -31,10 +31,11 @@ import { getUsuarioActual } from "@/lib/auth/session";
 import {
   esComprador,
   estadoOrdenParaUsuario,
-  firmaBloqueadaPorRrhhPendiente,
+  firmaBloqueadaPorOrdenSecuencial,
   obtenerAprobadoresEspeciales,
   puedeAnularOrden,
   resolverAprobadorEfectivo,
+  rolQueDebeFirmarAntes,
 } from "@/lib/compras";
 import type { EstadoDocumento, EstadoFirma } from "@prisma/client";
 
@@ -150,12 +151,12 @@ export default async function OrdenCompraDetallePage({ params }: { params: Promi
 
   // Firma(s) que el usuario actual puede resolver ahora mismo: la de su
   // propio rol especial si está pendiente, o — si es ADMIN y no tiene un
-  // rol propio pendiente — la primera pendiente, como respaldo. Si hay
-  // ítems de RRHH, se excluyen las firmas de los demás roles mientras la
-  // de GERENTE_RRHH siga pendiente (pedido explícito, 2026-12-02: RRHH
-  // firma primero) — ver firmaBloqueadaPorRrhhPendiente.
+  // rol propio pendiente — la primera pendiente, como respaldo. Se excluye
+  // cualquier firma cuyo turno todavía no llega según el orden secuencial
+  // estricto (pedido explícito, 2026-12-02: RRHH → Gerente de Supply →
+  // District Controller → Gerente General) — ver firmaBloqueadaPorOrdenSecuencial.
   const firmasPendientes = orden.firmas.filter(
-    (f) => f.estado === "PENDIENTE" && !firmaBloqueadaPorRrhhPendiente(orden.firmas, f.rol)
+    (f) => f.estado === "PENDIENTE" && !firmaBloqueadaPorOrdenSecuencial(orden.firmas, f.rol)
   );
   const firmaPropiaId = usuario
     ? firmasPendientes.find((f) => resolverAprobadorEfectivo(f.rol, aprobadoresEspeciales)?.usuarioId === usuario.id)?.id
@@ -417,9 +418,12 @@ export default async function OrdenCompraDetallePage({ params }: { params: Promi
                         </p>
                       ) : firma.estado === "PENDIENTE" ? (
                         <p className="text-xs text-muted-foreground">
-                          {firmaBloqueadaPorRrhhPendiente(orden.firmas, firma.rol)
-                            ? "Sin resolver — a la espera de que firme primero el Gerente de RRHH"
-                            : "Sin resolver"}
+                          {(() => {
+                            const rolAntes = rolQueDebeFirmarAntes(orden.firmas, firma.rol);
+                            return rolAntes
+                              ? `Sin resolver — a la espera de que firme primero ${nombreRolEspecial(rolAntes)}`
+                              : "Sin resolver";
+                          })()}
                         </p>
                       ) : null}
                       {firma.comentario && <p className="text-xs text-muted-foreground">&quot;{firma.comentario}&quot;</p>}
