@@ -29,6 +29,23 @@ export async function subirArchivo(ruta: string, archivo: File): Promise<string>
   return rutaSegura;
 }
 
+// URL de subida firmada de corta duración, para que el NAVEGADOR suba el
+// archivo directamente a Storage sin pasar por una Server Action (pedido
+// explícito, 2026-12-02): un archivo de varios MB enviado como FormData a
+// una Server Action choca con el límite de tamaño de payload de la
+// plataforma de hosting (Vercel, ~4.5 MB), sin importar el límite propio
+// de la app (50 MB) ni experimental.serverActions.bodySizeLimit en
+// next.config.mjs — ese límite nunca llega a aplicarse porque la
+// plataforma ya rechazó el pedido antes. Ver lib/storage-client.ts para el
+// lado del navegador que consume esta URL.
+export async function crearUrlSubidaFirmada(ruta: string): Promise<{ ruta: string; token: string }> {
+  const rutaSegura = sanitizarRuta(ruta);
+  const supabase = createSupabaseAdminClient();
+  const { data, error } = await supabase.storage.from(BUCKET).createSignedUploadUrl(rutaSegura);
+  if (error || !data) throw new Error(`No se pudo preparar la subida: ${error?.message ?? "desconocido"}`);
+  return { ruta: data.path, token: data.token };
+}
+
 // URL firmada de corta duración para descargar/ver un archivo privado. Se
 // genera en cada pedido (nunca se guarda la URL en la base de datos) porque
 // expira — ver GET /api/almacenes/ingresos/[id]/guia.

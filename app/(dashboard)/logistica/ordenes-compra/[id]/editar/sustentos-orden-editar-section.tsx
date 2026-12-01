@@ -12,8 +12,9 @@ import {
   agregarSustentoOrdenCompraAction,
   eliminarSustentoOrdenCompraAction,
   eliminarSustentoLegadoOrdenCompraAction,
-  subirArchivoSustentoOrdenAction,
+  crearUrlSubidaSustentoOrdenAction,
 } from "@/lib/actions/orden-compra-actions";
+import { subirArchivoDirecto } from "@/lib/storage-client";
 
 export type SustentoOrdenGuardado = { id: string; numero: number; nombreArchivo: string };
 
@@ -40,14 +41,13 @@ export function SustentosOrdenEditarSection({
     if (!archivo) return;
     setSubiendo(true);
     try {
-      const formData = new FormData();
-      formData.set("archivo", archivo);
-      const subida = await subirArchivoSustentoOrdenAction(formData);
-      if (subida.error || !subida.path || !subida.nombreArchivo) {
-        toast.error(subida.error ?? "No se pudo subir el archivo");
+      const preparacion = await crearUrlSubidaSustentoOrdenAction(archivo.name, archivo.type, archivo.size);
+      if (preparacion.error || !preparacion.path || !preparacion.token || !preparacion.nombreArchivo) {
+        toast.error(preparacion.error ?? "No se pudo subir el archivo");
         return;
       }
-      const resultado = await agregarSustentoOrdenCompraAction(ordenCompraId, subida.path, subida.nombreArchivo);
+      await subirArchivoDirecto(preparacion.path, preparacion.token, archivo);
+      const resultado = await agregarSustentoOrdenCompraAction(ordenCompraId, preparacion.path, preparacion.nombreArchivo);
       if (resultado?.error) {
         toast.error(resultado.error);
         return;

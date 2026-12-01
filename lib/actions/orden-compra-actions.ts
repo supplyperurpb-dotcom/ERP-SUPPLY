@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db/prisma";
 import { getUsuarioActual } from "@/lib/auth/session";
 import type { RolNombre } from "@/lib/auth/constants";
-import { subirArchivo } from "@/lib/storage";
+import { crearUrlSubidaFirmada } from "@/lib/storage";
 import { IGV_TASA, type CategoriaCompraCodigo } from "@/lib/constants/compras";
 import {
   cantidadPendiente,
@@ -42,39 +42,44 @@ const TIPOS_SUSTENTO_PERMITIDOS = [
   "image/webp",
 ];
 
-// Sube un sustento ANTES de crear la orden (el formulario arma el payload
-// a mano, no FormData — ver SustentosOrdenField, usado por orden-compra-
-// form.tsx y orden-compra-directa-form.tsx): se llama una vez por cada
-// sustento que se adjunte ("Añadir sustento" agrega otro selector), y
-// cada ruta devuelta se junta en el arreglo `sustentos` que el submit
-// final manda a crearOrdenCompra(Directa)Action.
-export async function subirArchivoSustentoOrdenAction(
-  formData: FormData
-): Promise<{ path?: string; nombreArchivo?: string; error?: string }> {
-  const archivo = formData.get("archivo");
-  if (!(archivo instanceof File) || archivo.size === 0) return { error: "Selecciona un archivo." };
-  if (!TIPOS_SUSTENTO_PERMITIDOS.includes(archivo.type)) {
+// Prepara la subida de un sustento ANTES de crear la orden (el formulario
+// arma el payload a mano, no FormData — ver SustentosOrdenField, usado por
+// orden-compra-form.tsx y orden-compra-directa-form.tsx): el archivo YA NO
+// se manda a esta Server Action (ver crearUrlSubidaFirmada en lib/storage.ts
+// — un archivo de varios MB como FormData choca con el límite de payload
+// de Vercel, sin importar el límite de 50 MB de la app). Esta acción solo
+// valida tipo/tamaño y devuelve una URL firmada; el componente cliente
+// sube los bytes directo a Storage con subirArchivoDirecto (lib/storage-
+// client.ts) y recién después junta la ruta en el arreglo `sustentos` que
+// el submit final manda a crearOrdenCompra(Directa)Action.
+export async function crearUrlSubidaSustentoOrdenAction(
+  nombreArchivo: string,
+  tipo: string,
+  tamano: number
+): Promise<{ path?: string; token?: string; nombreArchivo?: string; error?: string }> {
+  if (tamano <= 0) return { error: "Selecciona un archivo." };
+  if (!TIPOS_SUSTENTO_PERMITIDOS.includes(tipo)) {
     return { error: "Formato no permitido. Sube un PDF, Word, Excel o una imagen." };
   }
-  if (archivo.size > 50 * 1024 * 1024) return { error: "El archivo no puede superar 50 MB." };
+  if (tamano > 50 * 1024 * 1024) return { error: "El archivo no puede superar 50 MB." };
 
   const usuario = await getUsuarioActual();
   if (!usuario) return { error: "Debes iniciar sesión." };
 
-  const extension = archivo.name.includes(".") ? archivo.name.split(".").pop() : "bin";
+  const extension = nombreArchivo.includes(".") ? nombreArchivo.split(".").pop() : "bin";
   const ruta = `ordenes-compra/sustentos/${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${extension}`;
   try {
-    const path = await subirArchivo(ruta, archivo);
-    return { path, nombreArchivo: archivo.name };
+    const { ruta: path, token } = await crearUrlSubidaFirmada(ruta);
+    return { path, token, nombreArchivo };
   } catch (e) {
-    return { error: e instanceof Error ? e.message : "No se pudo subir el archivo." };
+    return { error: e instanceof Error ? e.message : "No se pudo preparar la subida." };
   }
 }
 
 // Añade un sustento a una OC/OS YA EXISTENTE (editar), para poder
 // corregir un archivo equivocado sin tener que recrear la orden entera —
 // pedido explícito, 2026-11-27. El archivo ya viene subido (ver
-// subirArchivoSustentoOrdenAction); acá solo se persiste la fila.
+// crearUrlSubidaSustentoOrdenAction); acá solo se persiste la fila.
 export async function agregarSustentoOrdenCompraAction(
   ordenCompraId: string,
   archivo: string,

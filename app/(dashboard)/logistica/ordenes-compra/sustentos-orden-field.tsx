@@ -6,7 +6,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { subirArchivoSustentoOrdenAction } from "@/lib/actions/orden-compra-actions";
+import { crearUrlSubidaSustentoOrdenAction } from "@/lib/actions/orden-compra-actions";
+import { subirArchivoDirecto } from "@/lib/storage-client";
 
 export type SustentoOrden = { archivo: string; nombreArchivo: string };
 
@@ -16,7 +17,7 @@ type Slot = { clave: string; archivo: string; nombreArchivo: string; subiendo: b
 // selector (como antes), y "Añadir sustento" agrega otro — igual que
 // Sustentos de Registro de Avance (ver sustentos-section.tsx en
 // gestion-servicios), salvo que acá la orden todavía no existe, así que
-// cada archivo solo se sube al bucket (subirArchivoSustentoOrdenAction) y
+// cada archivo solo se sube al bucket (crearUrlSubidaSustentoOrdenAction) y
 // se junta en memoria; recién se guarda como fila al crear la orden (ver
 // crearOrdenCompraAction/crearOrdenCompraDirectaAction).
 export function SustentosOrdenField({
@@ -46,17 +47,16 @@ export function SustentosOrdenField({
     if (!archivo) return;
     emitir(slots.map((s) => (s.clave === clave ? { ...s, archivo: "", nombreArchivo: "", subiendo: true } : s)));
     try {
-      const formData = new FormData();
-      formData.set("archivo", archivo);
-      const resultado = await subirArchivoSustentoOrdenAction(formData);
-      if (resultado.error || !resultado.path || !resultado.nombreArchivo) {
-        toast.error(resultado.error ?? "No se pudo subir el archivo");
+      const preparacion = await crearUrlSubidaSustentoOrdenAction(archivo.name, archivo.type, archivo.size);
+      if (preparacion.error || !preparacion.path || !preparacion.token || !preparacion.nombreArchivo) {
+        toast.error(preparacion.error ?? "No se pudo subir el archivo");
         emitir(slots.map((s) => (s.clave === clave ? { ...s, subiendo: false } : s)));
         return;
       }
+      await subirArchivoDirecto(preparacion.path, preparacion.token, archivo);
       emitir(
         slots.map((s) =>
-          s.clave === clave ? { ...s, archivo: resultado.path!, nombreArchivo: resultado.nombreArchivo!, subiendo: false } : s
+          s.clave === clave ? { ...s, archivo: preparacion.path!, nombreArchivo: preparacion.nombreArchivo!, subiendo: false } : s
         )
       );
     } catch (e) {

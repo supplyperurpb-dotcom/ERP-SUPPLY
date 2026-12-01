@@ -10,8 +10,9 @@ import { useConfirm } from "@/components/shared/confirm-dialog-provider";
 import {
   agregarSustentoRegistroAvanceAction,
   eliminarSustentoRegistroAvanceAction,
-  subirArchivoSustentoAction,
+  crearUrlSubidaSustentoAction,
 } from "@/lib/actions/servicio-gestionado-actions";
+import { subirArchivoDirecto } from "@/lib/storage-client";
 
 export type SustentoGuardado = { id: string; numero: number; descripcion: string; nombreArchivo: string };
 
@@ -125,14 +126,18 @@ function SustentoBorrador({
     if (!archivo) return;
     startTransition(async () => {
       try {
-        const formData = new FormData();
-        formData.set("archivo", archivo);
-        const subida = await subirArchivoSustentoAction(formData);
-        if (subida.error || !subida.path || !subida.nombreArchivo) {
-          toast.error(subida.error ?? "No se pudo subir el archivo");
+        const preparacion = await crearUrlSubidaSustentoAction(archivo.name, archivo.type, archivo.size);
+        if (preparacion.error || !preparacion.path || !preparacion.token || !preparacion.nombreArchivo) {
+          toast.error(preparacion.error ?? "No se pudo subir el archivo");
           return;
         }
-        const resultado = await agregarSustentoRegistroAvanceAction(registroAvanceId, descripcion, subida.path, subida.nombreArchivo);
+        await subirArchivoDirecto(preparacion.path, preparacion.token, archivo);
+        const resultado = await agregarSustentoRegistroAvanceAction(
+          registroAvanceId,
+          descripcion,
+          preparacion.path,
+          preparacion.nombreArchivo
+        );
         if (resultado?.error) {
           toast.error(resultado.error);
           return;

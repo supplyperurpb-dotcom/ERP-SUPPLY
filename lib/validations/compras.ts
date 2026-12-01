@@ -4,7 +4,7 @@ import { LUGARES_ENTREGA, areasDeGerenciaSolped, type GerenciaSolpedCodigo, type
 // Uno o más sustentos adjuntos al generar una OC/OS (pedido explícito,
 // 2026-11-27: antes un solo archivo obligatorio, ahora se puede "Añadir
 // sustento" como en Registro de Avance) — cada uno ya subido al bucket
-// privado (ver subirArchivoSustentoOrdenAction), nunca el File en sí.
+// privado (ver crearUrlSubidaSustentoOrdenAction), nunca el File en sí.
 const sustentoOrdenSchema = z.object({
   archivo: z.string().min(1),
   nombreArchivo: z.string().min(1),

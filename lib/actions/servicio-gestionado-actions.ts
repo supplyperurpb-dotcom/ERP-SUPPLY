@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db/prisma";
 import { getUsuarioActual } from "@/lib/auth/session";
 import { esComprador } from "@/lib/compras";
-import { subirArchivo } from "@/lib/storage";
+import { crearUrlSubidaFirmada } from "@/lib/storage";
 
 export type ServicioGestionadoActionState = { error?: string } | undefined;
 export type TipoRegistroAvanceInput = "PORCENTUAL" | "CANTIDAD";
@@ -317,38 +317,46 @@ export async function eliminarRegistroAvanceAction(registroAvanceId: string): Pr
   }
 }
 
-// Sube el archivo de UN sustento (mismo patrón que subirGuiaRemisionIngresoAction
-// en ingreso-almacen-actions.ts) — el registro en la base de datos lo hace
+// Prepara la subida de UN sustento: el archivo YA NO se manda a esta
+// Server Action (pedido explícito, 2026-12-02 — ver crearUrlSubidaFirmada
+// en lib/storage.ts: un archivo de varios MB como FormData choca con el
+// límite de payload de Vercel, no con el límite de 50 MB de la app). Solo
+// valida tipo/tamaño y devuelve una URL firmada; el componente cliente
+// sube los bytes directo a Storage con subirArchivoDirecto (lib/storage-
+// client.ts). El registro en la base de datos lo hace
 // agregarSustentoRegistroAvanceAction, recién con la ruta ya subida.
-export async function subirArchivoSustentoAction(formData: FormData): Promise<{ path?: string; nombreArchivo?: string; error?: string }> {
-  const archivo = formData.get("archivo");
-  if (!(archivo instanceof File) || archivo.size === 0) {
+export async function crearUrlSubidaSustentoAction(
+  nombreArchivo: string,
+  tipo: string,
+  tamano: number
+): Promise<{ path?: string; token?: string; nombreArchivo?: string; error?: string }> {
+  if (tamano <= 0) {
     return { error: "Selecciona un archivo." };
   }
-  if (!TIPOS_SUSTENTO_PERMITIDOS.includes(archivo.type)) {
+  if (!TIPOS_SUSTENTO_PERMITIDOS.includes(tipo)) {
     return { error: "Formato no permitido. Sube un PDF, Word, Excel o una foto." };
   }
-  if (archivo.size > 50 * 1024 * 1024) {
+  if (tamano > 50 * 1024 * 1024) {
     return { error: "El archivo no puede superar 50 MB." };
   }
 
   const usuario = await getUsuarioActual();
   if (!usuario) return { error: "Debes iniciar sesión." };
 
-  const extension = archivo.name.includes(".") ? archivo.name.split(".").pop() : "bin";
+  const extension = nombreArchivo.includes(".") ? nombreArchivo.split(".").pop() : "bin";
   const ruta = `gestion-servicios/sustentos/${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${extension}`;
 
   try {
-    const path = await subirArchivo(ruta, archivo);
-    return { path, nombreArchivo: archivo.name };
+    const { ruta: path, token } = await crearUrlSubidaFirmada(ruta);
+    return { path, token, nombreArchivo };
   } catch (e) {
-    console.error("Error subiendo sustento:", e);
-    return { error: e instanceof Error ? e.message : "No se pudo subir el archivo." };
+    console.error("Error preparando subida de sustento:", e);
+    return { error: e instanceof Error ? e.message : "No se pudo preparar la subida." };
   }
 }
 
 // Crea el sustento Nro {siguiente correlativo} con el archivo YA subido
-// (ver subirArchivoSustentoAction) — solo 1 archivo por sustento, pedido
+// (ver crearUrlSubidaSustentoAction) — solo 1 archivo por sustento, pedido
 // explícito; otro archivo va en OTRO sustento.
 export async function agregarSustentoRegistroAvanceAction(
   registroAvanceId: string,
