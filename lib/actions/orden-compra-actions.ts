@@ -591,9 +591,11 @@ export async function firmarOrdenCompraAction(
   }
 }
 
-// Deshace UNA firma ya aprobada (solo quien firmó, o un ADMIN) — pedido
-// explícito: "desliberación" firma por firma, no un botón que tumbe todas
-// de una. Mientras quede al menos otra firma en APROBADO, la orden vuelve
+// Deshace UNA firma ya aprobada — exclusivo de quien firmó, SIN excepción
+// de ADMIN (pedido explícito, 2026-12-01: ningún Comprador puede anular
+// aprobaciones ajenas, solo el propio aprobador la suya) — "desliberación"
+// firma por firma, no un botón que tumbe todas de una. Mientras quede al
+// menos otra firma en APROBADO, la orden vuelve
 // a PENDIENTE (sigue el proceso normal de firmas). Recién cuando la
 // última también se deshace (ej. las 3 firmas requeridas se anulan), la
 // orden regresa a BORRADOR y se puede editar — y, pedido explícito, en
@@ -621,8 +623,7 @@ export async function anularFirmaOrdenCompraAction(
     if (!firma) return { error: "Esa firma ya no existe." };
     if (firma.estado !== "APROBADO") return { error: "Esta firma no está aprobada." };
 
-    const esAdmin = usuario.roles.includes("ADMIN");
-    if (firma.usuarioId !== usuario.id && !esAdmin) {
+    if (firma.usuarioId !== usuario.id) {
       return { error: "Solo quien firmó puede anular su propia aprobación." };
     }
 

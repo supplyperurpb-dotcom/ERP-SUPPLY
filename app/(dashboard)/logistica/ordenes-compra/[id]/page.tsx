@@ -410,7 +410,7 @@ export default async function OrdenCompraDetallePage({ params }: { params: Promi
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    {firma.estado === "APROBADO" && (firma.usuarioId === usuario?.id || esAdmin) && (
+                    {firma.estado === "APROBADO" && firma.usuarioId === usuario?.id && (
                       <AnularFirmaBoton id={orden.id} firmaId={firma.id} numero={orden.numero} rolLabel={nombreRolEspecial(firma.rol)} />
                     )}
                     <Badge variant={ESTADO_FIRMA_VARIANT[firma.estado]}>{ESTADO_FIRMA_LABEL[firma.estado]}</Badge>
