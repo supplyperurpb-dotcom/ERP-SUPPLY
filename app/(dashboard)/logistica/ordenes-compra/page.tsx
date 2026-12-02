@@ -79,14 +79,14 @@ export default async function OrdenesCompraPage() {
       )
     : ordenesCandidatas;
 
-  // Anular una OC/OS es para Compradores y el Gerente de Supply Chain
-  // (pedido explícito, 2026-11-27); solo si no está ya aprobada (ver el
-  // mismo criterio en anularOrdenCompraAction) — si lo está, primero hay
-  // que deshacer su(s) firma(s) de aprobación.
-  const esGerenteSupply = usuario ? resolverAprobadorEfectivo("GERENTE_SUPPLY", aprobadoresEspeciales)?.usuarioId === usuario.id : false;
-  // Juan Rioja no debe tener la opción de anular aunque sea Comprador
-  // (pedido explícito, 2026-12-01) — ver puedeAnularOrden.
-  const puedeAnularGlobal = (usuario ? puedeAnularOrden(usuario) : false) || esGerenteSupply;
+  // Anular una OC/OS es solo para Compradores (ya no hay excepción para
+  // el Gerente de Supply Chain — pedido explícito, 2026-12-02); Juan
+  // Rioja tampoco la tiene aunque sea Comprador (ver puedeAnularOrden).
+  // Solo si no está ya aprobada (si lo está, primero hay que deshacer
+  // su(s) firma(s), ver mismo criterio en anularOrdenCompraAction), y
+  // solo quien generó la orden puede anularla — ni siquiera otro
+  // Comprador puede anular la orden de un compañero.
+  const puedeAnularGlobal = usuario ? puedeAnularOrden(usuario) : false;
 
   // Filtro "Comprador" (pedido explícito, 2026-12-02): quién generó la OC/OS
   // — mismo código de 2 letras + apellido que en Consumo de almacén
@@ -97,7 +97,12 @@ export default async function OrdenesCompraPage() {
   const creadorPorId = new Map(creadores.map((u) => [u.id, codigoAprobador(u.nombres, u.apellidos)]));
 
   const filas: FilaOrdenCompra[] = ordenes.map((orden) => {
-    const puedeAnular = puedeAnularGlobal && orden.estado !== "RECHAZADO" && orden.estado !== "ANULADO" && orden.estado !== "APROBADO";
+    const puedeAnular =
+      puedeAnularGlobal &&
+      orden.creadoPorId === usuario?.id &&
+      orden.estado !== "RECHAZADO" &&
+      orden.estado !== "ANULADO" &&
+      orden.estado !== "APROBADO";
     const firmaPendientePropia =
       usuario && (orden.estado === "BORRADOR" || orden.estado === "PENDIENTE")
         ? orden.firmas.find(

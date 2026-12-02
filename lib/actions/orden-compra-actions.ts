@@ -888,16 +888,20 @@ export async function anularOrdenCompraAction(id: string, comentario?: string): 
     const usuario = await getUsuarioActual();
     if (!usuario) return { error: "Debes iniciar sesión para anular una orden." };
 
-    // Anular una OC/OS es para Compradores y el Gerente de Supply Chain
-    // (pedido explícito, 2026-11-27) — ya no exige el rol ANULADOR aparte.
-    const aprobadoresEspeciales = await obtenerAprobadoresEspeciales();
-    const esGerenteSupply = resolverAprobadorEfectivo("GERENTE_SUPPLY", aprobadoresEspeciales)?.usuarioId === usuario.id;
-    if (!puedeAnularOrden(usuario) && !esGerenteSupply) {
-      return { error: "Solo un Comprador o el Gerente de Supply Chain puede anular órdenes de compra." };
+    // Anular una OC/OS es solo para Compradores (pedido explícito,
+    // 2026-12-02: ya no hay excepción para el Gerente de Supply Chain ni
+    // para ningún otro aprobador especial — ver puedeAnularOrden).
+    if (!puedeAnularOrden(usuario)) {
+      return { error: "Solo un Comprador puede anular órdenes de compra." };
     }
 
     const orden = await prisma.ordenCompra.findUnique({ where: { id } });
     if (!orden) return { error: "La orden ya no existe." };
+    // Cada comprador solo puede anular las órdenes que él mismo generó
+    // (pedido explícito, 2026-12-02) — si la generó un compañero, no puede.
+    if (orden.creadoPorId !== usuario.id) {
+      return { error: "Solo quien generó la orden puede anularla." };
+    }
     if (orden.estado === "RECHAZADO" || orden.estado === "ANULADO") {
       return { error: "Esta orden ya no está activa." };
     }

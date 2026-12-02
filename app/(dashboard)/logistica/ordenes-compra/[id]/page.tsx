@@ -153,15 +153,17 @@ export default async function OrdenCompraDetallePage({ params }: { params: Promi
   // creó) — ver cerrarPosicionOrdenCompraItemAction.
   const puedeCerrarPosiciones = !!usuario && esComprador(usuario);
 
-  // Anular una OC/OS es para Compradores y el Gerente de Supply Chain
-  // (pedido explícito, 2026-11-27) — salvo Juan Rioja, que no debe tener
-  // esta opción aunque sea Comprador (ver puedeAnularOrden); solo si no
-  // está ya aprobada — si lo está, primero hay que deshacer su(s) firma(s)
-  // de aprobación (ver mismo criterio en anularOrdenCompraAction).
-  const esGerenteSupply = usuario ? resolverAprobadorEfectivo("GERENTE_SUPPLY", aprobadoresEspeciales)?.usuarioId === usuario.id : false;
+  // Anular una OC/OS es solo para Compradores — ya no hay excepción para
+  // el Gerente de Supply Chain (pedido explícito, 2026-12-02) — salvo
+  // Juan Rioja, que no debe tener esta opción aunque sea Comprador (ver
+  // puedeAnularOrden). Solo si no está ya aprobada — si lo está, primero
+  // hay que deshacer su(s) firma(s) de aprobación (ver mismo criterio en
+  // anularOrdenCompraAction) — y solo quien generó la orden puede
+  // anularla, ni siquiera otro Comprador puede anular la de un compañero.
   const puedeAnular =
     !!usuario &&
-    (puedeAnularOrden(usuario) || esGerenteSupply) &&
+    puedeAnularOrden(usuario) &&
+    orden.creadoPorId === usuario.id &&
     orden.estado !== "RECHAZADO" &&
     orden.estado !== "ANULADO" &&
     orden.estado !== "APROBADO";
