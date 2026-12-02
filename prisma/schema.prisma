@@ -1922,7 +1922,15 @@ model IngresoIndustrialPallet {
   cantidadBandejas    Int
   pesoBrutoTotalKg    Decimal  @db.Decimal(10, 3)
   pesoTaraTotalKg     Decimal  @db.Decimal(10, 3)
+  // Peso neto pesado en Acopio (bruto - tara) — lo que antes se llamaba
+  // simplemente "Peso neto", renombrado para distinguirlo de pesoNetoGrKg
+  // (pedido explícito, 2026-12-02).
   pesoNetoKg          Decimal  @db.Decimal(10, 3)
+  // Peso neto que figura en la guía de remisión del transportista (dato de
+  // referencia, ingresado a mano por el usuario para comparar contra el
+  // pesado real en Acopio) — opcional, no entra en ningún cálculo ni total
+  // (pedido explícito, 2026-12-02).
+  pesoNetoGrKg        Decimal? @db.Decimal(10, 3)
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 

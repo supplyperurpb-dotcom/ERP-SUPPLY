@@ -16,6 +16,10 @@ export const palletIndustrialFormSchema = z.object({
   pesoBrutoTotalKg: z.coerce
     .number({ invalid_type_error: "Ingresa el peso bruto" })
     .positive("Debe ser mayor a 0"),
+  // Dato de referencia (guía de remisión del transportista) para comparar
+  // contra lo pesado en Acopio — opcional, no entra en ningún cálculo
+  // (pedido explícito, 2026-12-02). 0 se trata como "no ingresado".
+  pesoNetoGrKg: z.coerce.number().nonnegative("No puede ser negativo").optional(),
   palletAsignado: z.string().min(1, "Asigna esta línea a un pallet (nuevo o existente)"),
 });
 

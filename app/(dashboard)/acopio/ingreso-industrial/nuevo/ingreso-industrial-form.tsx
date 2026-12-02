@@ -56,6 +56,7 @@ const LINEA_VACIA = {
   tipoPalletId: "",
   cantidadBandejas: 0,
   pesoBrutoTotalKg: 0,
+  pesoNetoGrKg: undefined,
   palletAsignado: "",
 };
 
@@ -503,7 +504,7 @@ export function IngresoIndustrialForm({
 
                 <Separator className="my-3" />
 
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
                   <div className="space-y-1 sm:col-span-2">
                     <Label className="text-xs">Tipo de bandeja</Label>
                     <Controller
@@ -569,7 +570,7 @@ export function IngresoIndustrialForm({
                     )}
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs">{modoNeto ? "Peso neto (kg)" : "Peso bruto (kg)"}</Label>
+                    <Label className="text-xs">{modoNeto ? "Peso Neto Acopio (kg)" : "Peso bruto (kg)"}</Label>
                     {modoNeto ? (
                       <NumberInput
                         value={netoPorLinea[field.id] ?? ""}
@@ -590,6 +591,24 @@ export function IngresoIndustrialForm({
                       </p>
                     )}
                   </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Peso Neto GR (kg)</Label>
+                    <Controller
+                      control={form.control}
+                      name={`pallets.${index}.pesoNetoGrKg`}
+                      render={({ field: controllerField }) => (
+                        <NumberInput
+                          value={controllerField.value === undefined || controllerField.value === null ? "" : String(controllerField.value)}
+                          onChange={controllerField.onChange}
+                        />
+                      )}
+                    />
+                    {form.formState.errors.pallets?.[index]?.pesoNetoGrKg && (
+                      <p className="text-xs font-medium text-destructive">
+                        {form.formState.errors.pallets[index]?.pesoNetoGrKg?.message}
+                      </p>
+                    )}
+                  </div>
                 </div>
 
                 <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
@@ -600,7 +619,7 @@ export function IngresoIndustrialForm({
                     </span>
                   ) : (
                     <span className="font-semibold text-primary">
-                      Peso neto: {formatKg(filasCalculadas[index]?.pesoNeto ?? 0)}
+                      Peso Neto Acopio: {formatKg(filasCalculadas[index]?.pesoNeto ?? 0)}
                     </span>
                   )}
                 </div>
@@ -659,7 +678,7 @@ export function IngresoIndustrialForm({
               Peso bruto total: <span className="font-medium">{formatKg(totales.pesoBruto)}</span>
             </p>
             <p className="text-base">
-              Peso neto total: <span className="font-semibold text-primary">{formatKg(totales.pesoNeto)}</span>
+              Peso Neto Acopio total: <span className="font-semibold text-primary">{formatKg(totales.pesoNeto)}</span>
             </p>
           </div>
         </CardContent>

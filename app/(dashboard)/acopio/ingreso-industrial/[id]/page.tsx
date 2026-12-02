@@ -129,7 +129,8 @@ export default async function DetalleIngresoIndustrialPage({ params }: { params:
                     <TableHead>Cant.</TableHead>
                     <TableHead>Peso bruto</TableHead>
                     <TableHead>Tara</TableHead>
-                    <TableHead>Peso neto</TableHead>
+                    <TableHead>Peso Neto Acopio</TableHead>
+                    <TableHead>Peso Neto GR</TableHead>
                     <TableHead>Pallet asignado</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -145,6 +146,7 @@ export default async function DetalleIngresoIndustrialPage({ params }: { params:
                       <TableCell>{formatKg(Number(linea.pesoBrutoTotalKg))}</TableCell>
                       <TableCell>{formatKg(Number(linea.pesoTaraTotalKg))}</TableCell>
                       <TableCell className="font-medium">{formatKg(Number(linea.pesoNetoKg))}</TableCell>
+                      <TableCell>{linea.pesoNetoGrKg !== null ? formatKg(Number(linea.pesoNetoGrKg)) : "—"}</TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
                           <span>{linea.pallet.numero}</span>
@@ -169,7 +171,7 @@ export default async function DetalleIngresoIndustrialPage({ params }: { params:
                   Tara: <span className="font-medium">{formatKg(totalTara)}</span>
                 </p>
                 <p>
-                  Peso neto: <span className="font-semibold text-primary">{formatKg(totalNeto)}</span>
+                  Peso Neto Acopio: <span className="font-semibold text-primary">{formatKg(totalNeto)}</span>
                 </p>
               </div>
             </>

@@ -56,6 +56,7 @@ type LineaCalculada = {
   pesoBrutoTotalKg: number;
   pesoTaraTotalKg: number;
   pesoNetoKg: number;
+  pesoNetoGrKg: number | null;
   palletAsignado: string;
 };
 
@@ -126,6 +127,7 @@ async function calcularLineas(pallets: IngresoIndustrialInput["pallets"]): Promi
       pesoBrutoTotalKg: linea.pesoBrutoTotalKg,
       pesoTaraTotalKg,
       pesoNetoKg: linea.pesoBrutoTotalKg - pesoTaraTotalKg,
+      pesoNetoGrKg: linea.pesoNetoGrKg ? linea.pesoNetoGrKg : null,
       palletAsignado: linea.palletAsignado,
     };
   });
@@ -188,6 +190,7 @@ function datosLineaCrear(linea: LineaCalculada, palletId: string) {
     pesoBrutoTotalKg: linea.pesoBrutoTotalKg,
     pesoTaraTotalKg: linea.pesoTaraTotalKg,
     pesoNetoKg: linea.pesoNetoKg,
+    pesoNetoGrKg: linea.pesoNetoGrKg,
   };
 }
 

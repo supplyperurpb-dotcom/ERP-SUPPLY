@@ -68,6 +68,7 @@ export default async function EditarIngresoIndustrialPage({ params }: { params: 
       tipoPalletId: linea.tipoPalletId ?? "",
       cantidadBandejas: linea.cantidadBandejas,
       pesoBrutoTotalKg: Number(linea.pesoBrutoTotalKg),
+      pesoNetoGrKg: linea.pesoNetoGrKg !== null ? Number(linea.pesoNetoGrKg) : undefined,
       palletAsignado: `existente:${linea.palletId}`,
     })),
   };
