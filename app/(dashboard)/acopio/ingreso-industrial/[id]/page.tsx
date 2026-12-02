@@ -127,7 +127,7 @@ export default async function DetalleIngresoIndustrialPage({ params }: { params:
                     <TableHead>Tipo de bandeja</TableHead>
                     <TableHead>Tipo de pallet</TableHead>
                     <TableHead>Cant.</TableHead>
-                    <TableHead>Peso bruto</TableHead>
+                    <TableHead>Peso Bruto Acopio</TableHead>
                     <TableHead>Tara</TableHead>
                     <TableHead>Peso Neto Acopio</TableHead>
                     <TableHead>Peso Neto GR</TableHead>
@@ -165,7 +165,7 @@ export default async function DetalleIngresoIndustrialPage({ params }: { params:
                   Total bandejas: <span className="font-medium">{formatCantidad(totalBandejas)}</span>
                 </p>
                 <p>
-                  Peso bruto: <span className="font-medium">{formatKg(totalBruto)}</span>
+                  Peso Bruto Acopio: <span className="font-medium">{formatKg(totalBruto)}</span>
                 </p>
                 <p>
                   Tara: <span className="font-medium">{formatKg(totalTara)}</span>

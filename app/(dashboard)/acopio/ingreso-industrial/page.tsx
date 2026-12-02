@@ -122,7 +122,7 @@ export default async function IngresoIndustrialPage({
                 <TableHead>Fecha de ingreso</TableHead>
                 <TableHead>N.º de líneas</TableHead>
                 <TableHead>N.º de bandejas</TableHead>
-                <TableHead>Peso neto</TableHead>
+                <TableHead>Peso Neto Acopio</TableHead>
                 <TableHead>Estado</TableHead>
               </TableRow>
             </TableHeader>
