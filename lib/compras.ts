@@ -354,13 +354,17 @@ export function montoEnUsd(monto: number, moneda: string): number {
 //   solo lo obliga cuando alguien de su propia área generó la orden):
 //   siempre necesita al Gerente de RRHH, además de lo que corresponda por
 //   monto.
-// - Menos de $10,000: Gerente de Supply.
-// - De $10,000 a $50,000: District Controller y Gerente de Supply.
-// - Más de $50,000: Gerente de Supply, District Controller y Gerente General.
+// - Hasta $10,000 (inclusive): Gerente de Supply.
+// - De $10,001 a $50,000: District Controller y Gerente de Supply.
+// - De $50,001 en adelante: Gerente de Supply, District Controller y Gerente General.
+// Pedido explícito, 2026-12-02: antes el corte de $10,000 era estricto
+// (< 10000), así que una orden de exactamente $10,000 ya pedía también a
+// District Controller — se corrige a "hasta $10,000 inclusive" solo con
+// Gerente de Supply.
 export function rolesFirmaRequeridos(montoUsd: number, creadorEsDeRrhh: boolean): RolAprobadorEspecialCodigo[] {
   const roles: RolAprobadorEspecialCodigo[] = [];
   if (creadorEsDeRrhh) roles.push("GERENTE_RRHH");
-  if (montoUsd < 10000) {
+  if (montoUsd <= 10000) {
     roles.push("GERENTE_SUPPLY");
   } else if (montoUsd <= 50000) {
     roles.push("DISTRICT_CONTROLLER", "GERENTE_SUPPLY");
