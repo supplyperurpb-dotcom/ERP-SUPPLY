@@ -1,12 +1,13 @@
 import { z } from "zod";
+import { TIPOS_PRODUCTO_INDUSTRIAL } from "@/lib/constants/industrial";
 
-// Línea de pesaje de Ingreso Industrial Planta: sin módulo/turno/formato (no aplican al
-// descarte de planta) y sin tipoProducto (queda fijo en "Descarte Planta",
-// asignado por el server action). El resto replica palletFormSchema de
+// Línea de pesaje de Ingreso Industrial Planta: sin módulo/turno/formato (no
+// aplican al descarte de planta). El resto replica palletFormSchema de
 // Ingreso de Materia Prima — ver lib/validations/ingreso-fruta.ts.
 export const palletIndustrialFormSchema = z.object({
   variedad: z.string().min(1, "La variedad es obligatoria").max(50),
   fechaCosecha: z.coerce.date({ invalid_type_error: "Ingresa la fecha de cosecha" }),
+  tipoProducto: z.enum(TIPOS_PRODUCTO_INDUSTRIAL, { errorMap: () => ({ message: "Selecciona el tipo de producto" }) }),
   tipoBandejaId: z.string().min(1, "Selecciona el tipo de bandeja"),
   tipoPalletId: z.string().optional().or(z.literal("")),
   cantidadBandejas: z.coerce

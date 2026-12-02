@@ -171,8 +171,10 @@ export default async function TarjasPage({
                     </TableCell>
                     <TableCell>{formatKg(Number(pallet.pesoNetoKg))}</TableCell>
                     <TableCell>
-                      <Badge variant={pallet.estado === "CERRADO" ? "success" : "secondary"}>
-                        {pallet.estado === "CERRADO" ? "Cerrado" : "Abierto"}
+                      <Badge
+                        variant={pallet.estado === "CERRADO" ? "success" : pallet.estado === "SEPARADO" ? "destructive" : "secondary"}
+                      >
+                        {pallet.estado === "CERRADO" ? "Cerrado" : pallet.estado === "SEPARADO" ? "Separada" : "Abierto"}
                       </Badge>
                     </TableCell>
                     <TableCell>

@@ -32,7 +32,7 @@ import {
   subirGuiaRemisionIngresoIndustrialAction,
 } from "@/lib/actions/ingreso-industrial-actions";
 import { CAPACIDAD_MAXIMA_BANDEJAS_POR_PALLET as CAPACIDAD_MAXIMA } from "@/lib/constants/pallet";
-import { VARIEDADES_INDUSTRIAL } from "@/lib/constants/industrial";
+import { TIPO_PRODUCTO_DESCARTE_PLANTA, TIPOS_PRODUCTO_INDUSTRIAL, VARIEDADES_INDUSTRIAL } from "@/lib/constants/industrial";
 
 type TipoBandejaOption = { id: string; nombre: string; pesoTaraKg: string };
 type TipoPalletOption = { id: string; nombre: string; pesoTaraKg: string };
@@ -51,6 +51,7 @@ const LINEA_VACIA = {
   // descarte de variedades cosechadas en fechas distintas) — se parte de
   // hoy por conveniencia, el usuario la cambia si corresponde.
   fechaCosecha: fechaLocalHoy() as unknown as Date,
+  tipoProducto: TIPO_PRODUCTO_DESCARTE_PLANTA,
   tipoBandejaId: "",
   tipoPalletId: "",
   cantidadBandejas: 0,
@@ -455,7 +456,29 @@ export function IngresoIndustrialForm({
                   </div>
                   <div className="space-y-1">
                     <Label className="text-xs">Tipo de producto</Label>
-                    <Input value="Descarte Planta" disabled readOnly />
+                    <Controller
+                      control={form.control}
+                      name={`pallets.${index}.tipoProducto`}
+                      render={({ field: selectField }) => (
+                        <Select value={selectField.value} onValueChange={selectField.onChange}>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Selecciona..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {TIPOS_PRODUCTO_INDUSTRIAL.map((t) => (
+                              <SelectItem key={t} value={t}>
+                                {t}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                    {form.formState.errors.pallets?.[index]?.tipoProducto && (
+                      <p className="text-xs font-medium text-destructive">
+                        {form.formState.errors.pallets[index]?.tipoProducto?.message}
+                      </p>
+                    )}
                   </div>
                   <div className="space-y-1">
                     <Label className="text-xs">Fecha de cosecha</Label>

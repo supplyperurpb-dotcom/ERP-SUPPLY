@@ -5,10 +5,18 @@ import { prisma } from "@/lib/db/prisma";
 import { getUsuarioActual } from "@/lib/auth/session";
 import { subirArchivo } from "@/lib/storage";
 import { ingresoIndustrialSchema, type IngresoIndustrialInput } from "@/lib/validations/ingreso-industrial";
-import { TIPO_PRODUCTO_DESCARTE_PLANTA } from "@/lib/constants/industrial";
 import { CAPACIDAD_MAXIMA_BANDEJAS_POR_PALLET } from "@/lib/constants/pallet";
 import { maximoNumero, siguienteNumero } from "@/lib/utils";
 import { generarTarjaIndustrialSiCorresponde } from "@/lib/tarjas";
+import {
+  ErrorValidacion,
+  agruparPorDestino,
+  cargarTaras,
+  calcularTaraYNeto,
+  sumarPesos,
+  validarContraExistente,
+  validarTiposExisten,
+} from "@/lib/pallets-industrial";
 
 export type IngresoIndustrialActionState = { error?: string; success?: boolean; id?: string } | undefined;
 
@@ -60,121 +68,36 @@ type LineaCalculada = {
   palletAsignado: string;
 };
 
-// Error interno usado solo para abortar la transacción con un mensaje
-// amigable (Prisma hace rollback automático si el callback lanza).
-class ErrorValidacion extends Error {}
-
-// Regla de negocio: un pallet Industrial nunca mezcla bandejas de distinto tipo
-// (p. ej. bandejas y jabas). Se valida entre las líneas nuevas que apuntan
-// al mismo destino y contra el tipo de bandeja que ese pallet ya tenga.
-function validarBandejaUniformeEnGrupo(lineas: LineaCalculada[]) {
-  const tipos = new Set(lineas.map((l) => l.tipoBandejaId));
-  if (tipos.size > 1) {
-    throw new ErrorValidacion(
-      "No se puede mezclar distintos tipos de bandeja (p. ej. bandejas y jabas) en un mismo pallet. Usa un pallet separado para cada tipo de bandeja."
-    );
-  }
-}
-
-async function validarBandejaContraExistente(
-  lineas: LineaCalculada[],
-  palletNumero: string,
-  lineaExistente: { tipoBandejaId: string } | null
-) {
-  validarBandejaUniformeEnGrupo(lineas);
-  if (lineaExistente && lineaExistente.tipoBandejaId !== lineas[0].tipoBandejaId) {
-    throw new ErrorValidacion(
-      `No se puede asignar esta línea al pallet ${palletNumero}: ya tiene un tipo de bandeja distinto. No se pueden mezclar tipos de bandeja en un mismo pallet.`
-    );
-  }
-}
-
 // Calcula tara/neto por línea y valida que los tipos de bandeja/pallet
 // referenciados sigan existiendo. Compartido por crear y actualizar.
 async function calcularLineas(pallets: IngresoIndustrialInput["pallets"]): Promise<LineaCalculada[]> {
-  const tiposBandeja = await prisma.tipoBandeja.findMany({
-    where: { id: { in: pallets.map((p) => p.tipoBandejaId) } },
-  });
-  const taraPorTipoBandeja = new Map(tiposBandeja.map((t) => [t.id, Number(t.pesoTaraKg)]));
-
-  const idsTipoPallet = pallets.map((p) => p.tipoPalletId).filter((id): id is string => !!id);
-  const tiposPallet = idsTipoPallet.length
-    ? await prisma.tipoPallet.findMany({ where: { id: { in: idsTipoPallet } } })
-    : [];
-  const taraPorTipoPallet = new Map(tiposPallet.map((t) => [t.id, Number(t.pesoTaraKg)]));
-
-  for (const linea of pallets) {
-    if (!taraPorTipoBandeja.has(linea.tipoBandejaId)) {
-      throw new ErrorValidacion("Uno de los tipos de bandeja seleccionados ya no existe. Actualiza la página e intenta de nuevo.");
-    }
-    if (linea.tipoPalletId && !taraPorTipoPallet.has(linea.tipoPalletId)) {
-      throw new ErrorValidacion("Uno de los tipos de pallet seleccionados ya no existe. Actualiza la página e intenta de nuevo.");
-    }
-  }
+  const { taraPorTipoBandeja, taraPorTipoPallet } = await cargarTaras(
+    pallets.map((p) => p.tipoBandejaId),
+    pallets.map((p) => p.tipoPalletId).filter((id): id is string => !!id)
+  );
+  validarTiposExisten(pallets, taraPorTipoBandeja, taraPorTipoPallet);
 
   return pallets.map((linea, index) => {
-    const taraBandejas = linea.cantidadBandejas * (taraPorTipoBandeja.get(linea.tipoBandejaId) ?? 0);
-    const taraPallet = linea.tipoPalletId ? taraPorTipoPallet.get(linea.tipoPalletId) ?? 0 : 0;
-    const pesoTaraTotalKg = taraBandejas + taraPallet;
+    const { pesoTaraTotalKg, pesoNetoKg } = calcularTaraYNeto(
+      { tipoBandejaId: linea.tipoBandejaId, tipoPalletId: linea.tipoPalletId || null, cantidadBandejas: linea.cantidadBandejas, pesoBrutoTotalKg: linea.pesoBrutoTotalKg },
+      taraPorTipoBandeja,
+      taraPorTipoPallet
+    );
     return {
       numeroPallet: index + 1,
       variedad: linea.variedad,
       fechaCosecha: linea.fechaCosecha,
-      tipoProducto: TIPO_PRODUCTO_DESCARTE_PLANTA,
+      tipoProducto: linea.tipoProducto,
       tipoBandejaId: linea.tipoBandejaId,
       tipoPalletId: linea.tipoPalletId || null,
       cantidadBandejas: linea.cantidadBandejas,
       pesoBrutoTotalKg: linea.pesoBrutoTotalKg,
       pesoTaraTotalKg,
-      pesoNetoKg: linea.pesoBrutoTotalKg - pesoTaraTotalKg,
+      pesoNetoKg,
       pesoNetoGrKg: linea.pesoNetoGrKg ? linea.pesoNetoGrKg : null,
       palletAsignado: linea.palletAsignado,
     };
   });
-}
-
-// Agrupa las líneas por destino: pallets nuevos (identificados por un id
-// temporal generado en el cliente) y pallets físicos ya existentes.
-function agruparPorDestino(lineasCalculadas: LineaCalculada[]) {
-  const gruposNuevo = new Map<string, LineaCalculada[]>();
-  const gruposExistente = new Map<string, LineaCalculada[]>();
-
-  for (const linea of lineasCalculadas) {
-    const separador = linea.palletAsignado.indexOf(":");
-    const tipo = separador === -1 ? "" : linea.palletAsignado.slice(0, separador);
-    const id = separador === -1 ? "" : linea.palletAsignado.slice(separador + 1);
-
-    if (tipo === "nuevo" && id) {
-      const arr = gruposNuevo.get(id) ?? [];
-      arr.push(linea);
-      gruposNuevo.set(id, arr);
-    } else if (tipo === "existente" && id) {
-      const arr = gruposExistente.get(id) ?? [];
-      arr.push(linea);
-      gruposExistente.set(id, arr);
-    } else {
-      throw new ErrorValidacion("Falta asignar una de las líneas a un pallet (nuevo o existente).");
-    }
-  }
-
-  for (const lineas of gruposNuevo.values()) {
-    validarBandejaUniformeEnGrupo(lineas);
-    const total = lineas.reduce((acc, l) => acc + l.cantidadBandejas, 0);
-    if (total > CAPACIDAD_MAXIMA_BANDEJAS_POR_PALLET) {
-      throw new ErrorValidacion(`Un pallet nuevo no puede superar ${CAPACIDAD_MAXIMA_BANDEJAS_POR_PALLET} bandejas.`);
-    }
-  }
-
-  return { gruposNuevo, gruposExistente };
-}
-
-function sumar(lineas: LineaCalculada[]) {
-  return {
-    bandejas: lineas.reduce((acc, l) => acc + l.cantidadBandejas, 0),
-    bruto: lineas.reduce((acc, l) => acc + l.pesoBrutoTotalKg, 0),
-    tara: lineas.reduce((acc, l) => acc + l.pesoTaraTotalKg, 0),
-    neto: lineas.reduce((acc, l) => acc + l.pesoNetoKg, 0),
-  };
 }
 
 function datosLineaCrear(linea: LineaCalculada, palletId: string) {
@@ -217,7 +140,7 @@ export async function crearIngresoIndustrialAction(data: IngresoIndustrialInput)
           error: "Uno de los pallets existentes seleccionados ya no está disponible. Actualiza la página e intenta de nuevo.",
         };
       }
-      const { bandejas } = sumar(lineas);
+      const { bandejas } = sumarPesos(lineas);
       if (pallet.cantidadBandejas + bandejas > CAPACIDAD_MAXIMA_BANDEJAS_POR_PALLET) {
         return {
           error: `El pallet ${pallet.numero} solo tiene espacio para ${
@@ -227,9 +150,9 @@ export async function crearIngresoIndustrialAction(data: IngresoIndustrialInput)
       }
       const lineaExistente = await prisma.ingresoIndustrialPallet.findFirst({
         where: { palletId },
-        select: { tipoBandejaId: true },
+        select: { tipoBandejaId: true, tipoProducto: true },
       });
-      await validarBandejaContraExistente(lineas, pallet.numero, lineaExistente);
+      await validarContraExistente(lineas, pallet.numero, lineaExistente);
     }
 
     const usuario = await getUsuarioActual();
@@ -243,7 +166,7 @@ export async function crearIngresoIndustrialAction(data: IngresoIndustrialInput)
 
       for (const [tempId, lineas] of gruposNuevo) {
         contador += 1;
-        const { bandejas, bruto, tara, neto } = sumar(lineas);
+        const { bandejas, bruto, tara, neto } = sumarPesos(lineas);
         const nuevoPallet = await tx.palletIndustrial.create({
           data: {
             numero: `PINDUSTRIAL-${String(contador).padStart(4, "0")}`,
@@ -262,7 +185,7 @@ export async function crearIngresoIndustrialAction(data: IngresoIndustrialInput)
 
       for (const [palletId, lineas] of gruposExistente) {
         const pallet = palletPorId.get(palletId)!;
-        const { bandejas, bruto, tara, neto } = sumar(lineas);
+        const { bandejas, bruto, tara, neto } = sumarPesos(lineas);
         const nuevaCantidad = pallet.cantidadBandejas + bandejas;
         await tx.palletIndustrial.update({
           where: { id: palletId },
@@ -370,7 +293,7 @@ export async function actualizarIngresoIndustrialAction(
             "Uno de los pallets existentes seleccionados ya no está disponible. Actualiza la página e intenta de nuevo."
           );
         }
-        const { bandejas } = sumar(lineas);
+        const { bandejas } = sumarPesos(lineas);
         if (pallet.cantidadBandejas + bandejas > CAPACIDAD_MAXIMA_BANDEJAS_POR_PALLET) {
           throw new ErrorValidacion(
             `El pallet ${pallet.numero} solo tiene espacio para ${
@@ -380,9 +303,9 @@ export async function actualizarIngresoIndustrialAction(
         }
         const lineaExistente = await tx.ingresoIndustrialPallet.findFirst({
           where: { palletId },
-          select: { tipoBandejaId: true },
+          select: { tipoBandejaId: true, tipoProducto: true },
         });
-        await validarBandejaContraExistente(lineas, pallet.numero, lineaExistente);
+        await validarContraExistente(lineas, pallet.numero, lineaExistente);
       }
 
       // 4. Crear pallets nuevos e incrementar los existentes (igual que al
@@ -393,7 +316,7 @@ export async function actualizarIngresoIndustrialAction(
 
       for (const [tempId, lineas] of gruposNuevo) {
         contador += 1;
-        const { bandejas, bruto, tara, neto } = sumar(lineas);
+        const { bandejas, bruto, tara, neto } = sumarPesos(lineas);
         const nuevoPallet = await tx.palletIndustrial.create({
           data: {
             numero: `PINDUSTRIAL-${String(contador).padStart(4, "0")}`,
@@ -412,7 +335,7 @@ export async function actualizarIngresoIndustrialAction(
 
       for (const [palletId, lineas] of gruposExistente) {
         const pallet = palletPorId.get(palletId)!;
-        const { bandejas, bruto, tara, neto } = sumar(lineas);
+        const { bandejas, bruto, tara, neto } = sumarPesos(lineas);
         const nuevaCantidad = pallet.cantidadBandejas + bandejas;
         await tx.palletIndustrial.update({
           where: { id: palletId },

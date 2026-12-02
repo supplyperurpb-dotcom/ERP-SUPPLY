@@ -3,7 +3,9 @@
 // que se ofrece como lista plana con todas las variedades del fundo.
 export const VARIEDADES_INDUSTRIAL = ["ARANA", "RAYMI", "ROSITA", "CASCADE", "BREEZE"] as const;
 
-// Todo lo registrado en Ingreso Industrial Planta es descarte de planta: el campo existe
-// en el modelo de datos (igual que en Ingreso de Materia Prima) pero su
-// valor es fijo, no se ofrece para elegir en el formulario.
-export const TIPO_PRODUCTO_DESCARTE_PLANTA = "Descarte Planta";
+// Tipos de producto elegibles en Ingreso Industrial Planta y en la
+// separación de tarjas (pedido explícito, 2026-12-02: antes quedaba fijo
+// en "Descarte Planta", ahora el usuario puede reclasificar parte como
+// Desmedro).
+export const TIPOS_PRODUCTO_INDUSTRIAL = ["Descarte Planta", "Desmedro"] as const;
+export const TIPO_PRODUCTO_DESCARTE_PLANTA = "Descarte Planta" as const;

@@ -15,14 +15,17 @@ export function CerrarPalletBoton({
   accion,
 }: {
   palletId: string;
-  estado: "ABIERTO" | "CERRADO";
+  estado: "ABIERTO" | "CERRADO" | "SEPARADO";
   accion: (palletId: string) => Promise<PalletActionState>;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const confirmar = useConfirm();
 
-  if (estado === "CERRADO") {
+  // Un pallet CERRADO ya no acepta bandejas; uno SEPARADO (ver "Separar
+  // tarja") tampoco, y quedó congelado como histórico — en ningún caso se
+  // vuelve a mostrar el botón.
+  if (estado !== "ABIERTO") {
     return null;
   }
 

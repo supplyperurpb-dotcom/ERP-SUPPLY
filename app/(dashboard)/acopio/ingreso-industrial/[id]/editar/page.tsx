@@ -3,6 +3,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { prisma } from "@/lib/db/prisma";
 import { IngresoIndustrialForm } from "../../nuevo/ingreso-industrial-form";
 import type { IngresoIndustrialInput } from "@/lib/validations/ingreso-industrial";
+import { TIPOS_PRODUCTO_INDUSTRIAL } from "@/lib/constants/industrial";
 
 export default async function EditarIngresoIndustrialPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -64,6 +65,7 @@ export default async function EditarIngresoIndustrialPage({ params }: { params: 
       // Igual que al crear: string "YYYY-MM-DD", no objeto Date (zod lo
       // convierte recién al validar).
       fechaCosecha: linea.fechaCosecha.toISOString().slice(0, 10) as unknown as Date,
+      tipoProducto: linea.tipoProducto as (typeof TIPOS_PRODUCTO_INDUSTRIAL)[number],
       tipoBandejaId: linea.tipoBandejaId,
       tipoPalletId: linea.tipoPalletId ?? "",
       cantidadBandejas: linea.cantidadBandejas,

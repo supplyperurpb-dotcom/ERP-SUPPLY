@@ -10,17 +10,36 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { PaginationControls, REGISTROS_POR_PAGINA, calcularPagina } from "@/components/shared/pagination-controls";
 import { FiltroRangoFecha } from "@/components/shared/filtro-rango-fecha";
 import { prisma } from "@/lib/db/prisma";
-import { fechaHoyPeru, formatKg, formatCantidad, rangoFechaCosecha } from "@/lib/utils";
+import { cn, fechaHoyPeru, formatKg, formatCantidad, rangoFechaCosecha } from "@/lib/utils";
 import { CAPACIDAD_MAXIMA_BANDEJAS_POR_PALLET } from "@/lib/constants/pallet";
-import type { Prisma } from "@prisma/client";
+import { TIPOS_PRODUCTO_INDUSTRIAL } from "@/lib/constants/industrial";
+import type { EstadoPallet, OrigenPalletIndustrial, Prisma } from "@prisma/client";
 import { CerrarPalletBoton } from "@/components/shared/cerrar-pallet-boton";
 import { cerrarPalletIndustrialAction } from "@/lib/actions/pallet-actions";
 import { TarjaIndustrialBoton } from "./tarja-industrial-boton";
 
-const ORIGEN_LABEL: Record<"DESCARTE_CAMPO" | "DESCARTE_PLANTA", string> = {
+const ORIGEN_LABEL: Record<OrigenPalletIndustrial, string> = {
   DESCARTE_CAMPO: "Descarte Campo",
   DESCARTE_PLANTA: "Descarte Planta",
+  SEPARACION: "Separación",
 };
+
+const ESTADO_LABEL: Record<EstadoPallet, string> = {
+  ABIERTO: "Abierto",
+  CERRADO: "Cerrado",
+  SEPARADO: "Separada",
+};
+
+const ESTADO_VARIANT: Record<EstadoPallet, "success" | "secondary" | "destructive"> = {
+  ABIERTO: "secondary",
+  CERRADO: "success",
+  SEPARADO: "destructive",
+};
+
+// "Descarte Campo" no tiene este concepto (siempre es ese tipo fijo); para
+// Descarte Planta/Separación se deriva de la primera línea, igual que en
+// la ruta del PDF (nunca se mezcla dentro de un mismo pallet).
+const TIPOS_PRODUCTO_FILTRO = ["Descarte Campo", ...TIPOS_PRODUCTO_INDUSTRIAL] as const;
 
 export default async function TarjasIndustrialPage({
   searchParams,
@@ -30,12 +49,25 @@ export default async function TarjasIndustrialPage({
     variedad?: string;
     desde?: string;
     hasta?: string;
+    tipoProducto?: string;
     ingresoFrutaId?: string;
     ingresoIndustrialId?: string;
     pagina?: string;
   }>;
 }) {
-  const { pallet, variedad, desde, hasta, ingresoFrutaId, ingresoIndustrialId, pagina: paginaParam } = await searchParams;
+  const {
+    pallet,
+    variedad,
+    desde,
+    hasta,
+    tipoProducto: tipoProductoParam,
+    ingresoFrutaId,
+    ingresoIndustrialId,
+    pagina: paginaParam,
+  } = await searchParams;
+  const tipoProducto = TIPOS_PRODUCTO_FILTRO.includes(tipoProductoParam as (typeof TIPOS_PRODUCTO_FILTRO)[number])
+    ? (tipoProductoParam as (typeof TIPOS_PRODUCTO_FILTRO)[number])
+    : null;
   const pagina = calcularPagina(paginaParam);
   // Por defecto (primera visita, sin tocar el filtro) se muestra solo lo de
   // hoy — mismo criterio que el resto de los filtros de fecha del sistema.
@@ -57,29 +89,52 @@ export default async function TarjasIndustrialPage({
     : ingresoIndustrialFiltrado
       ? { lineas: { some: { ingresoIndustrialId } } }
       : {
-          ...(pallet ? { numero: { contains: pallet, mode: "insensitive" } } : {}),
-          ...(variedad || fechaCosecha
-            ? {
-                OR: [
-                  {
-                    lineas: {
-                      some: {
-                        ...(variedad ? { variedad: { contains: variedad, mode: "insensitive" } } : {}),
-                        ...(fechaCosecha ? { fechaCosecha } : {}),
+          AND: [
+            pallet ? { numero: { contains: pallet, mode: "insensitive" } } : {},
+            variedad || fechaCosecha
+              ? {
+                  OR: [
+                    {
+                      lineas: {
+                        some: {
+                          ...(variedad ? { variedad: { contains: variedad, mode: "insensitive" } } : {}),
+                          ...(fechaCosecha ? { fechaCosecha } : {}),
+                        },
                       },
                     },
-                  },
-                  {
-                    lineasFruta: {
-                      some: {
-                        ...(variedad ? { variedad: { contains: variedad, mode: "insensitive" } } : {}),
-                        ...(fechaCosecha ? { ingresoFruta: { fechaCosecha } } : {}),
+                    {
+                      lineasFruta: {
+                        some: {
+                          ...(variedad ? { variedad: { contains: variedad, mode: "insensitive" } } : {}),
+                          ...(fechaCosecha ? { ingresoFruta: { fechaCosecha } } : {}),
+                        },
                       },
                     },
-                  },
-                ],
-              }
-            : {}),
+                    {
+                      lineasSeparacion: {
+                        some: {
+                          ...(variedad ? { variedad: { contains: variedad, mode: "insensitive" } } : {}),
+                          ...(fechaCosecha ? { fechaCosecha } : {}),
+                        },
+                      },
+                    },
+                  ],
+                }
+              : {},
+            // "Descarte Campo" se reconoce por el origen (siempre fijo); los
+            // otros dos tipos viven como texto en las líneas (nunca se
+            // mezclan dentro de un mismo pallet, ver validarUniformidadEnGrupo).
+            tipoProducto
+              ? tipoProducto === "Descarte Campo"
+                ? { origen: "DESCARTE_CAMPO" }
+                : {
+                    OR: [
+                      { lineas: { some: { tipoProducto } } },
+                      { lineasSeparacion: { some: { tipoProducto } } },
+                    ],
+                  }
+              : {},
+          ],
         };
 
   // Un pallet Industrial viene de Ingreso Industrial Planta (líneas en `lineas`, Descarte Planta)
@@ -91,10 +146,11 @@ export default async function TarjasIndustrialPage({
       where,
       include: {
         tarja: { include: { despacho: true } },
-        lineas: { select: { variedad: true } },
+        lineas: { select: { variedad: true, tipoProducto: true } },
         lineasFruta: {
           select: { variedad: true, proveedor: { select: { razonSocial: true } } },
         },
+        lineasSeparacion: { select: { variedad: true, tipoProducto: true } },
       },
       orderBy: { createdAt: "desc" },
       skip: (pagina - 1) * REGISTROS_POR_PAGINA,
@@ -132,10 +188,29 @@ export default async function TarjasIndustrialPage({
           <Input id="variedad" name="variedad" placeholder="Ej. ARANA" defaultValue={variedad ?? ""} className="w-[170px]" />
         </div>
         <FiltroRangoFecha desde={desdeEfectivo} hasta={hastaEfectivo} label="Fecha de cosecha" />
+        <div className="grid gap-1.5">
+          <Label htmlFor="tipoProducto">Tipo de producto</Label>
+          <select
+            id="tipoProducto"
+            name="tipoProducto"
+            defaultValue={tipoProducto ?? ""}
+            className={cn(
+              "flex h-10 w-[180px] rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            )}
+          >
+            <option value="">Todos</option>
+            {TIPOS_PRODUCTO_FILTRO.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </select>
+        </div>
         <Button type="submit" variant="secondary">
           Filtrar
         </Button>
-        {(pallet || variedad || desde || hasta || ingresoFrutaFiltrado || ingresoIndustrialFiltrado) && (
+        {(pallet || variedad || desde || hasta || tipoProducto || ingresoFrutaFiltrado || ingresoIndustrialFiltrado) && (
           <Button type="button" variant="ghost" asChild>
             <Link href="/acopio/tarjas-industrial">Limpiar filtro</Link>
           </Button>
@@ -146,12 +221,12 @@ export default async function TarjasIndustrialPage({
         <EmptyState
           icono={Package}
           titulo={
-            pallet || variedad || desde || hasta || ingresoFrutaFiltrado || ingresoIndustrialFiltrado
+            pallet || variedad || desde || hasta || tipoProducto || ingresoFrutaFiltrado || ingresoIndustrialFiltrado
               ? "No hay pallets Industrial que coincidan con el filtro"
               : "Aún no hay pallets Industrial armados"
           }
           descripcion={
-            pallet || variedad || desde || hasta || ingresoFrutaFiltrado || ingresoIndustrialFiltrado
+            pallet || variedad || desde || hasta || tipoProducto || ingresoFrutaFiltrado || ingresoIndustrialFiltrado
               ? "Prueba con otro criterio de búsqueda o limpia el filtro."
               : "Los pallets Industrial se crean al registrar un ingreso en Ingreso Industrial Planta o una línea Descarte Campo en Ingreso de Materia Prima."
           }
@@ -165,6 +240,7 @@ export default async function TarjasIndustrialPage({
                 <TableHead>Origen</TableHead>
                 <TableHead>Fundo</TableHead>
                 <TableHead>Variedades</TableHead>
+                <TableHead>Tipo de producto</TableHead>
                 <TableHead>Bandejas</TableHead>
                 <TableHead>Peso neto</TableHead>
                 <TableHead>Estado</TableHead>
@@ -181,11 +257,23 @@ export default async function TarjasIndustrialPage({
                   new Set(pallet.lineasFruta.map((l) => l.proveedor.razonSocial))
                 ).join(", ");
                 const detalle = Array.from(
-                  new Set([...pallet.lineas.map((l) => l.variedad), ...pallet.lineasFruta.map((l) => l.variedad)])
+                  new Set([
+                    ...pallet.lineas.map((l) => l.variedad),
+                    ...pallet.lineasFruta.map((l) => l.variedad),
+                    ...pallet.lineasSeparacion.map((l) => l.variedad),
+                  ])
                 ).join(", ");
+                const tipoProductoMostrado =
+                  pallet.origen === "DESCARTE_CAMPO"
+                    ? "Descarte Campo"
+                    : (pallet.lineas[0]?.tipoProducto ?? pallet.lineasSeparacion[0]?.tipoProducto ?? "—");
                 return (
                   <TableRow key={pallet.id}>
-                    <TableCell className="font-medium">{pallet.numero}</TableCell>
+                    <TableCell className="font-medium">
+                      <Link href={`/acopio/tarjas-industrial/${pallet.id}`} className="text-primary hover:underline">
+                        {pallet.numero}
+                      </Link>
+                    </TableCell>
                     <TableCell>
                       <Badge variant="outline">{ORIGEN_LABEL[pallet.origen]}</Badge>
                     </TableCell>
@@ -193,14 +281,13 @@ export default async function TarjasIndustrialPage({
                     <TableCell className="max-w-[220px] truncate" title={detalle}>
                       {detalle || "—"}
                     </TableCell>
+                    <TableCell>{tipoProductoMostrado}</TableCell>
                     <TableCell>
                       {formatCantidad(pallet.cantidadBandejas)} / {CAPACIDAD_MAXIMA_BANDEJAS_POR_PALLET}
                     </TableCell>
                     <TableCell>{formatKg(Number(pallet.pesoNetoKg))}</TableCell>
                     <TableCell>
-                      <Badge variant={pallet.estado === "CERRADO" ? "success" : "secondary"}>
-                        {pallet.estado === "CERRADO" ? "Cerrado" : "Abierto"}
-                      </Badge>
+                      <Badge variant={ESTADO_VARIANT[pallet.estado]}>{ESTADO_LABEL[pallet.estado]}</Badge>
                     </TableCell>
                     <TableCell>
                       {pallet.tarja?.despacho ? (
@@ -213,6 +300,11 @@ export default async function TarjasIndustrialPage({
                       <div className="flex justify-end gap-2">
                         <CerrarPalletBoton palletId={pallet.id} estado={pallet.estado} accion={cerrarPalletIndustrialAction} />
                         <TarjaIndustrialBoton palletId={pallet.id} tarjaNumero={pallet.tarja?.numero ?? null} />
+                        {pallet.estado !== "SEPARADO" && (
+                          <Button variant="outline" size="sm" asChild>
+                            <Link href={`/acopio/tarjas-industrial/${pallet.id}/separar`}>Separar tarja</Link>
+                          </Button>
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>
@@ -225,7 +317,15 @@ export default async function TarjasIndustrialPage({
             paginaActual={pagina}
             totalPaginas={totalPaginas}
             total={total}
-            searchParams={{ pallet, variedad, desde: desdeEfectivo, hasta: hastaEfectivo, ingresoFrutaId, ingresoIndustrialId }}
+            searchParams={{
+              pallet,
+              variedad,
+              desde: desdeEfectivo,
+              hasta: hastaEfectivo,
+              tipoProducto: tipoProducto ?? undefined,
+              ingresoFrutaId,
+              ingresoIndustrialId,
+            }}
           />
         </>
       )}

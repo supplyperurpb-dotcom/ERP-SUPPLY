@@ -13,9 +13,9 @@ import { ReporteNavTabs } from "./reporte-nav-tabs";
 import { FiltroRangoFecha } from "@/components/shared/filtro-rango-fecha";
 
 // Filtro "Tipo de operación" (pedido explícito): acota IngresoFrutaPallet
-// (Materia Prima) a Exportable o Descarte Campo — Industrial no tiene esta
-// distinción (su tipoProducto es fijo "Descarte Planta"), así que el
-// filtro no se aplica a esa pestaña.
+// (Materia Prima) a Exportable o Descarte Campo — este reporte de
+// Industrial no desglosa por tipoProducto (Descarte Planta/Desmedro, ver
+// TIPOS_PRODUCTO_INDUSTRIAL), así que el filtro no se aplica a esa pestaña.
 const TIPOS_OPERACION = ["Exportable", "Descarte Campo"] as const;
 
 export default async function ReporteAcopioPage({

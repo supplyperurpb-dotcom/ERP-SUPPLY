@@ -29,6 +29,7 @@ const ESTADO_VARIANT: Record<EstadoDocumento, "success" | "destructive" | "secon
 const ESTADO_PALLET_LABEL: Record<EstadoPallet, string> = {
   ABIERTO: "Abierto",
   CERRADO: "Cerrado",
+  SEPARADO: "Separada",
 };
 
 export default async function DetalleIngresoIndustrialPage({ params }: { params: Promise<{ id: string }> }) {
@@ -150,7 +151,11 @@ export default async function DetalleIngresoIndustrialPage({ params }: { params:
                       <TableCell>
                         <div className="flex items-center gap-2">
                           <span>{linea.pallet.numero}</span>
-                          <Badge variant={linea.pallet.estado === "CERRADO" ? "success" : "secondary"}>
+                          <Badge
+                            variant={
+                              linea.pallet.estado === "CERRADO" ? "success" : linea.pallet.estado === "SEPARADO" ? "destructive" : "secondary"
+                            }
+                          >
                             {ESTADO_PALLET_LABEL[linea.pallet.estado]}
                           </Badge>
                         </div>

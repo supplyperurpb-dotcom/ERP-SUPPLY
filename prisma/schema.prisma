@@ -104,6 +104,10 @@ enum EstadoGuiaRemision {
 enum EstadoPallet {
   ABIERTO // sigue aceptando bandejas (no ha llegado a la capacidad máxima)
   CERRADO // llegó a la capacidad máxima o se cerró manualmente
+  // Solo aplica a PalletIndustrial: se partió en varias tarjas nuevas vía
+  // "Separar tarja" (ver SeparacionPalletIndustrial) — queda como registro
+  // histórico, ya no acepta bandejas ni cuenta como stock activo.
+  SEPARADO
 }
 
 enum EstadoEmbarque {
@@ -125,6 +129,9 @@ enum EstadoPackingList {
 enum OrigenPalletIndustrial {
   DESCARTE_CAMPO
   DESCARTE_PLANTA
+  // Pallet nacido de separar otro pallet Industrial ya pesado (ver
+  // SeparacionPalletIndustrial) — no viene de un Ingreso nuevo.
+  SEPARACION
 }
 
 // =========================================================================
@@ -252,37 +259,37 @@ model AsignacionRol {
 // =========================================================================
 
 model Proveedor {
-  id              String                 @id @default(cuid())
-  procedencia     Procedencia            @default(NACIONAL)
-  tipoDocumento   TipoDocumentoIdentidad
-  numeroDocumento String
-  razonSocial     String
-  nombreComercial String?
+  id                     String                 @id @default(cuid())
+  procedencia            Procedencia            @default(NACIONAL)
+  tipoDocumento          TipoDocumentoIdentidad
+  numeroDocumento        String
+  razonSocial            String
+  nombreComercial        String?
   // Actividad económica / rubro (texto libre, obligatorio para proveedores
   // nuevos — ver proveedorSchema).
-  rubro           String?
-  direccion       String?
+  rubro                  String?
+  direccion              String?
   // Campo único de ubicación (ciudad/región) usado por proveedores creados
   // antes de separar la ubicación en pais/departamento/provincia/distrito
   // (ver el armado de dirección en el PDF de OC) — ya no se llena desde el
   // formulario, se conserva solo por compatibilidad con esos registros.
-  lugar           String?
+  lugar                  String?
   // Ubicación de proveedores nuevos (ver proveedorSchema): si procedencia
   // es EXTRANJERO solo se pide pais; si es NACIONAL, departamento/provincia/
   // distrito.
-  pais            String?
-  distrito        String?
-  provincia       String?
-  departamento    String?
-  telefono        String?
-  email           String?
-  contactoNombre  String?
+  pais                   String?
+  distrito               String?
+  provincia              String?
+  departamento           String?
+  telefono               String?
+  email                  String?
+  contactoNombre         String?
   // Banco del proveedor, de una lista fija con "OTRO" como escape a texto
   // libre (ver BANCOS_PROVEEDOR en lib/validations/proveedor.ts) — el valor
   // final (sea un banco de la lista o el texto escrito) se guarda tal cual
   // en este mismo campo, nunca "OTRO" literal.
-  banco           String?
-  numeroCuenta    String?
+  banco                  String?
+  numeroCuenta           String?
   // Código de Cuenta Interbancaria (CCI, 20 dígitos en Perú) — permite
   // transferencias desde cualquier banco, no solo el mismo banco del
   // proveedor.
@@ -292,18 +299,18 @@ model Proveedor {
   // lib/constants/compras.ts). Al crear una Orden de Compra se precarga
   // este valor, pero la OC guarda su propia copia (OrdenCompra.condicionPago)
   // — si luego se cambia la del proveedor, las OC ya emitidas no se alteran.
-  condicionPago   String                 @default("CREDITO 30 DIAS")
-  activo          Boolean                @default(true)
-  creadoPorId     String?
-  createdAt       DateTime               @default(now())
-  updatedAt       DateTime               @updatedAt
+  condicionPago          String                 @default("CREDITO 30 DIAS")
+  activo                 Boolean                @default(true)
+  creadoPorId            String?
+  createdAt              DateTime               @default(now())
+  updatedAt              DateTime               @updatedAt
 
-  ordenesCompra       OrdenCompra[]
-  lineasIngresoFruta  IngresoFrutaPallet[]
-  ingresosIndustrial  IngresoIndustrial[]
-  ingresosAlmacen     IngresoAlmacen[]
-  devolucionesAlmacen DevolucionAlmacen[]
-  conductores         Conductor[]
+  ordenesCompra        OrdenCompra[]
+  lineasIngresoFruta   IngresoFrutaPallet[]
+  ingresosIndustrial   IngresoIndustrial[]
+  ingresosAlmacen      IngresoAlmacen[]
+  devolucionesAlmacen  DevolucionAlmacen[]
+  conductores          Conductor[]
   trasladoAlmacenItems TrasladoAlmacenItem[]
   consumoAlmacenItems  ConsumoAlmacenItem[]
 
@@ -961,7 +968,7 @@ model OrdenCompra {
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
 
-  proveedor          Proveedor              @relation(fields: [proveedorId], references: [id])
+  proveedor          Proveedor             @relation(fields: [proveedorId], references: [id])
   items              OrdenCompraItem[]
   firmas             OrdenCompraFirma[]
   ingresosAlmacen    IngresoAlmacen[]
@@ -1555,6 +1562,7 @@ model TipoBandeja {
 
   pallets          IngresoFrutaPallet[]
   lineasIndustrial IngresoIndustrialPallet[]
+  lineasSeparacion SeparacionPalletLinea[]
 
   @@map("tipos_bandeja")
 }
@@ -1569,6 +1577,7 @@ model TipoPallet {
 
   pallets          IngresoFrutaPallet[]
   lineasIndustrial IngresoIndustrialPallet[]
+  lineasSeparacion SeparacionPalletLinea[]
 
   @@map("tipos_pallet")
 }
@@ -1893,17 +1902,27 @@ model PalletIndustrial {
   creadoPorId      String?
   createdAt        DateTime               @default(now())
   updatedAt        DateTime               @updatedAt
+  // Si este pallet NACIÓ de separar otro (origen = SEPARACION), a qué
+  // operación de separación pertenece (ver SeparacionPalletIndustrial).
+  separacionId     String?
 
-  lineas      IngresoIndustrialPallet[]
-  lineasFruta IngresoFrutaPallet[]
-  tarja       TarjaIndustrial?
+  lineas               IngresoIndustrialPallet[]
+  lineasFruta          IngresoFrutaPallet[]
+  lineasSeparacion     SeparacionPalletLinea[]     @relation("SeparacionPalletLineaDestino")
+  tarja                TarjaIndustrial?
+  separacion           SeparacionPalletIndustrial? @relation("SeparacionResultado", fields: [separacionId], references: [id])
+  // La operación de separación en la que ESTE pallet fue el origen (si se
+  // separó) — @unique en SeparacionPalletIndustrial.palletOrigenId: un
+  // pallet solo se puede separar una vez.
+  separacionComoOrigen SeparacionPalletIndustrial? @relation("SeparacionOrigen")
 
   @@map("pallets_industrial")
 }
 
 // Línea de pesaje de Ingreso Industrial Planta: sin modulo/turno/formato (a diferencia de
-// IngresoFrutaPallet); tipoProducto queda fijo en "Descarte Planta" desde el
-// server action, no es elegible en el formulario.
+// IngresoFrutaPallet). tipoProducto es elegible en el formulario (Descarte
+// Planta o Desmedro, ver TIPOS_PRODUCTO_INDUSTRIAL — pedido explícito,
+// 2026-12-02; antes quedaba fijo en "Descarte Planta").
 model IngresoIndustrialPallet {
   id                  String   @id @default(cuid())
   ingresoIndustrialId String
@@ -1912,11 +1931,9 @@ model IngresoIndustrialPallet {
   variedad            String
   // Un camión puede traer descarte de variedades cosechadas en fechas
   // distintas, así que cada línea tiene su propia fecha de cosecha (ya
-  // no es un solo valor por ingreso, ver IngresoIndustrial). Se valida contra
-  // Ingreso de Materia Prima (ver validarVariedadesContraMateriaPrima en
-  // lib/actions/ingreso-industrial-actions.ts).
+  // no es un solo valor por ingreso, ver IngresoIndustrial).
   fechaCosecha        DateTime
-  tipoProducto        String // fijo: "Descarte Planta"
+  tipoProducto        String // "Descarte Planta" o "Desmedro"
   tipoPalletId        String?
   tipoBandejaId       String
   cantidadBandejas    Int
@@ -1941,6 +1958,55 @@ model IngresoIndustrialPallet {
 
   @@unique([ingresoIndustrialId, numeroPallet])
   @@map("ingreso_industrial_pallets")
+}
+
+// Cabecera de una operación de "Separar tarja": qué pallet se partió, quién
+// y cuándo (ver separarPalletIndustrialAction en
+// lib/actions/separacion-pallet-actions.ts). Un pallet solo puede ser
+// origen de UNA separación — una vez separado pasa a estado SEPARADO y ya
+// no se puede volver a separar — por eso palletOrigenId es @unique.
+model SeparacionPalletIndustrial {
+  id             String   @id @default(cuid())
+  palletOrigenId String   @unique
+  creadoPorId    String?
+  createdAt      DateTime @default(now())
+
+  palletOrigen       PalletIndustrial        @relation("SeparacionOrigen", fields: [palletOrigenId], references: [id])
+  palletsResultantes PalletIndustrial[]      @relation("SeparacionResultado")
+  lineas             SeparacionPalletLinea[]
+
+  @@map("separaciones_pallet_industrial")
+}
+
+// Una fila por cada línea del formulario de separación: mismo contenido que
+// IngresoIndustrialPallet (misma fórmula de tara/neto, ver
+// lib/pallets-industrial.ts) pero sin atarse a un Ingreso (una separación
+// no tiene camión) y con tipoProducto siempre editable. palletId no es
+// único: si la línea se "asigna a pallet existente", ese pallet puede
+// recibir líneas de más de una separación a lo largo del tiempo, igual que
+// ya pasa con IngresoIndustrialPallet.
+model SeparacionPalletLinea {
+  id               String   @id @default(cuid())
+  separacionId     String
+  palletId         String
+  variedad         String
+  fechaCosecha     DateTime
+  tipoProducto     String // "Descarte Planta" o "Desmedro"
+  tipoPalletId     String?
+  tipoBandejaId    String
+  cantidadBandejas Int
+  pesoBrutoTotalKg Decimal  @db.Decimal(10, 3)
+  pesoTaraTotalKg  Decimal  @db.Decimal(10, 3)
+  pesoNetoKg       Decimal  @db.Decimal(10, 3)
+  pesoNetoGrKg     Decimal? @db.Decimal(10, 3)
+  createdAt        DateTime @default(now())
+
+  separacion  SeparacionPalletIndustrial @relation(fields: [separacionId], references: [id], onDelete: Cascade)
+  pallet      PalletIndustrial           @relation("SeparacionPalletLineaDestino", fields: [palletId], references: [id])
+  tipoPallet  TipoPallet?                @relation(fields: [tipoPalletId], references: [id])
+  tipoBandeja TipoBandeja                @relation(fields: [tipoBandejaId], references: [id])
+
+  @@map("separacion_pallet_lineas")
 }
 
 model TarjaIndustrial {

@@ -29,6 +29,7 @@ const ESTADO_VARIANT: Record<EstadoDocumento, "success" | "destructive" | "secon
 const ESTADO_PALLET_LABEL: Record<EstadoPallet, string> = {
   ABIERTO: "Abierto",
   CERRADO: "Cerrado",
+  SEPARADO: "Separada",
 };
 
 export default async function DetalleIngresoPage({ params }: { params: Promise<{ id: string }> }) {
@@ -140,14 +141,26 @@ export default async function DetalleIngresoPage({ params }: { params: Promise<{
                         {linea.pallet ? (
                           <div className="flex items-center gap-2">
                             <span>{linea.pallet.numero}</span>
-                            <Badge variant={linea.pallet.estado === "CERRADO" ? "success" : "secondary"}>
+                            <Badge
+                              variant={
+                                linea.pallet.estado === "CERRADO" ? "success" : linea.pallet.estado === "SEPARADO" ? "destructive" : "secondary"
+                              }
+                            >
                               {ESTADO_PALLET_LABEL[linea.pallet.estado]}
                             </Badge>
                           </div>
                         ) : linea.palletIndustrial ? (
                           <div className="flex items-center gap-2">
                             <span>{linea.palletIndustrial.numero}</span>
-                            <Badge variant={linea.palletIndustrial.estado === "CERRADO" ? "success" : "secondary"}>
+                            <Badge
+                              variant={
+                                linea.palletIndustrial.estado === "CERRADO"
+                                  ? "success"
+                                  : linea.palletIndustrial.estado === "SEPARADO"
+                                    ? "destructive"
+                                    : "secondary"
+                              }
+                            >
                               {ESTADO_PALLET_LABEL[linea.palletIndustrial.estado]}
                             </Badge>
                             <Badge variant="outline">Industrial</Badge>

@@ -16,6 +16,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pal
         include: { tipoBandeja: true },
         orderBy: { numeroPallet: "asc" },
       },
+      lineasSeparacion: {
+        include: { tipoBandeja: true },
+        orderBy: { createdAt: "asc" },
+      },
     },
   });
 
@@ -23,11 +27,21 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pal
     return NextResponse.json({ error: "No se encontró la tarja de este pallet." }, { status: 404 });
   }
 
+  // Para Descarte Campo el tipo de producto es siempre fijo. Para Descarte
+  // Planta / Separación ahora puede ser "Descarte Planta" o "Desmedro"
+  // (pedido explícito, 2026-12-02) — se lee el valor real de la primera
+  // línea, ya que dentro de un mismo pallet nunca se mezcla (ver
+  // validarUniformidadEnGrupo en lib/pallets-industrial.ts).
+  const tipoProducto =
+    pallet.origen === "DESCARTE_CAMPO"
+      ? "Descarte Campo"
+      : (pallet.lineas[0]?.tipoProducto ?? pallet.lineasSeparacion[0]?.tipoProducto ?? "Descarte Planta");
+
   const bytes = await generarTarjaIndustrialPdf({
     tarjaNumero: pallet.tarja.numero,
     palletNumero: pallet.numero,
     fechaEmision: pallet.tarja.fechaEmision,
-    tipoProducto: pallet.origen === "DESCARTE_CAMPO" ? "Descarte Campo" : "Descarte Planta",
+    tipoProducto,
     lineas: [
       ...pallet.lineas.map((l) => ({
         variedad: l.variedad,
@@ -36,6 +50,12 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pal
         pesoNetoKg: Number(l.pesoNetoKg),
       })),
       ...pallet.lineasFruta.map((l) => ({
+        variedad: l.variedad,
+        tipoBandeja: l.tipoBandeja.nombre,
+        cantidadBandejas: l.cantidadBandejas,
+        pesoNetoKg: Number(l.pesoNetoKg),
+      })),
+      ...pallet.lineasSeparacion.map((l) => ({
         variedad: l.variedad,
         tipoBandeja: l.tipoBandeja.nombre,
         cantidadBandejas: l.cantidadBandejas,
