@@ -347,7 +347,9 @@ export function montoEnUsd(monto: number, moneda: string): number {
 }
 
 // Roles que deben firmar una OC/OS antes de quedar aprobada, según su
-// monto (en USD equivalente) y si quien la generó es de RRHH:
+// monto SIN IGV (en USD equivalente, ver montoEnUsd — pedido explícito,
+// 2026-12-02: el tramo se evalúa sobre orden.subtotal, no orden.montoTotal)
+// y si quien la generó es de RRHH:
 // - La generó alguien del área RRHH (Usuario.area, no el centro de costo
 //   de sus líneas — pedido explícito, 2026-12-02: una orden de cualquier
 //   Comprador con un ítem de costo RRHH NO obliga a Pablo Díaz a firmar,

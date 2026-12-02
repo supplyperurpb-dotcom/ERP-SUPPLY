@@ -454,8 +454,10 @@ export async function enviarAprobacionOrdenCompraAction(id: string): Promise<{ e
     // Quién GENERÓ la orden (orden.creadoPorId), no quién la envía a
     // aprobación ni el centro de costo de sus líneas (pedido explícito,
     // 2026-12-02) — ver rolesFirmaRequeridos.
+    // El tramo de aprobación se calcula sobre el importe SIN IGV (pedido
+    // explícito, 2026-12-02): orden.subtotal, no orden.montoTotal.
     const creador = orden.creadoPorId ? await prisma.usuario.findUnique({ where: { id: orden.creadoPorId } }) : null;
-    const roles = rolesFirmaRequeridos(montoEnUsd(Number(orden.montoTotal), orden.moneda), creador?.area === "RRHH");
+    const roles = rolesFirmaRequeridos(montoEnUsd(Number(orden.subtotal), orden.moneda), creador?.area === "RRHH");
 
     await prisma.$transaction(async (tx) => {
       for (const rol of roles) {
