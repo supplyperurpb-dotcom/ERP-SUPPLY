@@ -65,7 +65,7 @@ export function SidebarNav({
         <span className="text-sm font-semibold leading-tight text-sidebar-foreground">
           ZAVIA
           <br />
-          <span className="text-xs font-normal text-sidebar-foreground/70">Ica, Perú</span>
+          <span className="text-xs font-normal text-sidebar-foreground/70">Perú</span>
         </span>
         {onColapsar && (
           <Button

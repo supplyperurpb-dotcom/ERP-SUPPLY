@@ -15,7 +15,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             />
           </div>
           <h1 className="text-lg font-semibold">ZAVIA</h1>
-          <p className="text-sm text-muted-foreground">Gestión integral · Ica, Perú</p>
+          <p className="text-sm text-muted-foreground">Gestión integral · Perú</p>
         </div>
         {children}
       </div>

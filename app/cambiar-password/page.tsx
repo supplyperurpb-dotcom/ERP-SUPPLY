@@ -21,7 +21,7 @@ export default async function CambiarPasswordPage() {
             <Image src="/logo-rpb.jpg" alt="Logo de ZAVIA" fill sizes="64px" className="object-contain" />
           </div>
           <h1 className="text-lg font-semibold">ZAVIA</h1>
-          <p className="text-sm text-muted-foreground">Gestión integral · Ica, Perú</p>
+          <p className="text-sm text-muted-foreground">Gestión integral · Perú</p>
         </div>
         <CambiarPasswordForm />
       </div>

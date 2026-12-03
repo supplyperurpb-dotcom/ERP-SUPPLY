@@ -23,7 +23,7 @@ const plexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "ZAVIA | Supply Chain",
+  title: "ZAVIA | RPB",
   description: "Sistema de gestión integral para productora y exportadora de arándanos",
   manifest: "/manifest.json",
   icons: { icon: "/icon-192.png", apple: "/icon-192.png" },
