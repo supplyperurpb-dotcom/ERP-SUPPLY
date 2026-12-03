@@ -529,6 +529,13 @@ model ListaValor {
   nombre    String
   activo    Boolean   @default(true)
   orden     Int       @default(0)
+  // Solo se usan para tipo MODULOS_COSTOS (pedido explícito, 2026-12-03):
+  // ahí el valor se edita como 2 campos separados (Campo + Módulo) en vez
+  // de un solo texto; `nombre` sigue siendo el texto combinado que leen
+  // los formularios que consumen la lista (obtenerValoresActivos). Nulos
+  // en los demás tipos de lista.
+  campo     String?
+  modulo    String?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 

@@ -40,7 +40,13 @@ export async function crearListaValorAction(data: CrearListaValorInput): Promise
   const ultimo = await prisma.listaValor.findFirst({ where: { tipo: parsed.data.tipo }, orderBy: { orden: "desc" } });
 
   await prisma.listaValor.create({
-    data: { tipo: parsed.data.tipo, nombre: parsed.data.nombre, orden: (ultimo?.orden ?? -1) + 1 },
+    data: {
+      tipo: parsed.data.tipo,
+      nombre: parsed.data.nombre,
+      campo: parsed.data.campo || null,
+      modulo: parsed.data.modulo || null,
+      orden: (ultimo?.orden ?? -1) + 1,
+    },
   });
 
   revalidarListas(TIPOS_LISTA.find((t) => t.tipo === parsed.data.tipo)!.slug);
@@ -66,7 +72,10 @@ export async function renombrarListaValorAction(data: RenombrarListaValorInput):
     return { error: `Ya existe "${parsed.data.nombre}" en esta lista.` };
   }
 
-  await prisma.listaValor.update({ where: { id: valor.id }, data: { nombre: parsed.data.nombre } });
+  await prisma.listaValor.update({
+    where: { id: valor.id },
+    data: { nombre: parsed.data.nombre, campo: parsed.data.campo || null, modulo: parsed.data.modulo || null },
+  });
 
   revalidarListas(TIPOS_LISTA.find((t) => t.tipo === valor.tipo)!.slug);
   return undefined;

@@ -62,6 +62,11 @@ export function ListaValoresTable({
     });
   }
 
+  // Solo Módulos Costos edita Campo y Módulo como 2 campos separados
+  // (pedido explícito, 2026-12-03); los demás tipos de lista siguen con
+  // un solo "Nombre", como siempre.
+  const esModulosCostos = tipo === "MODULOS_COSTOS";
+
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between space-y-0">
@@ -72,7 +77,14 @@ export function ListaValoresTable({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Nombre</TableHead>
+              {esModulosCostos ? (
+                <>
+                  <TableHead>Campo</TableHead>
+                  <TableHead>Módulo</TableHead>
+                </>
+              ) : (
+                <TableHead>Nombre</TableHead>
+              )}
               <TableHead>Estado</TableHead>
               <TableHead className="text-right">Acciones</TableHead>
             </TableRow>
@@ -80,14 +92,21 @@ export function ListaValoresTable({
           <TableBody>
             {valores.length === 0 && (
               <TableRow>
-                <TableCell colSpan={3} className="text-center text-muted-foreground">
+                <TableCell colSpan={esModulosCostos ? 4 : 3} className="text-center text-muted-foreground">
                   Aún no hay valores. Crea el primero.
                 </TableCell>
               </TableRow>
             )}
             {valores.map((valor) => (
               <TableRow key={valor.id}>
-                <TableCell className="font-medium">{valor.nombre}</TableCell>
+                {esModulosCostos ? (
+                  <>
+                    <TableCell className="font-medium">{valor.campo}</TableCell>
+                    <TableCell>{valor.modulo || "—"}</TableCell>
+                  </>
+                ) : (
+                  <TableCell className="font-medium">{valor.nombre}</TableCell>
+                )}
                 <TableCell>
                   <Badge variant={valor.activo ? "success" : "secondary"}>{valor.activo ? "Activo" : "Inactivo"}</Badge>
                 </TableCell>
@@ -118,8 +137,11 @@ function ValorFormDialog({
   nombreSingular: string;
   valor?: ListaValor;
 }) {
+  const esModulosCostos = tipo === "MODULOS_COSTOS";
   const [open, setOpen] = useState(false);
   const [nombre, setNombre] = useState(valor?.nombre ?? "");
+  const [campo, setCampo] = useState(valor?.campo ?? "");
+  const [modulo, setModulo] = useState(valor?.modulo ?? "");
   const [error, setError] = useState<string | undefined>();
   const [isPending, startTransition] = useTransition();
   const esEdicion = !!valor;
@@ -127,17 +149,25 @@ function ValorFormDialog({
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(undefined);
+    // En Módulos Costos el "nombre" que leen los formularios (Campo) es
+    // Campo + Módulo combinados, p. ej. "Achirana M01" o "Packing" solo
+    // (sin módulo) — pedido explícito, 2026-12-03.
+    const nombreFinal = esModulosCostos ? [campo.trim(), modulo.trim()].filter(Boolean).join(" ") : nombre;
     startTransition(async () => {
       const resultado = esEdicion
-        ? await renombrarListaValorAction({ id: valor.id, nombre })
-        : await crearListaValorAction({ tipo, nombre });
+        ? await renombrarListaValorAction({ id: valor.id, nombre: nombreFinal, campo, modulo })
+        : await crearListaValorAction({ tipo, nombre: nombreFinal, campo, modulo });
       if (resultado?.error) {
         setError(resultado.error);
         return;
       }
       toast.success(esEdicion ? "Valor actualizado" : "Valor creado");
       setOpen(false);
-      if (!esEdicion) setNombre("");
+      if (!esEdicion) {
+        setNombre("");
+        setCampo("");
+        setModulo("");
+      }
     });
   }
 
@@ -148,6 +178,8 @@ function ValorFormDialog({
         setOpen(v);
         if (v) {
           setNombre(valor?.nombre ?? "");
+          setCampo(valor?.campo ?? "");
+          setModulo(valor?.modulo ?? "");
           setError(undefined);
         }
       }}
@@ -170,10 +202,23 @@ function ValorFormDialog({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="nombre">Nombre</Label>
-            <Input id="nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} required autoFocus />
-          </div>
+          {esModulosCostos ? (
+            <>
+              <div className="space-y-2">
+                <Label htmlFor="campo">Campo</Label>
+                <Input id="campo" value={campo} onChange={(e) => setCampo(e.target.value)} required autoFocus />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="modulo">Módulo</Label>
+                <Input id="modulo" value={modulo} onChange={(e) => setModulo(e.target.value)} placeholder="Opcional (ej. Packing no tiene)" />
+              </div>
+            </>
+          ) : (
+            <div className="space-y-2">
+              <Label htmlFor="nombre">Nombre</Label>
+              <Input id="nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} required autoFocus />
+            </div>
+          )}
 
           {error && <p className="text-sm font-medium text-destructive">{error}</p>}
 
