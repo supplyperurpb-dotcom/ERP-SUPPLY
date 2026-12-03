@@ -54,7 +54,7 @@ export function SidebarNav({
           ) : (
             <Image
               src="/logo-rpb.jpg"
-              alt="Logo de ZAVIAH"
+              alt="Logo de ZAVIA"
               fill
               sizes="40px"
               className="object-contain p-0.5"
@@ -63,7 +63,7 @@ export function SidebarNav({
           )}
         </div>
         <span className="text-sm font-semibold leading-tight text-sidebar-foreground">
-          ZAVIAH
+          ZAVIA
           <br />
           <span className="text-xs font-normal text-sidebar-foreground/70">Ica, Perú</span>
         </span>
