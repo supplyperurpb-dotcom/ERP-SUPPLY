@@ -335,13 +335,14 @@ export async function finalizarAprobacionSolicitudAction(id: string): Promise<{ 
   }
 }
 
-// Anular reemplaza por completo a "eliminar": es exclusivo de quien tenga
-// el rol ANULADOR, sin importar el estado de la solicitud (ni ADMIN, ni
-// APROBADOR_GENERAL, ni el aprobador del área lo habilitan por sí solos).
-// Antes de estar aprobada (PENDIENTE/BORRADOR) se borra directamente; ya
-// APROBADA, no se borra — queda en estado ANULADO para dejar rastro de
-// quién la anuló y por qué. Si ya hay una OC que jaló de esta solicitud,
-// no se puede anular en ningún caso.
+// Anular reemplaza por completo a "eliminar": es del rol ANULADOR (o un
+// ADMIN como respaldo — pedido explícito, 2026-12-03, mismo criterio que
+// ya usa el sistema en las firmas de Orden de Compra), sin importar el
+// estado de la solicitud (ni APROBADOR_GENERAL ni el aprobador del área
+// lo habilitan por sí solos). Antes de estar aprobada (PENDIENTE/
+// BORRADOR) se borra directamente; ya APROBADA, no se borra — queda en
+// estado ANULADO para dejar rastro de quién la anuló y por qué. Si ya hay
+// una OC que jaló de esta solicitud, no se puede anular en ningún caso.
 export async function anularSolicitudPedidoAction(id: string, comentario?: string): Promise<{ error?: string } | undefined> {
   const parsed = rechazarSolicitudPedidoSchema.safeParse({ comentario });
   if (!parsed.success) {
@@ -351,7 +352,7 @@ export async function anularSolicitudPedidoAction(id: string, comentario?: strin
   try {
     const usuario = await getUsuarioActual();
     if (!usuario) return { error: "Debes iniciar sesión para anular una solicitud." };
-    if (!usuario.roles.includes("ANULADOR")) {
+    if (!usuario.roles.includes("ANULADOR") && !usuario.roles.includes("ADMIN")) {
       return { error: "No tienes permiso para anular solicitudes de pedido." };
     }
 

@@ -103,10 +103,11 @@ export default async function SolicitudPedidoDetallePage({ params }: { params: P
     puedeAprobarSolicitud({ usuarioId: usuario.id, email: usuario.email, roles: usuario.roles, area: solicitud.area, aprobadoresPorArea });
   const puedeAprobar = solicitud.estado === "PENDIENTE" && tienePermisoArea;
   const todosDecididos = solicitud.items.every((item) => item.estado !== "PENDIENTE");
-  // Anular es exclusivo de quien tenga el rol ANULADOR, sin importar el
-  // estado de la solicitud.
+  // Anular es de quien tenga el rol ANULADOR, o un ADMIN como respaldo
+  // (pedido explícito, 2026-12-03), sin importar el estado de la
+  // solicitud — ver anularSolicitudPedidoAction.
   const puedeAnular =
-    (usuario?.roles.includes("ANULADOR") ?? false) &&
+    (usuario?.roles.includes("ANULADOR") || usuario?.roles.includes("ADMIN")) === true &&
     solicitud.estado !== "RECHAZADO" &&
     solicitud.estado !== "ANULADO";
   // Los Compradores son los únicos que pueden cerrar la posición de una
