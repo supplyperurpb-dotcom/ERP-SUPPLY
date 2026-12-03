@@ -513,6 +513,10 @@ enum TipoLista {
   CENTRO_COSTO
   CAMPO
   CONDICION_PAGO
+  // Reemplaza a CAMPO en todos los formularios que lo usaban, salvo Acopio
+  // (que no lo usaba) — pedido explícito, 2026-12-03. CAMPO queda en el
+  // enum sin usarse en ningún formulario nuevo (histórico, nunca se borra).
+  MODULOS_COSTOS
 }
 
 // Valor de una lista editable (p. ej. "Producción" para CENTRO_COSTO,

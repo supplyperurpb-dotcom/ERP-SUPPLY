@@ -42,7 +42,7 @@ export default async function EditarSolicitudPedidoPage({ params }: { params: Pr
       orderBy: { codigo: "asc" },
     }),
     obtenerValoresActivos("CENTRO_COSTO"),
-    obtenerValoresActivos("CAMPO"),
+    obtenerValoresActivos("MODULOS_COSTOS"),
   ]);
   const skusOpciones = skus.map((s) => ({
     id: s.id,

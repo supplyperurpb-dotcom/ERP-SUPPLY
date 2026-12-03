@@ -47,7 +47,7 @@ export default async function NuevaSolicitudPedidoPage({
     }),
     prisma.solicitudPedido.findMany({ where: { categoria: categoriaInicial }, select: { numero: true } }),
     obtenerValoresActivos("CENTRO_COSTO"),
-    obtenerValoresActivos("CAMPO"),
+    obtenerValoresActivos("MODULOS_COSTOS"),
   ]);
   // Solo un adelanto: el número real se asigna recién al guardar.
   const numeroTentativo = siguienteNumero(existentes.map((s) => s.numero), PREFIJO_SOLICITUD[categoriaInicial], 9);

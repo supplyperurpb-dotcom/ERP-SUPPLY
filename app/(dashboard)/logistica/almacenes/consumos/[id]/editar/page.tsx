@@ -20,7 +20,7 @@ export default async function EditarConsumoAlmacenPage({ params }: { params: Pro
       orderBy: { apellidoPaterno: "asc" },
     }),
     prisma.vehiculo.findMany({ where: { activo: true }, orderBy: { placa: "asc" } }),
-    obtenerValoresActivos("CAMPO"),
+    obtenerValoresActivos("MODULOS_COSTOS"),
   ]);
   if (!consumo) notFound();
   // Entre los almacenes de Empaques, solo Producción se puede usar para

@@ -42,7 +42,7 @@ export default async function NuevoConsumoAlmacenPage({
     }),
     prisma.vehiculo.findMany({ where: { activo: true }, orderBy: { placa: "asc" } }),
     prisma.consumoAlmacen.findMany({ select: { numero: true } }),
-    obtenerValoresActivos("CAMPO"),
+    obtenerValoresActivos("MODULOS_COSTOS"),
   ]);
   // Entre los almacenes de Empaques, solo Producción se puede usar para
   // consumos — ver almacenPermitidoParaConsumo.

@@ -30,7 +30,7 @@ export default async function NuevaSolicitudDespachoPage() {
     calcularStockPorAreaParaDespacho(),
     prisma.solicitudDespacho.findMany({ select: { numero: true } }),
     obtenerValoresActivos("CENTRO_COSTO"),
-    obtenerValoresActivos("CAMPO"),
+    obtenerValoresActivos("MODULOS_COSTOS"),
   ]);
   const numeroTentativo = siguienteNumero(existentes.map((s) => s.numero), "SD-");
 

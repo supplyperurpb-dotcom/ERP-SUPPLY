@@ -26,7 +26,7 @@ export default async function NuevaOrdenCompraDirectaPage({
     prisma.ordenCompra.findMany({ select: { numero: true } }),
     prisma.proveedor.findMany({ where: { activo: true }, orderBy: { razonSocial: "asc" } }),
     obtenerValoresActivos("CENTRO_COSTO"),
-    obtenerValoresActivos("CAMPO"),
+    obtenerValoresActivos("MODULOS_COSTOS"),
     obtenerValoresActivos("CONDICION_PAGO"),
   ]);
   // Solo un adelanto por cada categoría posible — el número real se asigna

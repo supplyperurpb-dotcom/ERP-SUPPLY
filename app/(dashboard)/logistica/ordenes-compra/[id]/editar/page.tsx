@@ -40,7 +40,7 @@ export default async function EditarOrdenCompraPage({ params }: { params: Promis
     esDirecta ? prisma.sku.findMany({ where: { activo: true }, orderBy: { codigo: "asc" } }) : Promise.resolve([]),
     esDirecta ? Promise.resolve([]) : calcularSolicitudesConPendientes(prisma, categoria),
     esDirecta ? obtenerValoresActivos("CENTRO_COSTO") : Promise.resolve([]),
-    esDirecta ? obtenerValoresActivos("CAMPO") : Promise.resolve([]),
+    esDirecta ? obtenerValoresActivos("MODULOS_COSTOS") : Promise.resolve([]),
     obtenerValoresActivos("CONDICION_PAGO"),
   ]);
 
