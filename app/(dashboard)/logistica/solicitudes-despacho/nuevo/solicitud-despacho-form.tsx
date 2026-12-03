@@ -101,8 +101,12 @@ export function SolicitudDespachoForm({
       mapa.set(clave, (mapa.get(clave) ?? 0) + (Number(item.cantidad) || 0));
     });
     return mapa;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [areaPorItem]);
+    // `items` (de useWatch) y `areaPorItem` (useState) se actualizan por vías
+    // separadas: si solo se depende de areaPorItem (pedido original), este
+    // cálculo puede quedar con el `items` de un render anterior al agregar o
+    // quitar una línea, mostrando "Disponible" desactualizado (bug real,
+    // 2026-12-03). Debe depender de ambos.
+  }, [items, areaPorItem]);
 
   // Selector de "Agregar producto": lista de stock por área -> (si el área
   // no es la del usuario) confirmación -> cantidad + centro de costo.
@@ -165,6 +169,11 @@ export function SolicitudDespachoForm({
     }
     if (!centroCostoNuevo) {
       toast.error("Selecciona el centro de costo.");
+      return;
+    }
+    // Obligatorio (pedido explícito, 2026-12-03): no puede quedar en "—".
+    if (!campoNuevo) {
+      toast.error("Selecciona el campo.");
       return;
     }
     append({

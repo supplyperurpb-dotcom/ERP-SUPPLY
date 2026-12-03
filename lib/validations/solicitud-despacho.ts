@@ -7,7 +7,8 @@ const itemSolicitudDespachoSchema = z.object({
   cantidad: z.coerce.number().positive("La cantidad debe ser mayor a 0"),
   unidadMedida: z.string().min(1),
   centroCosto: z.string().min(1, "Selecciona el centro de costo"),
-  campo: z.string().optional().or(z.literal("")),
+  // Obligatorio (pedido explícito, 2026-12-03): no puede quedar en "—".
+  campo: z.string().min(1, "Selecciona el campo"),
 });
 
 export const solicitudDespachoSchema = z.object({
