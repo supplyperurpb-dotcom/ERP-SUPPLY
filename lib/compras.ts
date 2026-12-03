@@ -1,4 +1,4 @@
-import type { EstadoDocumento, EstadoFirma, Prisma, PrismaClient } from "@prisma/client";
+import type { AreaEmpresa, EstadoDocumento, EstadoFirma, Prisma, PrismaClient } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { ROLES, type RolNombre } from "@/lib/auth/constants";
 import { maximoNumero } from "@/lib/utils";
@@ -414,4 +414,59 @@ export function firmaBloqueadaPorOrdenSecuencial(
   rolAResolver: RolAprobadorEspecialCodigo
 ): boolean {
   return rolQueDebeFirmarAntes(firmas, rolAResolver) !== null;
+}
+
+const ROLES_ESPECIALES_VISIBILIDAD = ["GERENTE_RRHH", "GERENTE_SUPPLY", "DISTRICT_CONTROLLER", "GERENTE_GENERAL"] as const;
+
+// Qué OC/OS puede ver este usuario: Compradores y ADMIN (si `esComprador`
+// es true para ellos) ven todas; un usuario con área asignada solo las que
+// tengan al menos una línea de su propia área; un "aprobador especial
+// puro" (resuelve GERENTE_RRHH/GERENTE_SUPPLY/DISTRICT_CONTROLLER/
+// GERENTE_GENERAL sin ser Comprador/ADMIN) solo ve las que le toca firmar
+// a él, y solo cuando ya es su turno — ni para consulta ve las demás.
+// Centralizado acá (pedido explícito, 2026-12-03: antes solo vivía en la
+// página de lista) para que la lista en pantalla y el export a Excel
+// respeten exactamente el mismo límite de visibilidad.
+type IncludeBase = { proveedor: true; firmas: true };
+type OrdenConBase = Prisma.OrdenCompraGetPayload<{ include: IncludeBase }>;
+
+export async function obtenerOrdenesCompraVisibles<T extends Prisma.OrdenCompraInclude>(
+  usuario: { id: string; roles: RolNombre[]; email: string; area: string | null } | null,
+  includeExtra?: T
+): Promise<{
+  ordenes: (OrdenConBase & Prisma.OrdenCompraGetPayload<{ include: T }>)[];
+  esCompradorUsuario: boolean;
+  aprobadoresEspeciales: AprobadorEspecialInfo[];
+  esAprobadorEspecialPuro: boolean;
+}> {
+  const esCompradorUsuario = usuario ? esComprador(usuario) : false;
+  const areaUsuario = usuario && !esCompradorUsuario ? usuario.area : null;
+  const aprobadoresEspeciales = await obtenerAprobadoresEspeciales();
+
+  const misRolesEspeciales =
+    usuario && !esCompradorUsuario
+      ? ROLES_ESPECIALES_VISIBILIDAD.filter((rol) => resolverAprobadorEfectivo(rol, aprobadoresEspeciales)?.usuarioId === usuario.id)
+      : [];
+  const esAprobadorEspecialPuro = misRolesEspeciales.length > 0;
+
+  const ordenesCandidatas = (await prisma.ordenCompra.findMany({
+    where: {
+      AND: [
+        areaUsuario && !esAprobadorEspecialPuro ? { items: { some: { centroCosto: areaUsuario as AreaEmpresa } } } : {},
+        esCompradorUsuario ? {} : { NOT: { estado: "BORRADOR", firmas: { none: {} } } },
+      ],
+    },
+    include: { proveedor: true, firmas: true, ...includeExtra },
+    orderBy: { createdAt: "desc" },
+  })) as (OrdenConBase & Prisma.OrdenCompraGetPayload<{ include: T }>)[];
+
+  const ordenes = esAprobadorEspecialPuro
+    ? ordenesCandidatas.filter((orden) =>
+        misRolesEspeciales.some(
+          (rol) => orden.firmas.some((f) => f.rol === rol) && !firmaBloqueadaPorOrdenSecuencial(orden.firmas, rol)
+        )
+      )
+    : ordenesCandidatas;
+
+  return { ordenes, esCompradorUsuario, aprobadoresEspeciales, esAprobadorEspecialPuro };
 }

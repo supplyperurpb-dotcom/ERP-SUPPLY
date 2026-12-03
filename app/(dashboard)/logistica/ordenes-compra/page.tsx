@@ -1,83 +1,31 @@
-import { ShoppingCart } from "lucide-react";
+import { Download, ShoppingCart } from "lucide-react";
+import Link from "next/link";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
+import { Button } from "@/components/ui/button";
 import { prisma } from "@/lib/db/prisma";
 import { codigoAprobador, formatDate, formatMoneda } from "@/lib/utils";
 import { CATEGORIAS_COMPRA } from "@/lib/constants/compras";
 import { getUsuarioActual } from "@/lib/auth/session";
 import {
-  esComprador,
   estadoOrdenParaUsuario,
   firmaBloqueadaPorOrdenSecuencial,
-  obtenerAprobadoresEspeciales,
+  obtenerOrdenesCompraVisibles,
   puedeAnularOrden,
   resolverAprobadorEfectivo,
 } from "@/lib/compras";
 import { OrdenesCompraTable, type FilaOrdenCompra } from "./ordenes-compra-table";
 import { NuevaOrdenDialog } from "./nueva-orden-dialog";
-import type { AreaEmpresa } from "@prisma/client";
 
 export default async function OrdenesCompraPage() {
   const usuario = await getUsuarioActual();
 
-  // Los Compradores gestionan las compras de toda la empresa, así que ven
-  // todas, no solo las de su área.
-  const esCompradorUsuario = usuario ? esComprador(usuario) : false;
-  // Igual que en Solicitudes de pedido: todo usuario con área asignada
-  // (sea o no aprobador) solo ve las OC/OS que tengan al menos una línea
-  // de su propia área; ADMIN y Compradores ven todas.
-  const areaUsuario = usuario && !esCompradorUsuario ? usuario.area : null;
-
-  // Casillas de aprobación masiva (pedido explícito, 2026-11-25: para el
-  // usuario del Gerente de Supply Chain, u otro aprobador especial, no solo
-  // ADMIN) — mismo criterio que el botón "Aprobar" del detalle
-  // (firmaPropiaId en [id]/page.tsx), pero sin el respaldo de ADMIN: acá es
-  // solo para quien tiene su propio rol de aprobación pendiente.
-  const aprobadoresEspeciales = await obtenerAprobadoresEspeciales();
-
-  // Roles especiales que ESTE usuario resuelve hoy (el titular, o quien lo
-  // reemplaza por vacaciones, ver resolverAprobadorEfectivo) — si no es
-  // Comprador/ADMIN y resuelve al menos uno, es un "aprobador especial
-  // puro" (Carlos Gozzer/Juan Rioja/Jorge Quijano/Pablo Díaz) y su
-  // visibilidad de OC/OS se restringe más abajo (pedido explícito,
-  // 2026-12-02): ya no ve TODAS las órdenes por tener el rol
-  // APROBADOR_GENERAL, solo las que debe aprobar él, y solo cuando le toca
-  // el turno (ver firmaBloqueadaPorOrdenSecuencial) — ni para consulta ve
-  // las demás.
-  const ROLES_ESPECIALES = ["GERENTE_RRHH", "GERENTE_SUPPLY", "DISTRICT_CONTROLLER", "GERENTE_GENERAL"] as const;
-  const misRolesEspeciales =
-    usuario && !esCompradorUsuario
-      ? ROLES_ESPECIALES.filter((rol) => resolverAprobadorEfectivo(rol, aprobadoresEspeciales)?.usuarioId === usuario.id)
-      : [];
-  const esAprobadorEspecialPuro = misRolesEspeciales.length > 0;
-
-  // Un borrador que todavía no se envió a aprobación (sin ninguna firma,
-  // ver enviarAprobacionOrdenCompraAction) no debe aparecer para nadie que
-  // no sea Comprador — ni siquiera un aprobador especial. Una orden que
-  // volvió a BORRADOR por deshacerse una firma ya tiene sus firmas y sigue
-  // siendo visible, como antes.
-  const ordenesCandidatas = await prisma.ordenCompra.findMany({
-    where: {
-      AND: [
-        areaUsuario && !esAprobadorEspecialPuro ? { items: { some: { centroCosto: areaUsuario as AreaEmpresa } } } : {},
-        esCompradorUsuario ? {} : { NOT: { estado: "BORRADOR", firmas: { none: {} } } },
-      ],
-    },
-    include: { proveedor: true, firmas: true },
-    orderBy: { createdAt: "desc" },
-  });
-
-  // Un aprobador especial puro solo ve la orden si alguno de sus roles es
-  // de los que esa orden requiere Y ya le toca el turno (los roles
-  // anteriores en la cadena ya aprobaron la suya) — nunca las demás,
-  // "ni para consulta".
-  const ordenes = esAprobadorEspecialPuro
-    ? ordenesCandidatas.filter((orden) =>
-        misRolesEspeciales.some(
-          (rol) => orden.firmas.some((f) => f.rol === rol) && !firmaBloqueadaPorOrdenSecuencial(orden.firmas, rol)
-        )
-      )
-    : ordenesCandidatas;
+  // Mismo límite de visibilidad que el export a Excel (ver
+  // obtenerOrdenesCompraVisibles en lib/compras.ts): Compradores/ADMIN ven
+  // todas; un usuario con área asignada solo las de su área; un aprobador
+  // especial "puro" solo las que le toca firmar a él.
+  const { ordenes, esCompradorUsuario, esAprobadorEspecialPuro, aprobadoresEspeciales } =
+    await obtenerOrdenesCompraVisibles(usuario);
 
   // Anular una OC/OS es solo para Compradores (ya no hay excepción para
   // el Gerente de Supply Chain — pedido explícito, 2026-12-02); Juan
@@ -136,12 +84,20 @@ export default async function OrdenesCompraPage() {
           titulo="Órdenes de compra"
           descripcion="Órdenes de compra emitidas a proveedores de insumos, generadas a partir de solicitudes de pedido."
           acciones={
-            esCompradorUsuario && (
-              <div className="flex items-center gap-2">
-                <NuevaOrdenDialog etiqueta="Con Solped" basePath="/logistica/ordenes-compra/nuevo" variant="default" />
-                <NuevaOrdenDialog etiqueta="Directa" basePath="/logistica/ordenes-compra/nueva-directa" />
-              </div>
-            )
+            <div className="flex items-center gap-2">
+              <Button variant="outline" asChild>
+                <Link href="/api/excel/ordenes-compra">
+                  <Download className="mr-2 h-4 w-4" />
+                  Exportar a Excel
+                </Link>
+              </Button>
+              {esCompradorUsuario && (
+                <>
+                  <NuevaOrdenDialog etiqueta="Con Solped" basePath="/logistica/ordenes-compra/nuevo" variant="default" />
+                  <NuevaOrdenDialog etiqueta="Directa" basePath="/logistica/ordenes-compra/nueva-directa" />
+                </>
+              )}
+            </div>
           }
         />
       </div>

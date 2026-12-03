@@ -45,45 +45,43 @@ export function MovimientosTable({ filas }: { filas: FilaMovimientoGlobal[] }) {
   }
 
   return (
-    <div className="overflow-x-auto rounded-md border">
-      <Table>
-        <TableHeader className="bg-muted/40">
-          <TableRow>
-            <TableHead>Fecha</TableHead>
-            <TableHead>Tipo</TableHead>
-            <TableHead>N.º</TableHead>
-            <TableHead>Almacén</TableHead>
-            <TableHead>Código</TableHead>
-            <TableHead>Producto</TableHead>
-            <TableHead className="text-right">Cantidad</TableHead>
-            <TableHead>UM</TableHead>
-            <TableHead>Proveedor</TableHead>
+    <Table containerClassName="max-h-[65vh] rounded-md border">
+      <TableHeader className="sticky top-0 z-10 bg-muted">
+        <TableRow>
+          <TableHead>Fecha</TableHead>
+          <TableHead>Tipo</TableHead>
+          <TableHead>N.º</TableHead>
+          <TableHead>Almacén</TableHead>
+          <TableHead>Código</TableHead>
+          <TableHead>Producto</TableHead>
+          <TableHead className="text-right">Cantidad</TableHead>
+          <TableHead>UM</TableHead>
+          <TableHead>Proveedor</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {filas.map((f) => (
+          <TableRow key={`${f.tipo}-${f.id}`}>
+            <TableCell>{formatDate(f.fecha)}</TableCell>
+            <TableCell>
+              <span className={cn("rounded px-2 py-0.5 text-xs font-medium", TIPO_BADGE_BG[f.tipo], TIPO_COLOR[f.tipo])}>
+                {TIPO_LABEL[f.tipo]}
+              </span>
+            </TableCell>
+            <TableCell>
+              <Link href={hrefDocumento(f.tipo, f.documentoId)} className="text-primary hover:underline">
+                {f.documentoNumero}
+              </Link>
+            </TableCell>
+            <TableCell>{f.almacen}</TableCell>
+            <TableCell className="font-medium">{f.codigo}</TableCell>
+            <TableCell>{f.descripcion}</TableCell>
+            <TableCell className="text-right">{formatCantidad(f.cantidad)}</TableCell>
+            <TableCell>{f.unidadMedida}</TableCell>
+            <TableCell>{f.proveedorNombre ?? "—"}</TableCell>
           </TableRow>
-        </TableHeader>
-        <TableBody>
-          {filas.map((f) => (
-            <TableRow key={`${f.tipo}-${f.id}`}>
-              <TableCell>{formatDate(f.fecha)}</TableCell>
-              <TableCell>
-                <span className={cn("rounded px-2 py-0.5 text-xs font-medium", TIPO_BADGE_BG[f.tipo], TIPO_COLOR[f.tipo])}>
-                  {TIPO_LABEL[f.tipo]}
-                </span>
-              </TableCell>
-              <TableCell>
-                <Link href={hrefDocumento(f.tipo, f.documentoId)} className="text-primary hover:underline">
-                  {f.documentoNumero}
-                </Link>
-              </TableCell>
-              <TableCell>{f.almacen}</TableCell>
-              <TableCell className="font-medium">{f.codigo}</TableCell>
-              <TableCell>{f.descripcion}</TableCell>
-              <TableCell className="text-right">{formatCantidad(f.cantidad)}</TableCell>
-              <TableCell>{f.unidadMedida}</TableCell>
-              <TableCell>{f.proveedorNombre ?? "—"}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+        ))}
+      </TableBody>
+    </Table>
   );
 }

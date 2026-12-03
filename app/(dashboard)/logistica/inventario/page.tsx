@@ -12,6 +12,14 @@ import { calcularReporteStock } from "@/lib/stock-almacen";
 import { ReporteStockTable } from "./reporte-stock-table";
 import type { TipoMovimientoStock } from "@prisma/client";
 
+// A diferencia del resto de páginas del dashboard, esta no llama a
+// getUsuarioActual() (no necesita el usuario), así que Next no la detecta
+// como dinámica y trata de pre-renderizarla en el build — con el volumen
+// real de movimientos de stock esa consulta ya tarda más de 60s y hace
+// fallar el build entero. Forzado explícito: es un reporte en vivo, no
+// tiene sentido cachearlo como página estática de todos modos.
+export const dynamic = "force-dynamic";
+
 const TIPO_LABEL: Record<TipoMovimientoStock, string> = {
   INGRESO: "Ingreso",
   SALIDA: "Salida",
