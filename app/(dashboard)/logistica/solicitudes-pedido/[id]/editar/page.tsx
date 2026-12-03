@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/shared/page-header";
 import { prisma } from "@/lib/db/prisma";
 import { getUsuarioActual } from "@/lib/auth/session";
-import { obtenerValoresActivos } from "@/lib/listas";
+import { obtenerValoresActivos, obtenerCamposCostosAgrupados } from "@/lib/listas";
 import { fechaInputValue } from "@/lib/utils";
 import { NOMBRE_SOLICITUD, type CategoriaCompraCodigo, type GerenciaSolpedCodigo, type AreaSolpedCodigo } from "@/lib/constants/compras";
 import { SolicitudPedidoForm } from "../../nuevo/solicitud-pedido-form";
@@ -36,13 +36,13 @@ export default async function EditarSolicitudPedidoPage({ params }: { params: Pr
   const categoria = solicitud.categoria as CategoriaCompraCodigo;
   const areaEditable = !usuario.area || usuario.area === "SUPPLY_CHAIN" || usuario.roles.includes("ADMIN");
 
-  const [skus, centrosCosto, campos] = await Promise.all([
+  const [skus, centrosCosto, camposCostos] = await Promise.all([
     prisma.sku.findMany({
       where: { activo: true, categoria: categoria === "SERVICIO" ? "Servicios" : { not: "Servicios" } },
       orderBy: { codigo: "asc" },
     }),
     obtenerValoresActivos("CENTRO_COSTO"),
-    obtenerValoresActivos("MODULOS_COSTOS"),
+    obtenerCamposCostosAgrupados(),
   ]);
   const skusOpciones = skus.map((s) => ({
     id: s.id,
@@ -72,7 +72,7 @@ export default async function EditarSolicitudPedidoPage({ params }: { params: Pr
         areaDetalleInicial={solicitud.areaDetalle as AreaSolpedCodigo}
         areaEditable={areaEditable}
         centrosCosto={centrosCosto}
-        campos={campos}
+        camposCostos={camposCostos}
         solicitudId={solicitud.id}
         itemsNoEliminables={itemsNoEliminables}
         advertenciaReinicioAprobacion={solicitud.estado === "APROBADO"}

@@ -16,6 +16,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SkuCombobox } from "@/components/shared/sku-combobox";
+import { CampoModuloSelector } from "@/components/shared/campo-modulo-selector";
+import type { CampoCostos } from "@/lib/listas";
 import { FirmaCanvas } from "@/components/shared/firma-canvas";
 import { RetiradorAutorizadoCombobox } from "@/components/shared/retirador-autorizado-combobox";
 import { VehiculoCombobox, type VehiculoOpcionCombobox } from "@/components/shared/vehiculo-combobox";
@@ -86,7 +88,7 @@ export function ConsumoAlmacenForm({
   almacenes,
   stockPorAlmacen,
   lotesPorAlmacen,
-  campos,
+  camposCostos,
   retiradores,
   vehiculos,
   almacenIdInicial,
@@ -103,10 +105,11 @@ export function ConsumoAlmacenForm({
    * elegido en el flujo manual, o cualquiera de los elegibles si se están
    * atendiendo Solicitudes de Despacho). */
   lotesPorAlmacen: Record<string, Record<string, LoteStock[]>>;
-  /** Valores activos de la lista editable Campo (pedido explícito,
-   * 2026-11-25): obligatorio en cada línea, igual que en la Orden de
-   * Compra/Servicio Directa — solo se usa en el flujo manual. */
-  campos: string[];
+  /** Valores agrupados de la lista Módulos Costos (pedido explícito,
+   * 2026-12-03, reemplaza al catálogo Campo): obligatorio en cada línea,
+   * igual que en la Orden de Compra/Servicio Directa — solo se usa en el
+   * flujo manual. */
+  camposCostos: CampoCostos[];
   retiradores: RetiradorOpcion[];
   vehiculos: VehiculoOpcionCombobox[];
   almacenIdInicial?: string;
@@ -879,18 +882,11 @@ export function ConsumoAlmacenForm({
                               control={form.control}
                               name={`items.${index}.campo`}
                               render={({ field: campoField }) => (
-                                <Select value={campoField.value || ""} onValueChange={campoField.onChange}>
-                                  <SelectTrigger>
-                                    <SelectValue placeholder="Selecciona..." />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    {campos.map((c) => (
-                                      <SelectItem key={c} value={c}>
-                                        {c}
-                                      </SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
+                                <CampoModuloSelector
+                                  camposCostos={camposCostos}
+                                  value={campoField.value || ""}
+                                  onChange={campoField.onChange}
+                                />
                               )}
                             />
                           )}

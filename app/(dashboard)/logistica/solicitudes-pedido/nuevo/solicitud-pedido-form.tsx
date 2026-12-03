@@ -15,6 +15,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SkuCombobox } from "@/components/shared/sku-combobox";
+import { CampoModuloSelector } from "@/components/shared/campo-modulo-selector";
+import type { CampoCostos } from "@/lib/listas";
 import { fechaLocalHoy, fechaLocalEnDias, horaLocalAhora } from "@/lib/utils";
 import {
   GERENCIAS_SOLPED,
@@ -66,7 +68,7 @@ export function SolicitudPedidoForm({
   areaDetalleInicial,
   areaEditable = true,
   centrosCosto,
-  campos,
+  camposCostos,
   // Modo edición: solicitudId + valoresIniciales precargan el formulario y
   // el submit llama a editarSolicitudPedidoAction en vez de crear una
   // nueva. itemsNoEliminables son líneas con historial de OC/OS (aunque
@@ -85,7 +87,7 @@ export function SolicitudPedidoForm({
   areaDetalleInicial?: AreaSolpedCodigo;
   areaEditable?: boolean;
   centrosCosto: string[];
-  campos: string[];
+  camposCostos: CampoCostos[];
   solicitudId?: string;
   valoresIniciales?: {
     fecha: string;
@@ -103,7 +105,7 @@ export function SolicitudPedidoForm({
   const modoEdicion = !!solicitudId && !!valoresIniciales;
   const skuPorId = new Map(skus.map((s) => [s.id, s]));
   const centroCostoInicial = centrosCosto[0] ?? "";
-  const campoInicial = campos[0] ?? "";
+  const campoInicial = camposCostos[0]?.campo ?? "";
   const areaDetalleInicialResuelta: AreaSolpedCodigo =
     areaDetalleInicial ?? areasDeGerenciaSolped(areaInicial)[0]?.valor ?? "COMPRAS";
 
@@ -479,18 +481,11 @@ export function SolicitudPedidoForm({
                           control={form.control}
                           name={`items.${index}.campo`}
                           render={({ field: selectField }) => (
-                            <Select value={selectField.value} onValueChange={selectField.onChange}>
-                              <SelectTrigger>
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {campos.map((c) => (
-                                  <SelectItem key={c} value={c}>
-                                    {c}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
+                            <CampoModuloSelector
+                              camposCostos={camposCostos}
+                              value={selectField.value}
+                              onChange={selectField.onChange}
+                            />
                           )}
                         />
                       </TableCell>

@@ -20,6 +20,8 @@ import { fechaLocalHoy, formatCantidad, horaLocalAhora } from "@/lib/utils";
 import { AREAS_EMPRESA, AREAS_SOLPED, type AreaEmpresaCodigo } from "@/lib/constants/compras";
 import { solicitudDespachoSchema, type SolicitudDespachoInput } from "@/lib/validations/solicitud-despacho";
 import { crearSolicitudDespachoAction } from "@/lib/actions/solicitud-despacho-actions";
+import { CampoModuloSelector } from "@/components/shared/campo-modulo-selector";
+import type { CampoCostos } from "@/lib/listas";
 
 type SkuOpcion = { id: string; codigo: string; descripcion: string; unidadMedida: string; disponible: number };
 
@@ -44,8 +46,6 @@ function claveFila(skuId: string, areaDetalle: string | null): string {
   return `${skuId}::${areaDetalle ?? "__sin_area__"}`;
 }
 
-const SIN_CAMPO = "__sin_campo__";
-
 export function SolicitudDespachoForm({
   skus,
   stockPorArea,
@@ -53,7 +53,7 @@ export function SolicitudDespachoForm({
   areaInicial = "PRODUCCION",
   usuarioNombre,
   centrosCosto,
-  campos,
+  camposCostos,
 }: {
   skus: SkuOpcion[];
   stockPorArea: FilaStockArea[];
@@ -64,7 +64,7 @@ export function SolicitudDespachoForm({
   areaInicial?: AreaEmpresaCodigo;
   usuarioNombre: string;
   centrosCosto: string[];
-  campos: string[];
+  camposCostos: CampoCostos[];
 }) {
   const router = useRouter();
   const skuPorId = new Map(skus.map((s) => [s.id, s]));
@@ -434,19 +434,7 @@ export function SolicitudDespachoForm({
                 </div>
                 <div className="space-y-2">
                   <Label>Campo</Label>
-                  <Select value={campoNuevo || SIN_CAMPO} onValueChange={(v) => setCampoNuevo(v === SIN_CAMPO ? "" : v)}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={SIN_CAMPO}>—</SelectItem>
-                      {campos.map((c) => (
-                        <SelectItem key={c} value={c}>
-                          {c}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <CampoModuloSelector camposCostos={camposCostos} value={campoNuevo} onChange={setCampoNuevo} />
                 </div>
                 <div className="flex justify-end gap-2">
                   <Button type="button" variant="outline" onClick={() => setFilaElegida(null)}>

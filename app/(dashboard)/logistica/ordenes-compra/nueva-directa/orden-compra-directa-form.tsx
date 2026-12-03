@@ -15,6 +15,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ProveedorSelectCombobox, type ProveedorOpcionSelect } from "@/components/shared/proveedor-select-combobox";
 import { useConfirm } from "@/components/shared/confirm-dialog-provider";
 import { SkuCombobox, type SkuOpcionCombobox } from "@/components/shared/sku-combobox";
+import { CampoModuloSelector } from "@/components/shared/campo-modulo-selector";
+import type { CampoCostos } from "@/lib/listas";
 import { fechaLocalHoy, fechaLocalManana, formatMoneda, horaLocalAhora } from "@/lib/utils";
 import {
   CONDICION_PAGO_POR_DEFECTO,
@@ -67,7 +69,7 @@ export function OrdenCompraDirectaForm({
   tipoOrden,
   proveedores,
   centrosCosto,
-  campos,
+  camposCostos,
   condicionesPago,
   numerosTentativos,
 }: {
@@ -78,7 +80,7 @@ export function OrdenCompraDirectaForm({
   tipoOrden: TipoOrdenCodigo;
   proveedores: ProveedorOpcionSelect[];
   centrosCosto: string[];
-  campos: string[];
+  camposCostos: CampoCostos[];
   condicionesPago: string[];
   numerosTentativos: Record<CategoriaCompraCodigo, string>;
 }) {
@@ -476,18 +478,11 @@ export function OrdenCompraDirectaForm({
                       </Select>
                     </TableCell>
                     <TableCell className="align-top">
-                      <Select value={fila.campo} onValueChange={(v) => actualizarFila(index, { campo: v })}>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Selecciona..." />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {campos.map((c) => (
-                            <SelectItem key={c} value={c}>
-                              {c}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <CampoModuloSelector
+                        camposCostos={camposCostos}
+                        value={fila.campo}
+                        onChange={(v) => actualizarFila(index, { campo: v })}
+                      />
                     </TableCell>
                     <TableCell className="text-right align-top pt-4 font-medium">
                       {formatMoneda(subtotalesPorFila[index] ?? 0, moneda)}

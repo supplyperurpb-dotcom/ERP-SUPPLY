@@ -1,6 +1,6 @@
 import { PageHeader } from "@/components/shared/page-header";
 import { getUsuarioActual } from "@/lib/auth/session";
-import { obtenerValoresActivos } from "@/lib/listas";
+import { obtenerValoresActivos, obtenerCamposCostosAgrupados } from "@/lib/listas";
 import { calcularStockDisponibleDespacho, calcularStockPorAreaParaDespacho } from "@/lib/stock-almacen";
 import { siguienteNumero } from "@/lib/utils";
 import { prisma } from "@/lib/db/prisma";
@@ -25,12 +25,12 @@ export default async function NuevaSolicitudDespachoPage() {
   const areaDetalleUsuario: AreaSolpedCodigo =
     (usuario?.areaDetalle as AreaSolpedCodigo | null) ?? (areasDeGerenciaSolped(gerenciaUsuario)[0]?.valor as AreaSolpedCodigo) ?? "PRODUCCION_1";
 
-  const [stockTotal, stockPorAreaSinFiltrar, existentes, centrosCosto, camposTodos] = await Promise.all([
+  const [stockTotal, stockPorAreaSinFiltrar, existentes, centrosCosto, camposCostosTodos] = await Promise.all([
     calcularStockDisponibleDespacho(),
     calcularStockPorAreaParaDespacho(),
     prisma.solicitudDespacho.findMany({ select: { numero: true } }),
     obtenerValoresActivos("CENTRO_COSTO"),
-    obtenerValoresActivos("MODULOS_COSTOS"),
+    obtenerCamposCostosAgrupados(),
   ]);
   const numeroTentativo = siguienteNumero(existentes.map((s) => s.numero), "SD-");
 
@@ -41,7 +41,8 @@ export default async function NuevaSolicitudDespachoPage() {
 
   // "Packing" solo lo pueden ver/elegir los compradores y Carlos Gozzer —
   // ver puedeVerCampoPacking.
-  const campos = usuario && puedeVerCampoPacking(usuario) ? camposTodos : camposTodos.filter((c) => c !== "Packing");
+  const camposCostos =
+    usuario && puedeVerCampoPacking(usuario) ? camposCostosTodos : camposCostosTodos.filter((c) => c.campo !== "Packing");
 
   return (
     <div>
@@ -63,7 +64,7 @@ export default async function NuevaSolicitudDespachoPage() {
         areaInicial={areaInicial}
         usuarioNombre={usuarioNombre}
         centrosCosto={centrosCosto}
-        campos={campos}
+        camposCostos={camposCostos}
       />
     </div>
   );

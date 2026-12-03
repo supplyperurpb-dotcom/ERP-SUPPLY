@@ -16,6 +16,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { ProveedorSelectCombobox, type ProveedorOpcionSelect } from "@/components/shared/proveedor-select-combobox";
 import { useConfirm } from "@/components/shared/confirm-dialog-provider";
 import { SkuCombobox, type SkuOpcionCombobox } from "@/components/shared/sku-combobox";
+import { CampoModuloSelector } from "@/components/shared/campo-modulo-selector";
+import type { CampoCostos } from "@/lib/listas";
 import { formatMoneda } from "@/lib/utils";
 import {
   IGV_TASA,
@@ -100,7 +102,7 @@ export function OrdenCompraEditarForm({
   items,
   skus,
   centrosCosto,
-  campos,
+  camposCostos,
   condicionesPago,
   solicitudesPendientes,
   valoresIniciales,
@@ -115,7 +117,7 @@ export function OrdenCompraEditarForm({
   items: ItemEditable[];
   skus: SkuOpcion[];
   centrosCosto: string[];
-  campos: string[];
+  camposCostos: CampoCostos[];
   condicionesPago: string[];
   solicitudesPendientes: SolicitudConPendientes[];
   sustentos: SustentoOrdenGuardado[];
@@ -157,7 +159,7 @@ export function OrdenCompraEditarForm({
   const [idsEliminados, setIdsEliminados] = useState<Set<string>>(new Set());
   const itemsVisibles = items.filter((item) => !idsEliminados.has(item.id));
   const centroCostoInicial = centrosCosto[0] ?? "";
-  const campoInicial = campos[0] ?? "";
+  const campoInicial = camposCostos[0]?.campo ?? "";
   // Paso "Ver plan de entrega" (pedido explícito, 2026-11-25): los cambios
   // recién se guardan ahí, igual que al crear la orden.
   const [paso, setPaso] = useState<"datos" | "programa">("datos");
@@ -550,18 +552,11 @@ export function OrdenCompraEditarForm({
                       </TableCell>
                       <TableCell className="align-top">
                         {esDirecta ? (
-                          <Select value={fila.campo} onValueChange={(v) => actualizarFila(item.id, { campo: v })}>
-                            <SelectTrigger>
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {campos.map((c) => (
-                                <SelectItem key={c} value={c}>
-                                  {c}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                          <CampoModuloSelector
+                            camposCostos={camposCostos}
+                            value={fila.campo}
+                            onChange={(v) => actualizarFila(item.id, { campo: v })}
+                          />
                         ) : (
                           item.campo ?? "—"
                         )}
@@ -673,18 +668,11 @@ export function OrdenCompraEditarForm({
                     </TableCell>
                     <TableCell className="align-top">
                       {esDirecta ? (
-                        <Select value={f.campo} onValueChange={(v) => actualizarFilaNueva(f.tempId, { campo: v })}>
-                          <SelectTrigger>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {campos.map((c) => (
-                              <SelectItem key={c} value={c}>
-                                {c}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                        <CampoModuloSelector
+                          camposCostos={camposCostos}
+                          value={f.campo}
+                          onChange={(v) => actualizarFilaNueva(f.tempId, { campo: v })}
+                        />
                       ) : (
                         f.campo || "—"
                       )}

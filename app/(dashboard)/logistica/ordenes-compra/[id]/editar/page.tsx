@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { prisma } from "@/lib/db/prisma";
 import { getUsuarioActual } from "@/lib/auth/session";
 import { calcularSolicitudesConPendientes, esComprador } from "@/lib/compras";
-import { obtenerValoresActivos } from "@/lib/listas";
+import { obtenerValoresActivos, obtenerCamposCostosAgrupados } from "@/lib/listas";
 import { fechaInputValue } from "@/lib/utils";
 import { NOMBRE_ORDEN, type CategoriaCompraCodigo } from "@/lib/constants/compras";
 import { OrdenCompraEditarForm } from "./orden-compra-editar-form";
@@ -35,12 +35,12 @@ export default async function EditarOrdenCompraPage({ params }: { params: Promis
   // pendiente de una Solped.
   const esDirecta = orden.items.every((item) => !item.solicitudPedidoItemId);
 
-  const [proveedores, skus, solicitudesPendientes, centrosCosto, campos, condicionesPago] = await Promise.all([
+  const [proveedores, skus, solicitudesPendientes, centrosCosto, camposCostos, condicionesPago] = await Promise.all([
     prisma.proveedor.findMany({ where: { activo: true }, orderBy: { razonSocial: "asc" } }),
     esDirecta ? prisma.sku.findMany({ where: { activo: true }, orderBy: { codigo: "asc" } }) : Promise.resolve([]),
     esDirecta ? Promise.resolve([]) : calcularSolicitudesConPendientes(prisma, categoria),
     esDirecta ? obtenerValoresActivos("CENTRO_COSTO") : Promise.resolve([]),
-    esDirecta ? obtenerValoresActivos("MODULOS_COSTOS") : Promise.resolve([]),
+    esDirecta ? obtenerCamposCostosAgrupados() : Promise.resolve([]),
     obtenerValoresActivos("CONDICION_PAGO"),
   ]);
 
@@ -72,7 +72,7 @@ export default async function EditarOrdenCompraPage({ params }: { params: Promis
         }))}
         skus={skus.map((s) => ({ id: s.id, codigo: s.codigo, descripcion: s.descripcion, unidadMedida: s.unidadMedida, categoria: s.categoria }))}
         centrosCosto={centrosCosto}
-        campos={campos}
+        camposCostos={camposCostos}
         condicionesPago={condicionesPago}
         solicitudesPendientes={solicitudesPendientes}
         valoresIniciales={{

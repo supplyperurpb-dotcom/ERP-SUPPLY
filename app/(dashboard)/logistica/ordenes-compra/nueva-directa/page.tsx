@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { prisma } from "@/lib/db/prisma";
 import { getUsuarioActual } from "@/lib/auth/session";
 import { esComprador, siguienteNumeroOrden } from "@/lib/compras";
-import { obtenerValoresActivos } from "@/lib/listas";
+import { obtenerValoresActivos, obtenerCamposCostosAgrupados } from "@/lib/listas";
 import { NOMBRE_ORDEN, type CategoriaCompraCodigo, type TipoOrdenCodigo } from "@/lib/constants/compras";
 import { OrdenCompraDirectaForm } from "./orden-compra-directa-form";
 
@@ -19,14 +19,14 @@ export default async function NuevaOrdenCompraDirectaPage({
   const categoriaSeleccionada: CategoriaCompraCodigo = categoria === "SERVICIO" ? "SERVICIO" : "COMPRA";
   const tipoOrden: TipoOrdenCodigo = tipo === "ABIERTA" ? "ABIERTA" : "ESTANDAR";
 
-  const [skus, ordenes, proveedores, centrosCosto, campos, condicionesPago] = await Promise.all([
+  const [skus, ordenes, proveedores, centrosCosto, camposCostos, condicionesPago] = await Promise.all([
     prisma.sku.findMany({ where: { activo: true }, orderBy: { codigo: "asc" } }),
     // Correlativo COMPARTIDO entre OC y OS (pedido explícito, 2026-11-27):
     // ya no se filtra por categoría.
     prisma.ordenCompra.findMany({ select: { numero: true } }),
     prisma.proveedor.findMany({ where: { activo: true }, orderBy: { razonSocial: "asc" } }),
     obtenerValoresActivos("CENTRO_COSTO"),
-    obtenerValoresActivos("MODULOS_COSTOS"),
+    obtenerCamposCostosAgrupados(),
     obtenerValoresActivos("CONDICION_PAGO"),
   ]);
   // Solo un adelanto por cada categoría posible — el número real se asigna
@@ -56,7 +56,7 @@ export default async function NuevaOrdenCompraDirectaPage({
           condicionPago: p.condicionPago,
         }))}
         centrosCosto={centrosCosto}
-        campos={campos}
+        camposCostos={camposCostos}
         condicionesPago={condicionesPago}
         numerosTentativos={numerosTentativos}
       />

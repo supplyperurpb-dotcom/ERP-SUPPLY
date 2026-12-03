@@ -1,7 +1,7 @@
 import { PageHeader } from "@/components/shared/page-header";
 import { prisma } from "@/lib/db/prisma";
 import { getUsuarioActual } from "@/lib/auth/session";
-import { obtenerValoresActivos } from "@/lib/listas";
+import { obtenerValoresActivos, obtenerCamposCostosAgrupados } from "@/lib/listas";
 import { siguienteNumero } from "@/lib/utils";
 import {
   NOMBRE_SOLICITUD,
@@ -37,7 +37,7 @@ export default async function NuevaSolicitudPedidoPage({
   // subfamilia, p. ej. "Apicultura"); en COMPRA se excluyen esos SKU. El
   // Área puede acotar más ese catálogo de Compra (ver skuPermitidoParaAreaSolped
   // en solicitud-pedido-form.tsx) — por eso se trae categoria/subfamilia.
-  const [skus, existentes, centrosCosto, campos] = await Promise.all([
+  const [skus, existentes, centrosCosto, camposCostos] = await Promise.all([
     prisma.sku.findMany({
       where: {
         activo: true,
@@ -47,7 +47,7 @@ export default async function NuevaSolicitudPedidoPage({
     }),
     prisma.solicitudPedido.findMany({ where: { categoria: categoriaInicial }, select: { numero: true } }),
     obtenerValoresActivos("CENTRO_COSTO"),
-    obtenerValoresActivos("MODULOS_COSTOS"),
+    obtenerCamposCostosAgrupados(),
   ]);
   // Solo un adelanto: el número real se asigna recién al guardar.
   const numeroTentativo = siguienteNumero(existentes.map((s) => s.numero), PREFIJO_SOLICITUD[categoriaInicial], 9);
@@ -72,7 +72,7 @@ export default async function NuevaSolicitudPedidoPage({
         areaDetalleInicial={areaDetalleInicial}
         areaEditable={areaEditable}
         centrosCosto={centrosCosto}
-        campos={campos}
+        camposCostos={camposCostos}
       />
     </div>
   );
