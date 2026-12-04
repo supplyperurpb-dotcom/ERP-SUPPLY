@@ -1476,9 +1476,11 @@ model ConsumoAlmacenItem {
   proveedorId             String?
   // Campo/fundo al que corresponde este consumo (pedido explícito,
   // 2026-11-25): nombre de un valor activo de ListaValor con tipo CAMPO
-  // — obligatorio a nivel de aplicación (ver itemConsumoSchema en
-  // lib/validations/almacen.ts), igual que OrdenCompraItem.campo. En el
-  // flujo manual se elige directo; atendiendo una Solicitud de Despacho se
+  // — obligatorio a nivel de aplicación (ver validarCampoSiAplica en
+  // consumo-almacen-actions.ts), igual que OrdenCompraItem.campo, EXCEPTO
+  // en un almacén de Combustible (pedido explícito, 2026-12-04: ahí no
+  // aplica, se asocia a un vehículo en vez de a un campo). En el flujo
+  // manual se elige directo; atendiendo una Solicitud de Despacho se
   // hereda del campo de esa misma solicitud (ver consumo-almacen-form.tsx).
   campo                   String?
 

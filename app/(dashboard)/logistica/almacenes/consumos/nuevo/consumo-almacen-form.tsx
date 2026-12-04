@@ -490,7 +490,7 @@ export function ConsumoAlmacenForm({
       toast.error("Selecciona el proveedor del lote de cada producto.");
       return;
     }
-    if (data.items.some((item) => !item.campo?.trim())) {
+    if (!esCombustible && data.items.some((item) => !item.campo?.trim())) {
       toast.error("Selecciona el campo de cada producto.");
       return;
     }
@@ -761,7 +761,7 @@ export function ConsumoAlmacenForm({
                     <TableHead className="w-20">U.M.</TableHead>
                     {!sinAlmacenGeneral && <TableHead className="w-28">Stock disponible</TableHead>}
                     {atendiendoSolicitudes && <TableHead className="w-36">Centro de costo</TableHead>}
-                    <TableHead className="w-44">Campo *</TableHead>
+                    {!esCombustible && <TableHead className="w-44">Campo *</TableHead>}
                     {muestraLote && (
                       <>
                         <TableHead className="w-40">Lote *</TableHead>
@@ -874,23 +874,25 @@ export function ConsumoAlmacenForm({
                             {pendienteDeLaFila?.centroCosto ?? "—"}
                           </TableCell>
                         )}
-                        <TableCell className="align-top">
-                          {sinAlmacenGeneral ? (
-                            <p className="pt-2 text-sm">{(pendienteDeLaFila?.campo ?? items[index]?.campo) || "—"}</p>
-                          ) : (
-                            <Controller
-                              control={form.control}
-                              name={`items.${index}.campo`}
-                              render={({ field: campoField }) => (
-                                <CampoModuloSelector
-                                  camposCostos={camposCostos}
-                                  value={campoField.value || ""}
-                                  onChange={campoField.onChange}
-                                />
-                              )}
-                            />
-                          )}
-                        </TableCell>
+                        {!esCombustible && (
+                          <TableCell className="align-top">
+                            {sinAlmacenGeneral ? (
+                              <p className="pt-2 text-sm">{(pendienteDeLaFila?.campo ?? items[index]?.campo) || "—"}</p>
+                            ) : (
+                              <Controller
+                                control={form.control}
+                                name={`items.${index}.campo`}
+                                render={({ field: campoField }) => (
+                                  <CampoModuloSelector
+                                    camposCostos={camposCostos}
+                                    value={campoField.value || ""}
+                                    onChange={campoField.onChange}
+                                  />
+                                )}
+                              />
+                            )}
+                          </TableCell>
+                        )}
                         {muestraLote && (
                           <>
                             <TableCell className="align-top">

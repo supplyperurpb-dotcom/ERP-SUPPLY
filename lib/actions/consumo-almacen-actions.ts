@@ -74,6 +74,17 @@ async function validarSubfamiliaCombustibleSiAplica(almacen: Almacen, items: Ite
   return {};
 }
 
+// Campo/módulo es obligatorio en todo consumo, EXCEPTO en un almacén de
+// Combustible (pedido explícito, 2026-12-04): el combustible se asocia a
+// un vehículo, no a un campo — ver validarVehiculoSiAplica.
+function validarCampoSiAplica(almacen: Almacen, items: Item[]): { error?: string } {
+  if (almacen.categoriaGeneral === "COMBUSTIBLE") return {};
+  if (items.some((item) => !item.campo?.trim())) {
+    return { error: `Selecciona el campo de cada producto en ${almacen.nombre}.` };
+  }
+  return {};
+}
+
 // Entre los almacenes de categoría Empaques, los consumos solo se pueden
 // registrar desde "ALMACÉN PRODUCCIÓN" — ver almacenPermitidoParaConsumo.
 function validarAlmacenEmpaquesSiAplica(almacen: Almacen): { error?: string } {
@@ -202,6 +213,9 @@ async function validarYCostearItems(
 
     const permisoCombustible = await validarSubfamiliaCombustibleSiAplica(almacen, itemsDelAlmacen, tx);
     if (permisoCombustible.error) return permisoCombustible;
+
+    const permisoCampo = validarCampoSiAplica(almacen, itemsDelAlmacen);
+    if (permisoCampo.error) return permisoCampo;
 
     const cantidadPorSku = new Map<string, number>();
     for (const item of itemsDelAlmacen) {
@@ -384,7 +398,7 @@ export async function crearConsumoAlmacenAction(data: ConsumoAlmacenInput): Prom
             valorConsumido: item.valorConsumido,
             lote: item.lote || null,
             proveedorId: item.proveedorId || null,
-            campo: item.campo,
+            campo: item.campo || null,
             fechaProduccion: item.fechaProduccion ?? null,
             fechaVencimiento: item.fechaVencimiento ?? null,
             solicitudDespachoItemId: item.solicitudDespachoItemId || null,
@@ -496,7 +510,7 @@ export async function actualizarConsumoAlmacenAction(
             valorConsumido: item.valorConsumido,
             lote: item.lote || null,
             proveedorId: item.proveedorId || null,
-            campo: item.campo,
+            campo: item.campo || null,
             fechaProduccion: item.fechaProduccion ?? null,
             fechaVencimiento: item.fechaVencimiento ?? null,
             solicitudDespachoItemId: item.solicitudDespachoItemId || null,

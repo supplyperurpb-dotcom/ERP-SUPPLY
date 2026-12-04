@@ -157,10 +157,13 @@ const itemConsumoSchema = z.object({
   // de Despacho, de cuál — ver crearConsumoAlmacenAction.
   solicitudDespachoItemId: z.string().optional().or(z.literal("")),
   // Campo/fundo al que corresponde (pedido explícito, 2026-11-25) —
-  // obligatorio en todo consumo: en el flujo manual se elige directo, y
-  // atendiendo una Solicitud de Despacho se hereda del campo de esa misma
-  // solicitud (ver consumo-almacen-form.tsx).
-  campo: z.string().trim().min(1, "Selecciona el campo"),
+  // Obligatorio en todo consumo, EXCEPTO en un almacén de Combustible (no
+  // aplica: el consumo de combustible se asocia a un vehículo, no a un
+  // campo/módulo — ver validarCampoSiAplica en consumo-almacen-actions.ts,
+  // que sí lo exige según la categoría real del almacén). En el flujo
+  // manual se elige directo, y atendiendo una Solicitud de Despacho se
+  // hereda del campo de esa misma solicitud (ver consumo-almacen-form.tsx).
+  campo: z.string().trim().max(200).optional().or(z.literal("")),
 });
 
 export const consumoAlmacenSchema = z
