@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus, Truck } from "lucide-react";
+import { Download, Plus, Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -49,12 +49,20 @@ export default async function DespachoPage({
         titulo="Despacho"
         descripcion="Registro de pallets despachados (con tarja generada) hacia su siguiente destino: placa del camión, conductor y fecha/hora de salida."
         acciones={
-          <Button asChild>
-            <Link href="/acopio/despacho/nuevo">
-              <Plus className="mr-2 h-4 w-4" />
-              Nuevo despacho
-            </Link>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" asChild>
+              <Link href="/api/excel/acopio/despacho">
+                <Download className="mr-2 h-4 w-4" />
+                Exportar a Excel
+              </Link>
+            </Button>
+            <Button asChild>
+              <Link href="/acopio/despacho/nuevo">
+                <Plus className="mr-2 h-4 w-4" />
+                Nuevo despacho
+              </Link>
+            </Button>
+          </div>
         }
       />
 
