@@ -7,6 +7,7 @@ export const TIPOS_VEHICULO = [
   { valor: "TRACTOR", nombre: "Tractor" },
   { valor: "CISTERNA", nombre: "Cisterna" },
   { valor: "EQUIPOS_MENORES", nombre: "Equipos menores" },
+  { valor: "TERCERO", nombre: "Tercero" },
 ] as const;
 
 export const vehiculoSchema = z.object({

@@ -595,6 +595,9 @@ enum TipoVehiculo {
   TRACTOR
   CISTERNA
   EQUIPOS_MENORES
+  // Vehículo de un tercero (no de la flota propia) — pedido explícito,
+  // 2026-12-04.
+  TERCERO
 }
 
 // Catálogo de vehículos (lista editable desde Logística > Listas >

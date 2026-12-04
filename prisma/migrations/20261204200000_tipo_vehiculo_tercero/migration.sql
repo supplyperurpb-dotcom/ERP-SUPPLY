@@ -1,0 +1,1 @@
+ALTER TYPE "TipoVehiculo" ADD VALUE 'TERCERO';
