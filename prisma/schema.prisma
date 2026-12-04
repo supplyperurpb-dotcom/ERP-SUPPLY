@@ -31,6 +31,14 @@ enum RolNombre {
   // llegue (p. ej. por "Seguimiento del pedido" de su propia Solped), sin
   // poder modificarla.
   COMPRADORES
+  // Único rol (fuera de ADMIN) que puede agregar/editar/eliminar valores
+  // en Logística > Listas (ver verificarPermisoListas en
+  // lib/actions/lista-actions.ts) — pedido explícito, 2026-12-04: acceso
+  // acotado a ese módulo puntual, sin dar el resto de permisos de ADMIN.
+  // Igual que ANULADOR/SOLO_LECTURA, se asigna fuera del formulario de
+  // Usuarios (no está en ROLES_GESTIONADOS_POR_FORM), así que no se
+  // revoca solo por editar a ese usuario desde ahí.
+  GESTOR_LISTAS
 }
 
 enum AccionPermiso {

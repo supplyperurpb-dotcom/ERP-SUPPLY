@@ -6,10 +6,13 @@ import { getUsuarioActual } from "@/lib/auth/session";
 import { TIPOS_LISTA } from "@/lib/constants/listas";
 import { crearListaValorSchema, renombrarListaValorSchema, type CrearListaValorInput, type RenombrarListaValorInput } from "@/lib/validations/listas";
 
-async function verificarAdmin(): Promise<{ error?: string }> {
+// ADMIN o quien tenga el rol GESTOR_LISTAS (pedido explícito, 2026-12-04:
+// acceso acotado a este módulo puntual, sin dar el resto de permisos de
+// ADMIN — ver GESTOR_LISTAS en lib/auth/constants.ts).
+async function verificarPermisoListas(): Promise<{ error?: string }> {
   const usuario = await getUsuarioActual();
-  if (!usuario || !usuario.roles.includes("ADMIN")) {
-    return { error: "Solo un administrador puede editar las listas." };
+  if (!usuario || !(usuario.roles.includes("ADMIN") || usuario.roles.includes("GESTOR_LISTAS"))) {
+    return { error: "No tienes permiso para editar las listas." };
   }
   return {};
 }
@@ -22,7 +25,7 @@ function revalidarListas(slug: string) {
 }
 
 export async function crearListaValorAction(data: CrearListaValorInput): Promise<{ error?: string } | undefined> {
-  const permiso = await verificarAdmin();
+  const permiso = await verificarPermisoListas();
   if (permiso.error) return permiso;
 
   const parsed = crearListaValorSchema.safeParse(data);
@@ -54,7 +57,7 @@ export async function crearListaValorAction(data: CrearListaValorInput): Promise
 }
 
 export async function renombrarListaValorAction(data: RenombrarListaValorInput): Promise<{ error?: string } | undefined> {
-  const permiso = await verificarAdmin();
+  const permiso = await verificarPermisoListas();
   if (permiso.error) return permiso;
 
   const parsed = renombrarListaValorSchema.safeParse(data);
@@ -82,7 +85,7 @@ export async function renombrarListaValorAction(data: RenombrarListaValorInput):
 }
 
 export async function toggleActivoListaValorAction(id: string): Promise<{ error?: string } | undefined> {
-  const permiso = await verificarAdmin();
+  const permiso = await verificarPermisoListas();
   if (permiso.error) return permiso;
 
   const valor = await prisma.listaValor.findUnique({ where: { id } });
@@ -101,7 +104,7 @@ export async function toggleActivoListaValorAction(id: string): Promise<{ error?
 // String simple, no una relación a ListaValor) — así que borrar la fila
 // de acá no cambia nada en los documentos ya emitidos.
 export async function eliminarListaValorAction(id: string): Promise<{ error?: string } | undefined> {
-  const permiso = await verificarAdmin();
+  const permiso = await verificarPermisoListas();
   if (permiso.error) return permiso;
 
   const valor = await prisma.listaValor.findUnique({ where: { id } });

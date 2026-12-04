@@ -20,6 +20,13 @@ export const ROLES = {
   // lib/compras.ts). Quien no lo tenga solo puede VER una OC/OS a la que
   // llegue (p. ej. por "Seguimiento del pedido" de su propia Solped).
   COMPRADORES: "COMPRADORES",
+  // Único rol (fuera de ADMIN) que puede agregar/editar/eliminar valores
+  // en Logística > Listas (ver verificarPermisoListas en
+  // lib/actions/lista-actions.ts) — acceso acotado a ese módulo puntual,
+  // sin dar el resto de permisos de ADMIN. Se asigna fuera del formulario
+  // de Usuarios, igual que ANULADOR/SOLO_LECTURA (ver
+  // ROLES_GESTIONADOS_POR_FORM en lib/actions/usuario-actions.ts).
+  GESTOR_LISTAS: "GESTOR_LISTAS",
 } as const;
 
 export type RolNombre = (typeof ROLES)[keyof typeof ROLES];
@@ -34,6 +41,7 @@ export const ROL_LABELS: Record<RolNombre, string> = {
   ANULADOR: "Anulador exclusivo",
   SOLO_LECTURA: "Solo lectura",
   COMPRADORES: "Comprador",
+  GESTOR_LISTAS: "Gestor de listas",
 };
 
 // Módulos del sistema, usados tanto por la navegación como por el control
@@ -63,6 +71,10 @@ export const ACCESO_MODULO_POR_ROL: Record<RolNombre, Modulo[]> = {
   // GRUPOS_ACCESO_ASIGNABLE). Es un permiso de ESCRITURA exclusivo dentro
   // de ese submódulo (ver esComprador en lib/compras.ts).
   COMPRADORES: [],
+  // Mismo criterio que COMPRADORES: no da visibilidad de módulo por sí
+  // solo (eso sigue dependiendo de LOGISTICA_COMPRAS + la casilla de
+  // "Listas"), es solo un permiso de ESCRITURA dentro de ese submódulo.
+  GESTOR_LISTAS: [],
 };
 
 export function tienePermiso(rolesUsuario: RolNombre[], modulo: Modulo): boolean {

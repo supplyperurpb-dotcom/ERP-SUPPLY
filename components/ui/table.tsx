@@ -57,7 +57,11 @@ const TableHead = React.forwardRef<
   <th
     ref={ref}
     className={cn(
-      "h-10 px-3 text-left align-middle font-medium text-muted-foreground [&:has([role=checkbox])]:pr-0",
+      // El fondo sólido va en cada celda, no (solo) en el <thead>: un
+      // background puesto nada más en el thead no siempre tapa las filas
+      // que pasan por debajo al hacer sticky (se veía transparente/
+      // montado con la fila de abajo — pedido explícito, 2026-12-04).
+      "h-10 bg-background px-3 text-left align-middle font-medium text-muted-foreground [&:has([role=checkbox])]:pr-0",
       numeric && "text-right",
       className
     )}
