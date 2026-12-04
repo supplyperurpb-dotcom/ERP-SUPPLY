@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatDateTime, formatCantidad, serializar } from "@/lib/utils";
-import { calcularReporteStock } from "@/lib/stock-almacen";
+import { calcularReporteStock, calcularStockUsuarios } from "@/lib/stock-almacen";
+import { StockUsuariosTable } from "@/components/shared/stock-usuarios-table";
 import { ReporteStockTable } from "./reporte-stock-table";
 import type { TipoMovimientoStock } from "@prisma/client";
 
@@ -33,13 +34,14 @@ const TIPO_VARIANT: Record<TipoMovimientoStock, "success" | "destructive" | "sec
 };
 
 export default async function InventarioPage() {
-  const [filasStock, movimientos] = await Promise.all([
+  const [filasStock, movimientos, filasStockUsuarios] = await Promise.all([
     calcularReporteStock(),
     prisma.movimientoStock.findMany({
       include: { sku: true, almacenOrigen: true, almacenDestino: true },
       orderBy: { fecha: "desc" },
       take: 50,
     }),
+    calcularStockUsuarios(),
   ]);
 
   return (
@@ -53,6 +55,7 @@ export default async function InventarioPage() {
         <TabsList>
           <TabsTrigger value="stock">Stock</TabsTrigger>
           <TabsTrigger value="movimientos">Movimientos</TabsTrigger>
+          <TabsTrigger value="stock-usuarios">Stock Usuarios</TabsTrigger>
         </TabsList>
 
         <TabsContent value="stock" className="space-y-3">
@@ -116,6 +119,10 @@ export default async function InventarioPage() {
               </TableBody>
             </Table>
           )}
+        </TabsContent>
+
+        <TabsContent value="stock-usuarios">
+          <StockUsuariosTable filas={serializar(filasStockUsuarios)} urlPublicaPath="/stock-usuarios" />
         </TabsContent>
       </Tabs>
     </div>

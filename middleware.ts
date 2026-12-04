@@ -1,7 +1,13 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const RUTAS_PUBLICAS = ["/login"];
+// "/stock-usuarios" (pedido explícito, 2026-12-04): vista de solo lectura
+// pensada para compartir sin que el destinatario necesite una cuenta —
+// ver app/stock-usuarios/page.tsx. A diferencia de "/login", sigue
+// mostrándose igual aunque quien entre SÍ tenga sesión (ver más abajo):
+// no tiene sentido rebotar a un usuario logueado que abrió el enlace.
+const RUTAS_PUBLICAS = ["/login", "/stock-usuarios"];
+const RUTAS_SOLO_SIN_SESION = ["/login"];
 
 export async function middleware(request: NextRequest) {
   // Reenvía la ruta actual como header — es la forma de que un Server
@@ -46,7 +52,8 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  if (user && esRutaPublica) {
+  const esRutaSoloSinSesion = RUTAS_SOLO_SIN_SESION.some((ruta) => request.nextUrl.pathname.startsWith(ruta));
+  if (user && esRutaSoloSinSesion) {
     const url = request.nextUrl.clone();
     url.pathname = "/";
     return NextResponse.redirect(url);

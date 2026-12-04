@@ -692,6 +692,62 @@ export async function calcularReporteStock(almacenId?: string, db: Db = prisma):
   );
 }
 
+export type FilaStockUsuarios = {
+  familia: string;
+  codigo: string;
+  descripcion: string;
+  lote: string | null;
+  fechaProduccion: Date | null;
+  fechaVencimiento: Date | null;
+  unidadMedida: string;
+  cantidad: number;
+};
+
+// Vista pública de solo lectura ("Stock Usuarios", pedido explícito,
+// 2026-12-04): sin precio/valorización (no es para eso) y consolidada por
+// sku+lote en TODOS los almacenes (a diferencia de calcularReporteStock,
+// que reporta por almacén) — reusa esa misma función para el cálculo real
+// de cantidades, nunca inventa una cuenta nueva. La Familia (Agroquímico/
+// Fertilizante/Ósmosis/Suministros) no es un campo de Sku: se deriva del
+// prefijo de 2 letras del código (ver Familia.prefijo), igual criterio
+// "NV + prefijo real" que ya usa el resto del sistema para códigos
+// marcados como nuevos. Servicios queda fuera: no es stock físico.
+export async function calcularStockUsuarios(db: Db = prisma): Promise<FilaStockUsuarios[]> {
+  const [filas, familias] = await Promise.all([calcularReporteStock(undefined, db), db.familia.findMany({ where: { activo: true } })]);
+  const familiaPorPrefijo = new Map(familias.map((f) => [f.prefijo, f.nombre]));
+
+  function familiaDeCodigo(codigo: string): string | null {
+    const sinNv = codigo.startsWith("NV") ? codigo.slice(2) : codigo;
+    return familiaPorPrefijo.get(sinNv.slice(0, 2).toUpperCase()) ?? null;
+  }
+
+  const porClave = new Map<string, FilaStockUsuarios>();
+  for (const f of filas) {
+    const familia = familiaDeCodigo(f.codigo);
+    if (!familia || familia === "Servicios") continue;
+    const clave = `${f.codigo}::${f.lote ?? ""}::${f.fechaProduccion?.getTime() ?? ""}::${f.fechaVencimiento?.getTime() ?? ""}`;
+    const existente = porClave.get(clave);
+    if (existente) {
+      existente.cantidad += f.cantidad;
+    } else {
+      porClave.set(clave, {
+        familia,
+        codigo: f.codigo,
+        descripcion: f.descripcion,
+        lote: f.lote,
+        fechaProduccion: f.fechaProduccion,
+        fechaVencimiento: f.fechaVencimiento,
+        unidadMedida: f.unidadMedida,
+        cantidad: f.cantidad,
+      });
+    }
+  }
+
+  return [...porClave.values()]
+    .map((f) => ({ ...f, cantidad: Math.round(f.cantidad * 1000) / 1000 }))
+    .sort((a, b) => a.codigo.localeCompare(b.codigo) || (a.lote ?? "").localeCompare(b.lote ?? ""));
+}
+
 export type TipoMovimientoAlmacen = "INGRESO" | "TRASLADO_ENTRADA" | "TRASLADO_SALIDA" | "CONSUMO" | "DEVOLUCION";
 
 export type FilaMovimientoAlmacen = {
