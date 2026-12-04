@@ -408,7 +408,7 @@ export async function crearConsumoAlmacenAction(data: ConsumoAlmacenInput): Prom
       }
 
       return consumo;
-    });
+    }, { timeout: 20000, maxWait: 10000 });
 
     revalidatePath("/logistica/almacenes");
     for (const almacenId of almacenIds) revalidatePath(`/logistica/almacenes/${almacenId}`);
@@ -518,7 +518,7 @@ export async function actualizarConsumoAlmacenAction(
           },
         });
       }
-    });
+    }, { timeout: 20000, maxWait: 10000 });
 
     revalidatePath("/logistica/almacenes");
     for (const almacenId of almacenIds) revalidatePath(`/logistica/almacenes/${almacenId}`);
@@ -544,7 +544,7 @@ export async function eliminarConsumoAlmacenAction(id: string): Promise<{ error?
       await tx.movimientoStock.deleteMany({ where: { documentoOrigenId: id, documentoOrigenTipo: "CONSUMO_ALMACEN" } });
       await tx.consumoAlmacenItem.deleteMany({ where: { consumoAlmacenId: id } });
       await tx.consumoAlmacen.delete({ where: { id } });
-    });
+    }, { timeout: 20000, maxWait: 10000 });
 
     revalidatePath("/logistica/almacenes");
     for (const almacenId of almacenIds) revalidatePath(`/logistica/almacenes/${almacenId}`);
