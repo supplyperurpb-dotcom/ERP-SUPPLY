@@ -7,10 +7,13 @@ import { retiradorAutorizadoSchema, type RetiradorAutorizadoInput } from "@/lib/
 
 export type RetiradorAutorizadoActionState = { error?: string; id?: string } | undefined;
 
-async function verificarAdmin(): Promise<{ error?: string }> {
+// ADMIN o GESTOR_LISTAS (acceso acotado al módulo Listas, ver
+// lib/auth/constants.ts) — Retiradores Autorizados vive bajo ese mismo
+// módulo aunque use su propio modelo, no ListaValor.
+async function verificarPermisoListas(): Promise<{ error?: string }> {
   const usuario = await getUsuarioActual();
-  if (!usuario || !usuario.roles.includes("ADMIN")) {
-    return { error: "Solo un administrador puede editar la lista de retiradores autorizados." };
+  if (!usuario || !(usuario.roles.includes("ADMIN") || usuario.roles.includes("GESTOR_LISTAS"))) {
+    return { error: "No tienes permiso para editar la lista de retiradores autorizados." };
   }
   return {};
 }
@@ -20,7 +23,7 @@ const RUTA_LISTA = "/logistica/listas/retiradores-autorizados";
 export async function crearRetiradorAutorizadoAction(
   data: RetiradorAutorizadoInput
 ): Promise<RetiradorAutorizadoActionState> {
-  const permiso = await verificarAdmin();
+  const permiso = await verificarPermisoListas();
   if (permiso.error) return permiso;
 
   const parsed = retiradorAutorizadoSchema.safeParse(data);
@@ -60,7 +63,7 @@ export async function actualizarRetiradorAutorizadoAction(
   id: string,
   data: RetiradorAutorizadoInput
 ): Promise<RetiradorAutorizadoActionState> {
-  const permiso = await verificarAdmin();
+  const permiso = await verificarPermisoListas();
   if (permiso.error) return permiso;
 
   const parsed = retiradorAutorizadoSchema.safeParse(data);
@@ -101,7 +104,7 @@ export async function actualizarRetiradorAutorizadoAction(
 }
 
 export async function toggleActivoRetiradorAutorizadoAction(id: string): Promise<{ error?: string } | undefined> {
-  const permiso = await verificarAdmin();
+  const permiso = await verificarPermisoListas();
   if (permiso.error) return permiso;
 
   const retirador = await prisma.retiradorAutorizado.findUnique({ where: { id } });

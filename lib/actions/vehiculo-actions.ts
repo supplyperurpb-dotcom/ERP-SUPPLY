@@ -7,10 +7,13 @@ import { vehiculoSchema, type VehiculoInput } from "@/lib/validations/vehiculo";
 
 export type VehiculoActionState = { error?: string; id?: string } | undefined;
 
-async function verificarAdmin(): Promise<{ error?: string }> {
+// ADMIN o GESTOR_LISTAS (acceso acotado al módulo Listas, ver
+// lib/auth/constants.ts) — Vehículos vive bajo ese mismo módulo aunque
+// use su propio modelo, no ListaValor.
+async function verificarPermisoListas(): Promise<{ error?: string }> {
   const usuario = await getUsuarioActual();
-  if (!usuario || !usuario.roles.includes("ADMIN")) {
-    return { error: "Solo un administrador puede editar la lista de vehículos." };
+  if (!usuario || !(usuario.roles.includes("ADMIN") || usuario.roles.includes("GESTOR_LISTAS"))) {
+    return { error: "No tienes permiso para editar la lista de vehículos." };
   }
   return {};
 }
@@ -18,7 +21,7 @@ async function verificarAdmin(): Promise<{ error?: string }> {
 const RUTA_LISTA = "/logistica/listas/vehiculos";
 
 export async function crearVehiculoAction(data: VehiculoInput): Promise<VehiculoActionState> {
-  const permiso = await verificarAdmin();
+  const permiso = await verificarPermisoListas();
   if (permiso.error) return permiso;
 
   const parsed = vehiculoSchema.safeParse(data);
@@ -56,7 +59,7 @@ export async function crearVehiculoAction(data: VehiculoInput): Promise<Vehiculo
 }
 
 export async function actualizarVehiculoAction(id: string, data: VehiculoInput): Promise<VehiculoActionState> {
-  const permiso = await verificarAdmin();
+  const permiso = await verificarPermisoListas();
   if (permiso.error) return permiso;
 
   const parsed = vehiculoSchema.safeParse(data);
@@ -95,7 +98,7 @@ export async function actualizarVehiculoAction(id: string, data: VehiculoInput):
 }
 
 export async function toggleActivoVehiculoAction(id: string): Promise<{ error?: string } | undefined> {
-  const permiso = await verificarAdmin();
+  const permiso = await verificarPermisoListas();
   if (permiso.error) return permiso;
 
   const vehiculo = await prisma.vehiculo.findUnique({ where: { id } });
