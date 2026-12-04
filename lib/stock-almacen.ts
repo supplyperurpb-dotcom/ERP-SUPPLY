@@ -560,6 +560,130 @@ export async function calcularStockPorLote(almacenId: string, skuId: string, db:
     .sort((a, b) => a.lote.localeCompare(b.lote) || (a.proveedorNombre ?? "").localeCompare(b.proveedorNombre ?? ""));
 }
 
+// Misma cuenta que calcularStockPorLote, pero para VARIOS sku de un mismo
+// almacén en 4 queries en total (una por tabla, con skuId IN (...)) en
+// vez de 4 por cada sku. calcularReporteStock llamaba a
+// calcularStockPorLote una vez por cada sku+almacén con lote dentro de un
+// for secuencial: con pocos datos no se notaba, pero con el volumen real
+// (varios cientos de sku+almacén con lote, tras la carga de inventario
+// inicial) esto tardaba varios MINUTOS y hacía que /logistica/inventario
+// y /stock-usuarios directamente no cargaran. Lanzar esos mismos cientos
+// de calcularStockPorLote en paralelo tampoco sirve: el pool de conexiones
+// a Supabase es chico (ver connection_limit en DATABASE_URL) y se agota
+// con los queries en pocos segundos (ver el mismo error visto antes en
+// esta sesión al hacer eso con las escrituras del inventario). Acá no hay
+// ese problema: siempre son 4 queries por almacén, sin importar cuántos
+// sku tengan lote.
+export async function calcularStockPorLoteBatch(almacenId: string, skuIds: string[], db: Db = prisma): Promise<Map<string, LoteStock[]>> {
+  if (skuIds.length === 0) return new Map();
+
+  const [ingresos, consumos, trasladosEntrantes, trasladosSalientes] = await Promise.all([
+    db.ingresoAlmacenItem.findMany({
+      where: { skuId: { in: skuIds }, lote: { not: null }, ingresoAlmacen: { almacenId } },
+      select: {
+        skuId: true,
+        lote: true,
+        fechaProduccion: true,
+        fechaVencimiento: true,
+        cantidad: true,
+        unidadMedida: true,
+        ingresoAlmacen: { select: { proveedorId: true, proveedor: { select: { razonSocial: true } } } },
+      },
+    }),
+    db.consumoAlmacenItem.findMany({
+      where: { skuId: { in: skuIds }, lote: { not: null }, almacenOrigenId: almacenId },
+      select: { skuId: true, lote: true, cantidad: true, proveedorId: true },
+    }),
+    db.trasladoAlmacenItem.findMany({
+      where: { skuId: { in: skuIds }, lote: { not: null }, trasladoAlmacen: { almacenDestinoId: almacenId } },
+      select: {
+        skuId: true,
+        lote: true,
+        fechaProduccion: true,
+        fechaVencimiento: true,
+        cantidad: true,
+        unidadMedida: true,
+        proveedorId: true,
+        proveedor: { select: { razonSocial: true } },
+      },
+    }),
+    db.trasladoAlmacenItem.findMany({
+      where: { skuId: { in: skuIds }, lote: { not: null }, trasladoAlmacen: { almacenOrigenId: almacenId } },
+      select: { skuId: true, lote: true, cantidad: true, proveedorId: true },
+    }),
+  ]);
+
+  const porSkuYLote = new Map<string, Map<string, LoteStock>>();
+  function clave(lote: string, proveedorId: string | null): string {
+    return `${lote}::${proveedorId ?? ""}`;
+  }
+  function porSku(skuId: string): Map<string, LoteStock> {
+    let m = porSkuYLote.get(skuId);
+    if (!m) {
+      m = new Map();
+      porSkuYLote.set(skuId, m);
+    }
+    return m;
+  }
+  function sumar(
+    skuId: string,
+    lote: string,
+    proveedorId: string | null,
+    proveedorNombre: string | null,
+    cantidad: number,
+    fechaProduccion: Date | null,
+    fechaVencimiento: Date | null,
+    unidadMedida: string
+  ) {
+    const m = porSku(skuId);
+    const k = clave(lote, proveedorId);
+    const existente = m.get(k);
+    if (existente) {
+      existente.cantidad += cantidad;
+    } else {
+      m.set(k, { lote, proveedorId, proveedorNombre, fechaProduccion, fechaVencimiento, cantidad, unidadMedida });
+    }
+  }
+  function restar(skuId: string, lote: string, proveedorId: string | null, cantidad: number) {
+    const existente = porSku(skuId).get(clave(lote, proveedorId));
+    if (existente) existente.cantidad -= cantidad;
+  }
+
+  for (const ing of ingresos) {
+    sumar(
+      ing.skuId,
+      ing.lote!,
+      ing.ingresoAlmacen.proveedorId,
+      ing.ingresoAlmacen.proveedor?.razonSocial ?? null,
+      Number(ing.cantidad),
+      ing.fechaProduccion,
+      ing.fechaVencimiento,
+      ing.unidadMedida
+    );
+  }
+  for (const t of trasladosEntrantes) {
+    sumar(t.skuId, t.lote!, t.proveedorId, t.proveedor?.razonSocial ?? null, Number(t.cantidad), t.fechaProduccion, t.fechaVencimiento, t.unidadMedida);
+  }
+  for (const c of consumos) {
+    restar(c.skuId, c.lote!, c.proveedorId, Number(c.cantidad));
+  }
+  for (const t of trasladosSalientes) {
+    restar(t.skuId, t.lote!, t.proveedorId, Number(t.cantidad));
+  }
+
+  const resultado = new Map<string, LoteStock[]>();
+  for (const [skuId, porLote] of porSkuYLote) {
+    resultado.set(
+      skuId,
+      [...porLote.values()]
+        .map((l) => ({ ...l, cantidad: Math.round(l.cantidad * 1000) / 1000 }))
+        .filter((l) => l.cantidad > 0)
+        .sort((a, b) => a.lote.localeCompare(b.lote) || (a.proveedorNombre ?? "").localeCompare(b.proveedorNombre ?? ""))
+    );
+  }
+  return resultado;
+}
+
 export type FilaReporteStock = {
   almacenId: string;
   almacenCodigo: string;
@@ -609,6 +733,14 @@ export async function calcularReporteStock(almacenId?: string, db: Db = prisma):
   ]);
   const requiereLotePorSku = new Map(skus.map((s) => [s.id, s.requiereLote]));
 
+  // Antes, cada sku con lote de cada almacén se procesaba uno por uno con
+  // `await` dentro de un for (calcularStockPorLote solo, son 4 queries):
+  // con pocos datos no se notaba, pero con el volumen real (varios
+  // cientos de sku+almacén con lote, tras la carga de inventario inicial)
+  // esto tardaba varios MINUTOS y hacía que /logistica/inventario y
+  // /stock-usuarios directamente no cargaran. calcularStockPorLoteBatch
+  // (ver arriba) lo resuelve con 4 queries por almacén en total, sin
+  // importar cuántos sku tengan lote ahí.
   const resultado: FilaReporteStock[] = [];
   for (const almacen of almacenes) {
     const filasStock = await calcularStockAlmacen(almacen.id, db);
@@ -637,12 +769,17 @@ export async function calcularReporteStock(almacenId?: string, db: Db = prisma):
       return { proveedorId: null, proveedorNombre: "Varios" };
     }
 
+    const filasConLote = filasStock.filter((f) => almacenExigeLote || (requiereLotePorSku.get(f.skuId) ?? false));
+    const lotesPorSku = await calcularStockPorLoteBatch(
+      almacen.id,
+      filasConLote.map((f) => f.skuId),
+      db
+    );
+
     for (const fila of filasStock) {
       const valorizado = (cantidad: number) =>
         fila.precioUnitarioPonderado !== null ? Math.round(cantidad * fila.precioUnitarioPonderado * 100) / 100 : null;
-
-      const exigeLote = almacenExigeLote || (requiereLotePorSku.get(fila.skuId) ?? false);
-      const lotes = exigeLote ? await calcularStockPorLote(almacen.id, fila.skuId, db) : [];
+      const lotes = lotesPorSku.get(fila.skuId) ?? [];
 
       if (lotes.length > 0) {
         for (const l of lotes) {
