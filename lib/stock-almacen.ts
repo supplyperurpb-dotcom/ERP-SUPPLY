@@ -712,8 +712,16 @@ export type FilaStockUsuarios = {
 // prefijo de 2 letras del código (ver Familia.prefijo), igual criterio
 // "NV + prefijo real" que ya usa el resto del sistema para códigos
 // marcados como nuevos. Servicios queda fuera: no es stock físico.
-export async function calcularStockUsuarios(db: Db = prisma): Promise<FilaStockUsuarios[]> {
-  const [filas, familias] = await Promise.all([calcularReporteStock(undefined, db), db.familia.findMany({ where: { activo: true } })]);
+//
+// Separada en 2 (pedido explícito, 2026-12-04, tras verse que /logistica/
+// inventario dejaba de cargar): calcularReporteStock ya es cara (un query
+// por sku+almacén con lote), así que la página del dashboard —que YA la
+// llama una vez para la pestaña "Stock"— debe reusar ese mismo resultado
+// acá en vez de pedirlo de nuevo. agruparStockUsuarios es la parte pura
+// (sin queries) que cualquiera puede reusar con filas ya calculadas;
+// calcularStockUsuarios (que sí vuelve a consultar todo) queda solo para
+// quien no tenga ese resultado a mano, como /stock-usuarios.
+export function agruparStockUsuarios(filas: FilaReporteStock[], familias: { prefijo: string; nombre: string }[]): FilaStockUsuarios[] {
   const familiaPorPrefijo = new Map(familias.map((f) => [f.prefijo, f.nombre]));
 
   function familiaDeCodigo(codigo: string): string | null {
@@ -746,6 +754,17 @@ export async function calcularStockUsuarios(db: Db = prisma): Promise<FilaStockU
   return [...porClave.values()]
     .map((f) => ({ ...f, cantidad: Math.round(f.cantidad * 1000) / 1000 }))
     .sort((a, b) => a.codigo.localeCompare(b.codigo) || (a.lote ?? "").localeCompare(b.lote ?? ""));
+}
+
+// Para quien no tenga ya un FilaReporteStock[] a mano (hoy, solo
+// /stock-usuarios) — vuelve a calcular todo desde cero. La pestaña
+// "Stock Usuarios" del dashboard NO debe usar esta función: ya tiene las
+// filas de la pestaña "Stock" y debe llamar agruparStockUsuarios con
+// ellas directamente, para no pagar calcularReporteStock dos veces en la
+// misma carga de página.
+export async function calcularStockUsuarios(db: Db = prisma): Promise<FilaStockUsuarios[]> {
+  const [filas, familias] = await Promise.all([calcularReporteStock(undefined, db), db.familia.findMany({ where: { activo: true } })]);
+  return agruparStockUsuarios(filas, familias);
 }
 
 export type TipoMovimientoAlmacen = "INGRESO" | "TRASLADO_ENTRADA" | "TRASLADO_SALIDA" | "CONSUMO" | "DEVOLUCION";

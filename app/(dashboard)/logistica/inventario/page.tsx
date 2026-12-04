@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatDateTime, formatCantidad, serializar } from "@/lib/utils";
-import { calcularReporteStock, calcularStockUsuarios } from "@/lib/stock-almacen";
+import { agruparStockUsuarios, calcularReporteStock } from "@/lib/stock-almacen";
 import { StockUsuariosTable } from "@/components/shared/stock-usuarios-table";
 import { ReporteStockTable } from "./reporte-stock-table";
 import type { TipoMovimientoStock } from "@prisma/client";
@@ -34,15 +34,20 @@ const TIPO_VARIANT: Record<TipoMovimientoStock, "success" | "destructive" | "sec
 };
 
 export default async function InventarioPage() {
-  const [filasStock, movimientos, filasStockUsuarios] = await Promise.all([
+  const [filasStock, movimientos, familias] = await Promise.all([
     calcularReporteStock(),
     prisma.movimientoStock.findMany({
       include: { sku: true, almacenOrigen: true, almacenDestino: true },
       orderBy: { fecha: "desc" },
       take: 50,
     }),
-    calcularStockUsuarios(),
+    prisma.familia.findMany({ where: { activo: true } }),
   ]);
+  // Reusa filasStock (ya calculado arriba para la pestaña "Stock") en vez
+  // de volver a correr calcularReporteStock: esa consulta es cara (un
+  // query por sku+almacén con lote) y pedirla 2 veces en la misma carga
+  // de página era lo que hacía que /logistica/inventario dejara de cargar.
+  const filasStockUsuarios = agruparStockUsuarios(filasStock, familias);
 
   return (
     <div>
