@@ -121,7 +121,8 @@ async function validarCategoriaExclusivaSiAplica(almacen: Almacen, items: Item[]
 async function validarVehiculoSiAplica(
   almacenesUsados: Almacen[],
   vehiculoPlaca: string | undefined,
-  horometroKilometraje: number | undefined
+  horometroKilometraje: number | undefined,
+  db: Db = prisma
 ): Promise<{ error?: string }> {
   if (!almacenesUsados.some((a) => a.categoriaGeneral === "COMBUSTIBLE")) return {};
 
@@ -132,7 +133,7 @@ async function validarVehiculoSiAplica(
     return { error: "El horómetro/kilometraje del vehículo es obligatorio en este almacén." };
   }
 
-  const vehiculo = await prisma.vehiculo.findUnique({ where: { placa: vehiculoPlaca } });
+  const vehiculo = await db.vehiculo.findUnique({ where: { placa: vehiculoPlaca } });
   if (!vehiculo || !vehiculo.activo) {
     return { error: "Esa placa no está en la lista de vehículos. Agrégala en Listas > Vehículos." };
   }
@@ -363,7 +364,7 @@ export async function crearConsumoAlmacenAction(data: ConsumoAlmacenInput): Prom
       if (resultado.error) throw new Error(resultado.error);
       const { itemsConPrecio, almacenesUsados } = resultado;
 
-      const permisoVehiculo = await validarVehiculoSiAplica(almacenesUsados!, vehiculoPlaca, horometroKilometraje);
+      const permisoVehiculo = await validarVehiculoSiAplica(almacenesUsados!, vehiculoPlaca, horometroKilometraje, tx);
       if (permisoVehiculo.error) throw new Error(permisoVehiculo.error);
 
       const existentes = await tx.consumoAlmacen.findMany({ select: { numero: true } });
@@ -479,7 +480,7 @@ export async function actualizarConsumoAlmacenAction(
       if (resultado.error) throw new Error(resultado.error);
       const { itemsConPrecio, almacenesUsados } = resultado;
 
-      const permisoVehiculo = await validarVehiculoSiAplica(almacenesUsados!, vehiculoPlaca, horometroKilometraje);
+      const permisoVehiculo = await validarVehiculoSiAplica(almacenesUsados!, vehiculoPlaca, horometroKilometraje, tx);
       if (permisoVehiculo.error) throw new Error(permisoVehiculo.error);
 
       await tx.consumoAlmacen.update({
