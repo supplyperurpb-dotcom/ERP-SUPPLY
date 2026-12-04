@@ -12,7 +12,7 @@ import { crearSkusNoValoradosAction, eliminarSkuAction } from "@/lib/actions/sku
 import { useConfirm } from "@/components/shared/confirm-dialog-provider";
 import { SkuFormDialog } from "./sku-form-dialog";
 
-const POR_PAGINA = 50;
+const POR_PAGINA = 20;
 
 export function SkuTable({
   skus,
@@ -99,7 +99,7 @@ export function SkuTable({
           No se encontró ningún SKU que coincida con &quot;{busqueda}&quot;.
         </p>
       ) : (
-        <Table containerClassName="min-h-0 flex-1 rounded-md border">
+        <Table containerClassName="min-h-0 max-h-none flex-1 rounded-md border">
           <TableHeader className="sticky top-0 z-10 bg-background">
             <TableRow>
               <TableHead>Código</TableHead>

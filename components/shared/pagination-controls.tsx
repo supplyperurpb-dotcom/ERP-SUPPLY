@@ -47,7 +47,7 @@ export function PaginationControls({
   );
 }
 
-export const REGISTROS_POR_PAGINA = 50;
+export const REGISTROS_POR_PAGINA = 20;
 
 export function calcularPagina(paginaParam: string | undefined): number {
   const pagina = Number(paginaParam);

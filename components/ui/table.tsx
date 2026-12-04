@@ -1,18 +1,27 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
+// Encabezado fijo + lista con su propia barra de desplazamiento (pedido
+// explícito, 2026-12-04, para toda vista con listado de items, ya creada
+// o nueva): por defecto acá, en el componente base, en vez de en cada
+// tabla por separado — así alcanza con esto para todas las que ya existen
+// y para cualquiera nueva que se arme con estos mismos componentes. Quien
+// necesite otra altura o ningún límite puede seguir pisándolo con
+// containerClassName (se mergea con twMerge, gana lo último).
 const Table = React.forwardRef<
   HTMLTableElement,
   React.HTMLAttributes<HTMLTableElement> & { containerClassName?: string }
 >(({ className, containerClassName, ...props }, ref) => (
-  <div className={cn("relative w-full overflow-auto", containerClassName)}>
+  <div className={cn("relative max-h-[70vh] w-full overflow-auto", containerClassName)}>
     <table ref={ref} className={cn("w-full caption-bottom text-sm", className)} {...props} />
   </div>
 ));
 Table.displayName = "Table";
 
 const TableHeader = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
-  ({ className, ...props }, ref) => <thead ref={ref} className={cn("[&_tr]:border-b", className)} {...props} />
+  ({ className, ...props }, ref) => (
+    <thead ref={ref} className={cn("sticky top-0 z-10 bg-background [&_tr]:border-b", className)} {...props} />
+  )
 );
 TableHeader.displayName = "TableHeader";
 

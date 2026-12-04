@@ -60,7 +60,7 @@ function correlativo(numero: string): number {
   return match ? parseInt(match[1], 10) : 0;
 }
 
-const POR_PAGINA = 40;
+const POR_PAGINA = 20;
 const TODOS_ESTADOS = "__todos__";
 const TODAS_CATEGORIAS = "__todas__";
 const TODOS_COMPRADORES = "__todos__";
@@ -288,7 +288,7 @@ export function OrdenesCompraTable({ filas }: { filas: FilaOrdenCompra[] }) {
           No se encontró ninguna orden que coincida con &quot;{busqueda}&quot;.
         </p>
       ) : (
-        <Table containerClassName="min-h-0 flex-1 rounded-md border">
+        <Table containerClassName="min-h-0 max-h-none flex-1 rounded-md border">
           <TableHeader className="sticky top-0 z-10 bg-background">
             <TableRow>
               <TableHead>

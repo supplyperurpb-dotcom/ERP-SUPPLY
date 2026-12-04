@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cn, formatCantidad, formatDate, formatMoneda } from "@/lib/utils";
 import type { FilaMovimientoAlmacen, TipoMovimientoAlmacen } from "@/lib/stock-almacen";
 
-const POR_PAGINA = 50;
+const POR_PAGINA = 20;
 
 const TIPO_LABEL: Record<TipoMovimientoAlmacen, string> = {
   INGRESO: "Ingreso",

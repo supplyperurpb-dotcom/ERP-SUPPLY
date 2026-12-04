@@ -11,7 +11,7 @@ import { formatCantidad, formatDate } from "@/lib/utils";
 import type { FilaStockUsuarios } from "@/lib/stock-almacen";
 
 const FAMILIAS = ["Agroquímico", "Fertilizante", "Ósmosis", "Suministros"] as const;
-const POR_PAGINA = 50;
+const POR_PAGINA = 20;
 
 // Vista de solo lectura, sin precio ni valorización (pedido explícito,
 // 2026-12-04) — la usan tanto la pestaña "Stock Usuarios" de Inventario

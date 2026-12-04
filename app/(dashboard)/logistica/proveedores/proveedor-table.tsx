@@ -23,7 +23,7 @@ import { eliminarProveedorAction } from "@/lib/actions/proveedor-actions";
 import { useConfirm } from "@/components/shared/confirm-dialog-provider";
 import { ProveedorFormDialog } from "./proveedor-form-dialog";
 
-const POR_PAGINA = 50;
+const POR_PAGINA = 20;
 
 // Ubicación a mostrar: país (extranjero), o departamento/provincia/distrito
 // (nacional), o "lugar" como último recurso para proveedores creados antes

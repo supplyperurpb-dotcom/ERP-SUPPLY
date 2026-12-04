@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { NotificacionPendiente } from "@/lib/notificaciones";
 
-const POR_PAGINA = 10;
+const POR_PAGINA = 20;
 
 export function NotificacionesBell({ notificaciones }: { notificaciones: NotificacionPendiente[] }) {
   const hay = notificaciones.length > 0;

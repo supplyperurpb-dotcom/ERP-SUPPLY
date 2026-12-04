@@ -8,7 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { formatCantidad, formatDate, formatMoneda } from "@/lib/utils";
 import type { FilaReporteStock } from "@/lib/stock-almacen";
 
-const POR_PAGINA = 50;
+const POR_PAGINA = 20;
 
 export function ReporteStockTable({
   filas,

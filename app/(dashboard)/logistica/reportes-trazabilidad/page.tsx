@@ -6,7 +6,7 @@ import { FiltrosTrazabilidadBar } from "./filtros-trazabilidad";
 import { ResumenTrazabilidadCards } from "./resumen-trazabilidad";
 import { TablaTrazabilidad } from "./tabla-trazabilidad";
 
-const POR_PAGINA = 50;
+const POR_PAGINA = 20;
 
 export default async function ReportesTrazabilidadPage({
   searchParams,
