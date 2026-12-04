@@ -23,6 +23,7 @@ export function VehiculoForm({
 
   const [placa, setPlaca] = useState(edicion?.valoresIniciales.placa ?? "");
   const [codigoEquipo, setCodigoEquipo] = useState(edicion?.valoresIniciales.codigoEquipo ?? "");
+  const [descripcion, setDescripcion] = useState(edicion?.valoresIniciales.descripcion ?? "");
   const [areaUsuaria, setAreaUsuaria] = useState(edicion?.valoresIniciales.areaUsuaria ?? "");
   const [tipo, setTipo] = useState(edicion?.valoresIniciales.tipo ?? "");
   const [enviando, setEnviando] = useState(false);
@@ -44,6 +45,7 @@ export function VehiculoForm({
     const payload: VehiculoInput = {
       placa,
       codigoEquipo,
+      descripcion,
       areaUsuaria: areaUsuaria as VehiculoInput["areaUsuaria"],
       tipo: tipo as VehiculoInput["tipo"],
     };
@@ -91,6 +93,15 @@ export function VehiculoForm({
               value={codigoEquipo}
               onChange={(e) => setCodigoEquipo(e.target.value.toUpperCase())}
               placeholder="Ej. EQ-045"
+            />
+          </div>
+          <div className="space-y-2 sm:col-span-2 lg:col-span-2">
+            <Label htmlFor="descripcion">Descripción</Label>
+            <Input
+              id="descripcion"
+              value={descripcion}
+              onChange={(e) => setDescripcion(e.target.value)}
+              placeholder="Ej. Camioneta Ford Ranger"
             />
           </div>
           <div className="space-y-2">

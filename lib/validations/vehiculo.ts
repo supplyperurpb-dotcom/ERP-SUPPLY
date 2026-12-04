@@ -25,6 +25,7 @@ export const vehiculoSchema = z.object({
     .transform((v) => v.toUpperCase())
     .optional()
     .or(z.literal("")),
+  descripcion: z.string().trim().max(200).optional().or(z.literal("")),
   areaUsuaria: z.enum(AREAS, { required_error: "Selecciona el área usuaria" }),
   tipo: z.enum(
     TIPOS_VEHICULO.map((t) => t.valor) as [string, ...string[]],

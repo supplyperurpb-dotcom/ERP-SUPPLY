@@ -11,7 +11,6 @@ import { siguienteNumero, nombreCompletoRetirador } from "@/lib/utils";
 import { obtenerCamposCostosAgrupados } from "@/lib/listas";
 import { AREAS_EMPRESA } from "@/lib/constants/compras";
 import { PERMITIR_ATENDER_SOLICITUD_DESPACHO_EN_CONSUMO } from "@/lib/constants/almacenes";
-import { TIPOS_VEHICULO } from "@/lib/validations/vehiculo";
 import { ConsumoAlmacenForm } from "./consumo-almacen-form";
 
 export default async function NuevoConsumoAlmacenPage({
@@ -136,7 +135,7 @@ export default async function NuevoConsumoAlmacenPage({
           id: v.id,
           placa: v.placa,
           codigoEquipo: v.codigoEquipo,
-          tipo: TIPOS_VEHICULO.find((t) => t.valor === v.tipo)?.nombre ?? v.tipo,
+          descripcion: v.descripcion,
         }))}
         almacenIdInicial={almacenId}
         solicitudesDespachoInicial={solicitudesDespacho.map((s) => ({

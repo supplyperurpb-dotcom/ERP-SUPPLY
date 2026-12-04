@@ -17,6 +17,7 @@ export default async function VehiculosPage() {
     id: v.id,
     placa: v.placa,
     codigoEquipo: v.codigoEquipo,
+    descripcion: v.descripcion,
     areaUsuaria: AREAS_EMPRESA.find((a) => a.valor === v.areaUsuaria)?.nombre ?? v.areaUsuaria,
     tipo: TIPOS_VEHICULO.find((t) => t.valor === v.tipo)?.nombre ?? v.tipo,
     activo: v.activo,

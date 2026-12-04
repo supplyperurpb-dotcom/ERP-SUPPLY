@@ -2,7 +2,7 @@
 
 import { Combobox } from "@/components/ui/combobox";
 
-export type VehiculoOpcionCombobox = { id: string; placa: string; tipo: string; codigoEquipo?: string | null };
+export type VehiculoOpcionCombobox = { id: string; placa: string; descripcion?: string | null; codigoEquipo?: string | null };
 
 /** Selector con filtro por placa, usado al registrar un Consumo de un almacén de Combustible. */
 export function VehiculoCombobox({
@@ -20,20 +20,20 @@ export function VehiculoCombobox({
       value={value}
       onSelect={onSelect}
       ancho={420}
-      placeholder="Busca por placa..."
-      searchPlaceholder="Buscar por placa..."
+      placeholder="Busca por placa o descripción..."
+      searchPlaceholder="Buscar por placa o descripción..."
       emptyMessage="Ningún vehículo coincide. Agrégalo en Listas &gt; Vehículos."
       itemKey={(v) => v.id}
       matchValue={(v) => v.placa}
-      searchValue={(v) => `${v.placa} ${v.codigoEquipo ?? ""}`}
+      searchValue={(v) => `${v.placa} ${v.descripcion ?? ""} ${v.codigoEquipo ?? ""}`}
       renderSeleccionado={(v) => (
         <>
-          <span className="font-mono">{v.placa}</span> — {v.tipo}
+          <span className="font-mono">{v.placa}</span> — {v.descripcion ?? "Sin descripción"}
         </>
       )}
       renderItem={(v) => (
         <span className="truncate">
-          <span className="font-mono">{v.placa}</span> — {v.tipo}
+          <span className="font-mono">{v.placa}</span> — {v.descripcion ?? "Sin descripción"}
           {v.codigoEquipo ? ` (${v.codigoEquipo})` : ""}
         </span>
       )}

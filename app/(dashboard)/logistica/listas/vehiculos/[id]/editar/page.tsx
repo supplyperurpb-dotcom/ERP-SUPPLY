@@ -13,6 +13,7 @@ export default async function EditarVehiculoPage({ params }: { params: Promise<{
   const valoresIniciales: VehiculoInput = {
     placa: vehiculo.placa,
     codigoEquipo: vehiculo.codigoEquipo ?? "",
+    descripcion: vehiculo.descripcion ?? "",
     // Ver nota equivalente en devoluciones/[id]/editar/page.tsx.
     areaUsuaria: vehiculo.areaUsuaria as VehiculoInput["areaUsuaria"],
     tipo: vehiculo.tipo,

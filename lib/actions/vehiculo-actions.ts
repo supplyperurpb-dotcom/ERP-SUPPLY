@@ -45,6 +45,7 @@ export async function crearVehiculoAction(data: VehiculoInput): Promise<Vehiculo
       data: {
         placa: parsed.data.placa,
         codigoEquipo: parsed.data.codigoEquipo || null,
+        descripcion: parsed.data.descripcion || null,
         areaUsuaria: parsed.data.areaUsuaria,
         tipo: parsed.data.tipo as never,
       },
@@ -84,6 +85,7 @@ export async function actualizarVehiculoAction(id: string, data: VehiculoInput):
       data: {
         placa: parsed.data.placa,
         codigoEquipo: parsed.data.codigoEquipo || null,
+        descripcion: parsed.data.descripcion || null,
         areaUsuaria: parsed.data.areaUsuaria,
         tipo: parsed.data.tipo as never,
       },

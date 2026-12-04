@@ -609,6 +609,13 @@ model Vehiculo {
   // vehicular formal, o para identificarlo junto a su placa). Opcional,
   // pero único cuando se indica (NULL no choca con NULL en Postgres).
   codigoEquipo String?      @unique
+  // Texto libre con el modelo/equipo real (p. ej. "CAMIONETA FORD RANGER",
+  // "GRUPO ELECTROGENO ALQUILADO AKSA - CASETA DE RIEGO") — pedido
+  // explícito, 2026-12-04: el Tipo (4 valores fijos) es demasiado
+  // genérico para mostrar en el selector de Consumo de combustible, que
+  // ahora muestra Placa + Descripción en vez de Placa + Tipo (ver
+  // VehiculoCombobox).
+  descripcion  String?
   areaUsuaria  AreaEmpresa
   tipo         TipoVehiculo
   activo       Boolean      @default(true)

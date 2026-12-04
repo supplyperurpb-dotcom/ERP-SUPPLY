@@ -2,7 +2,6 @@ import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/shared/page-header";
 import { prisma } from "@/lib/db/prisma";
 import { calcularStockAlmacen, calcularStockPorLote, almacenPermitidoParaConsumo, type FilaStockAlmacen } from "@/lib/stock-almacen";
-import { TIPOS_VEHICULO } from "@/lib/validations/vehiculo";
 import { nombreCompletoRetirador } from "@/lib/utils";
 import { obtenerCamposCostosAgrupados } from "@/lib/listas";
 import { ConsumoAlmacenForm } from "../../nuevo/consumo-almacen-form";
@@ -155,7 +154,7 @@ export default async function EditarConsumoAlmacenPage({ params }: { params: Pro
           id: v.id,
           placa: v.placa,
           codigoEquipo: v.codigoEquipo,
-          tipo: TIPOS_VEHICULO.find((t) => t.valor === v.tipo)?.nombre ?? v.tipo,
+          descripcion: v.descripcion,
         }))}
         solicitudesDespachoInicial={[]}
         edicion={{ id: consumo.id, valoresIniciales }}
