@@ -21,6 +21,7 @@ type TarjaDisponible = {
   id: string;
   numero: string;
   palletNumero: string;
+  variedad: string;
   cantidadBandejas: number;
   pesoNetoKg: number;
   pesoBrutoKg: number;
@@ -183,6 +184,7 @@ export function DespachoIndustrialForm({
                     <TableHead className="w-10" />
                     <TableHead>Tarja</TableHead>
                     <TableHead>Pallet</TableHead>
+                    <TableHead>Variedad</TableHead>
                     <TableHead>Bandejas</TableHead>
                     <TableHead>Peso neto</TableHead>
                     <TableHead>Peso bruto</TableHead>
@@ -201,6 +203,7 @@ export function DespachoIndustrialForm({
                       </TableCell>
                       <TableCell className="font-medium">{t.numero}</TableCell>
                       <TableCell>{t.palletNumero}</TableCell>
+                      <TableCell>{t.variedad || "—"}</TableCell>
                       <TableCell>{formatCantidad(t.cantidadBandejas)}</TableCell>
                       <TableCell>{formatKg(t.pesoNetoKg)}</TableCell>
                       <TableCell>{formatKg(t.pesoBrutoKg)}</TableCell>
