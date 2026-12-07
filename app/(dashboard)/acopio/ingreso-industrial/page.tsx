@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus, Snowflake } from "lucide-react";
+import { Download, Plus, Snowflake } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -66,18 +66,30 @@ export default async function IngresoIndustrialPage({
   const totalPaginas = Math.max(1, Math.ceil(total / REGISTROS_POR_PAGINA));
   const hayFiltro = Boolean(desde || hasta || numero || variedad);
 
+  const queryExcel = new URLSearchParams();
+  if (desdeEfectivo) queryExcel.set("desde", desdeEfectivo);
+  if (hastaEfectivo) queryExcel.set("hasta", hastaEfectivo);
+
   return (
     <div>
       <PageHeader
         titulo="Ingreso Industrial Planta"
         descripcion="Registro de descarte de planta, separado de Ingreso de Materia Prima: cada camión agrupa una o más líneas de pesaje por variedad, con tara y peso neto calculados automáticamente."
         acciones={
-          <Button asChild>
-            <Link href="/acopio/ingreso-industrial/nuevo">
-              <Plus className="mr-2 h-4 w-4" />
-              Nuevo ingreso Industrial Planta
-            </Link>
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" asChild>
+              <Link href={`/api/excel/ingreso-industrial${queryExcel.toString() ? `?${queryExcel.toString()}` : ""}`}>
+                <Download className="mr-2 h-4 w-4" />
+                Exportar a Excel
+              </Link>
+            </Button>
+            <Button asChild>
+              <Link href="/acopio/ingreso-industrial/nuevo">
+                <Plus className="mr-2 h-4 w-4" />
+                Nuevo ingreso Industrial Planta
+              </Link>
+            </Button>
+          </div>
         }
       />
 
