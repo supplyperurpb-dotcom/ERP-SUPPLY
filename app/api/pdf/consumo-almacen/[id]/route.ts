@@ -33,6 +33,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     horaRetiro: consumo.horaRetiro,
     retiradoPorNombre: consumo.retiradoPor ?? "—",
     retiradoPorDni: consumo.retiradoPorDni,
+    retiradoPorArea: consumo.retiradoPorArea,
     // Pedido explícito, 2026-11-29: ya no el nombre completo, sino el mismo
     // código corto usado en el resto del sistema (inicial + primer
     // apellido, ver codigoAprobador) — "JOSE RUIZ GARCES" -> "JRUIZ".

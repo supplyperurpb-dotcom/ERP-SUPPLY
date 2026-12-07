@@ -195,6 +195,11 @@ export const consumoAlmacenSchema = z
       .string()
       .trim()
       .regex(/^\d{8}$/, "El DNI de quien retira es obligatorio"),
+    // Área de quien retira, jalada del mismo catálogo — se imprime en el
+    // PDF del consumo (pedido explícito, 2026-12-07). No se vuelve a pedir
+    // al usuario: la pone el combobox, por eso queda opcional acá (un
+    // consumo antiguo, creado antes de este campo, no la tiene).
+    retiradoPorArea: z.string().trim().max(100).optional().or(z.literal("")),
     // Solo obligatorios cuando el almacén de origen es de categoría
     // COMBUSTIBLE (lo exige el servidor, ver validarVehiculoSiAplica en
     // crearConsumoAlmacenAction) — en los demás almacenes quedan vacíos.

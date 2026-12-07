@@ -1424,6 +1424,11 @@ model ConsumoAlmacen {
   // (no FK) para que el historial no cambie si luego se edita/desactiva
   // ese retirador.
   retiradoPorDni       String?
+  // Área de quien retira, jalada del catálogo RetiradorAutorizado al
+  // seleccionarlo (pedido explícito, 2026-12-07) — igual que
+  // retiradoPorDni, queda guardada como texto plano (no FK) para que el
+  // historial no cambie si luego se edita ese retirador.
+  retiradoPorArea      String?
   // Placa del vehículo que recibe el combustible, jalada del catálogo
   // Vehiculo al seleccionarlo — igual que retiradoPorDni, queda guardada
   // como texto plano (no FK). Junto con horometroKilometraje, solo se

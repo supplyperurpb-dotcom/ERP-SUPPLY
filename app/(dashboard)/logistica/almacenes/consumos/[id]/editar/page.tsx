@@ -116,6 +116,7 @@ export default async function EditarConsumoAlmacenPage({ params }: { params: Pro
     horaRetiro: consumo.horaRetiro ?? "",
     retiradoPor: consumo.retiradoPor ?? "",
     retiradoPorDni: consumo.retiradoPorDni ?? "",
+    retiradoPorArea: consumo.retiradoPorArea ?? "",
     vehiculoPlaca: consumo.vehiculoPlaca ?? "",
     horometroKilometraje: consumo.horometroKilometraje ? Number(consumo.horometroKilometraje) : undefined,
     firmaArchivo: consumo.firmaArchivo ?? "",

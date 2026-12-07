@@ -124,6 +124,7 @@ export async function generarConsumoAlmacenPdf({
   horaRetiro,
   retiradoPorNombre,
   retiradoPorDni,
+  retiradoPorArea,
   registradoPor,
   vehiculoPlaca,
   horometroKilometraje,
@@ -138,6 +139,7 @@ export async function generarConsumoAlmacenPdf({
   horaRetiro: string | null;
   retiradoPorNombre: string;
   retiradoPorDni: string | null;
+  retiradoPorArea: string | null;
   registradoPor: string;
   vehiculoPlaca: string | null;
   horometroKilometraje: number | null;
@@ -258,7 +260,12 @@ export async function generarConsumoAlmacenPdf({
   // filaDato): el nombre se abrevia a inicial + apellido(s) para que
   // nunca haga falta recortarlo, y el DNI va en una línea aparte debajo,
   // no pegado al nombre.
-  function filaRetiradoRegistrado(nombreRetirado: string, dniRetirado: string | null, nombreRegistrado: string) {
+  function filaRetiradoRegistrado(
+    nombreRetirado: string,
+    dniRetirado: string | null,
+    areaRetirado: string | null,
+    nombreRegistrado: string
+  ) {
     const colAncho = ANCHO_UTIL / 2;
     const anchoCol1 = colAncho - 6;
     const anchoCol2 = ANCHO_UTIL - colAncho - 2;
@@ -285,14 +292,23 @@ export async function generarConsumoAlmacenPdf({
       color: NEGRO,
     });
 
-    if (dniRetirado) {
+    const dniArea = [dniRetirado ? `DNI: ${dniRetirado}` : null, areaRetirado ? `ÁREA: ${areaRetirado}` : null]
+      .filter(Boolean)
+      .join(" · ");
+    if (dniArea) {
       y -= GAP_LABEL_VALOR;
-      page.drawText(`DNI: ${dniRetirado}`, { x: MARGEN, y, size: TAM_LABEL - 1, font: regular, color: GRIS });
+      page.drawText(truncarTexto(regular, dniArea, TAM_LABEL - 1, ANCHO_UTIL), {
+        x: MARGEN,
+        y,
+        size: TAM_LABEL - 1,
+        font: regular,
+        color: GRIS,
+      });
     }
     y -= GAP_FILA_DATO;
   }
   filaDato("FECHA Y HORA", `${fecha.toLocaleDateString("es-PE")}${horaRetiro ? ` ${horaRetiro}` : ""}`);
-  filaRetiradoRegistrado(retiradoPorNombre, retiradoPorDni, registradoPor);
+  filaRetiradoRegistrado(retiradoPorNombre, retiradoPorDni, retiradoPorArea, registradoPor);
   if (vehiculoPlaca) filaDato("PLACA DEL VEHÍCULO", vehiculoPlaca);
   if (horometroKilometraje !== null) filaDato("HORÓMETRO / KILOMETRAJE", String(horometroKilometraje));
 
@@ -377,7 +393,7 @@ export async function generarConsumoAlmacenPdf({
     y -= 14;
 
     filaDato("FECHA Y HORA", `${fecha.toLocaleDateString("es-PE")}${horaRetiro ? ` ${horaRetiro}` : ""}`);
-    filaRetiradoRegistrado(retiradoPorNombre, retiradoPorDni, registradoPor);
+    filaRetiradoRegistrado(retiradoPorNombre, retiradoPorDni, retiradoPorArea, registradoPor);
 
     page.drawLine({ start: { x: MARGEN, y }, end: { x: ANCHO_PAGINA - MARGEN, y }, thickness: 0.5, color: GRIS_CLARO });
     y -= 16;

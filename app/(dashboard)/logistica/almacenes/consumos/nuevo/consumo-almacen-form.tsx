@@ -159,6 +159,7 @@ export function ConsumoAlmacenForm({
       horaRetiro: horaLocalAhora(),
       retiradoPor: "",
       retiradoPorDni: "",
+      retiradoPorArea: "",
       vehiculoPlaca: "",
       horometroKilometraje: undefined,
       firmaArchivo: "",
@@ -645,6 +646,13 @@ export function ConsumoAlmacenForm({
               onSelect={(r) => {
                 form.setValue("retiradoPor", r.nombreCompleto, { shouldValidate: true });
                 form.setValue("retiradoPorDni", r.dni, { shouldValidate: true });
+                // El tipo de RetiradorAutorizadoCombobox no declara `area`
+                // (es común a otros usos del mismo combobox), pero
+                // `retiradoresDisponibles` sí la trae siempre — se busca
+                // por id en vez de ensanchar ese tipo compartido.
+                form.setValue("retiradoPorArea", retiradoresDisponibles.find((x) => x.id === r.id)?.area ?? "", {
+                  shouldValidate: true,
+                });
               }}
             />
             {form.formState.errors.retiradoPor && (
