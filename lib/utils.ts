@@ -25,6 +25,16 @@ export function nombreCompletoRetirador(r: { nombres: string; apellidoPaterno: s
   return [r.nombres, r.apellidoPaterno, r.apellidoMaterno].filter(Boolean).join(" ");
 }
 
+// Nombre abreviado de un RetiradorAutorizado para "Retirado por" en
+// Consumo/Devolución de Almacén (pedido explícito, 2026-12-07): solo la
+// inicial del primer nombre + el apellido paterno, nunca el nombre
+// completo ni el apellido materno — nombreCompletoRetirador sigue
+// usándose tal cual en el catálogo de Listas > Retiradores autorizados.
+export function nombreAbreviadoRetirador(r: { nombres: string; apellidoPaterno: string }): string {
+  const inicial = r.nombres.trim().charAt(0).toUpperCase();
+  return `${inicial}. ${r.apellidoPaterno}`.trim();
+}
+
 // Calcula el siguiente número de una serie tipo "IF-0001" a partir del
 // MÁXIMO correlativo ya usado (no de `count()` de filas). Usar `count()+1`
 // para numerar es frágil: si alguna fila se borra (o el conteo no coincide
