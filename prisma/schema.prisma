@@ -1442,9 +1442,29 @@ model ConsumoAlmacen {
   creadoPorId          String?
   createdAt            DateTime @default(now())
 
-  items ConsumoAlmacenItem[]
+  items     ConsumoAlmacenItem[]
+  sustentos ConsumoAlmacenSustento[]
 
   @@map("consumos_almacen")
+}
+
+// Sustentos adicionales del consumo, más allá de la foto de evidencia de
+// arriba (que sigue siendo única y obligatoria porque se incrusta en el PDF
+// del consumo, ver subirEvidenciaConsumoAction) — "Añadir sustento" permite
+// cuantos archivos se quiera (foto, PDF, cualquier formato), mismo patrón
+// que OrdenCompraSustento.
+model ConsumoAlmacenSustento {
+  id               String   @id @default(cuid())
+  consumoAlmacenId String
+  numero           Int
+  archivo          String
+  nombreArchivo    String
+  createdAt        DateTime @default(now())
+
+  consumoAlmacen ConsumoAlmacen @relation(fields: [consumoAlmacenId], references: [id], onDelete: Cascade)
+
+  @@index([consumoAlmacenId])
+  @@map("consumo_almacen_sustentos")
 }
 
 model ConsumoAlmacenItem {

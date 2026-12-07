@@ -11,7 +11,10 @@ export default async function EditarConsumoAlmacenPage({ params }: { params: Pro
   const { id } = await params;
 
   const [consumo, almacenesActivos, retiradores, vehiculos, camposCostos] = await Promise.all([
-    prisma.consumoAlmacen.findUnique({ where: { id }, include: { items: { include: { sku: true, proveedor: true } } } }),
+    prisma.consumoAlmacen.findUnique({
+      where: { id },
+      include: { items: { include: { sku: true, proveedor: true } }, sustentos: { orderBy: { numero: "asc" } } },
+    }),
     prisma.almacen.findMany({ where: { activo: true }, orderBy: { nombre: "asc" } }),
     prisma.retiradorAutorizado.findMany({
       where: { activo: true },
@@ -117,6 +120,7 @@ export default async function EditarConsumoAlmacenPage({ params }: { params: Pro
     horometroKilometraje: consumo.horometroKilometraje ? Number(consumo.horometroKilometraje) : undefined,
     firmaArchivo: consumo.firmaArchivo ?? "",
     fotoEvidenciaArchivo: consumo.fotoEvidenciaArchivo ?? "",
+    sustentos: [],
     observaciones: consumo.observaciones ?? "",
     items: consumo.items.map((item) => ({
       almacenOrigenId: item.almacenOrigenId,
@@ -157,6 +161,7 @@ export default async function EditarConsumoAlmacenPage({ params }: { params: Pro
           descripcion: v.descripcion,
         }))}
         solicitudesDespachoInicial={[]}
+        sustentosExistentes={consumo.sustentos.map((s) => ({ id: s.id, numero: s.numero, nombreArchivo: s.nombreArchivo }))}
         edicion={{ id: consumo.id, valoresIniciales }}
       />
     </div>

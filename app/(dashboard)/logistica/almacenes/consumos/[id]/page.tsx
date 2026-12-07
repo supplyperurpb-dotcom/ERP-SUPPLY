@@ -14,7 +14,7 @@ export default async function ConsumoAlmacenDetallePage({ params }: { params: Pr
 
   const consumo = await prisma.consumoAlmacen.findUnique({
     where: { id },
-    include: { items: { include: { sku: true, almacenOrigen: true } } },
+    include: { items: { include: { sku: true, almacenOrigen: true } }, sustentos: { orderBy: { numero: "asc" } } },
   });
   if (!consumo) notFound();
 
@@ -140,6 +140,25 @@ export default async function ConsumoAlmacenDetallePage({ params }: { params: Pr
               alt="Firma de quien retira el material"
               className="h-24 w-auto rounded border bg-white"
             />
+          </div>
+        )}
+        {consumo.sustentos.length > 0 && (
+          <div className="sm:col-span-2 lg:col-span-4">
+            <p className="text-muted-foreground mb-1">Sustentos</p>
+            <ul className="space-y-1">
+              {consumo.sustentos.map((s) => (
+                <li key={s.id}>
+                  <a
+                    href={`/api/almacenes/consumos/sustento/${s.id}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium underline underline-offset-2"
+                  >
+                    {s.numero}. {s.nombreArchivo}
+                  </a>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
       </div>

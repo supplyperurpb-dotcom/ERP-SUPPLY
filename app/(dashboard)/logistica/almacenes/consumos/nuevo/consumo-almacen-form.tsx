@@ -21,6 +21,8 @@ import type { CampoCostos } from "@/lib/listas";
 import { FirmaCanvas } from "@/components/shared/firma-canvas";
 import { RetiradorAutorizadoCombobox } from "@/components/shared/retirador-autorizado-combobox";
 import { VehiculoCombobox, type VehiculoOpcionCombobox } from "@/components/shared/vehiculo-combobox";
+import { SustentosConsumoField, type SustentoConsumo } from "../sustentos-consumo-field";
+import { SustentosConsumoEditarSection, type SustentoConsumoGuardado } from "../sustentos-consumo-editar-section";
 import { fechaLocalHoy, horaLocalAhora, formatCantidad } from "@/lib/utils";
 import { categoriaAlmacenExigidaPorSku, ETIQUETA_CATEGORIA_ALMACEN } from "@/lib/constants/sku";
 import { consumoAlmacenSchema, type ConsumoAlmacenInput } from "@/lib/validations/almacen";
@@ -93,6 +95,7 @@ export function ConsumoAlmacenForm({
   vehiculos,
   almacenIdInicial,
   solicitudesDespachoInicial,
+  sustentosExistentes,
   edicion,
 }: {
   almacenes: Opcion[];
@@ -118,6 +121,10 @@ export function ConsumoAlmacenForm({
    * origen" — cada línea se arma con el botón "Ver Productos", que deja
    * repartir un mismo producto entre varios almacenes. */
   solicitudesDespachoInicial: SolicitudDespachoInicial[];
+  /** Sustentos adicionales ya guardados (solo aplica editando un consumo
+   * existente, ver consumos/[id]/editar/page.tsx) — en creación se arman en
+   * memoria con SustentosConsumoField hasta guardar. */
+  sustentosExistentes?: SustentoConsumoGuardado[];
   /** Presente solo cuando el formulario edita un consumo ya existente.
    * `stockPorAlmacen`/`lotesPorAlmacen` ya vienen ajustados por la página
    * (ver consumos/[id]/editar/page.tsx): incluyen de vuelta lo que este
@@ -128,6 +135,7 @@ export function ConsumoAlmacenForm({
   const [firmaFile, setFirmaFile] = useState<File | null>(null);
   const [fotoFile, setFotoFile] = useState<File | null>(null);
   const [subiendoArchivos, setSubiendoArchivos] = useState(false);
+  const [sustentos, setSustentos] = useState<SustentoConsumo[]>([]);
   // Fecha de registro: siempre hoy, bloqueada — igual que en Ingreso. Al
   // editar, queda como se registró originalmente (nunca se retrofecha).
   const fecha = edicion?.valoresIniciales.fecha ?? (fechaLocalHoy() as unknown as Date);
@@ -155,6 +163,7 @@ export function ConsumoAlmacenForm({
       horometroKilometraje: undefined,
       firmaArchivo: "",
       fotoEvidenciaArchivo: "",
+      sustentos: [],
       observaciones: "",
       items: atendiendoSolicitudes ? [] : [itemVacio(almacenIdInicial ?? "")],
     },
@@ -164,6 +173,10 @@ export function ConsumoAlmacenForm({
   const items = useWatch({ control: form.control, name: "items" }) ?? [];
   const firmaArchivoActual = edicion?.valoresIniciales.firmaArchivo;
   const fotoArchivoActual = edicion?.valoresIniciales.fotoEvidenciaArchivo;
+  function handleSustentosChange(nuevos: SustentoConsumo[]) {
+    setSustentos(nuevos);
+    form.setValue("sustentos", nuevos);
+  }
   const retiradoPorDni = useWatch({ control: form.control, name: "retiradoPorDni" });
   const vehiculoPlaca = useWatch({ control: form.control, name: "vehiculoPlaca" });
 
@@ -717,6 +730,12 @@ export function ConsumoAlmacenForm({
               <p className="text-sm font-medium text-destructive">{form.formState.errors.fotoEvidenciaArchivo.message}</p>
             )}
           </div>
+
+          {edicion ? (
+            <SustentosConsumoEditarSection consumoAlmacenId={edicion.id} sustentos={sustentosExistentes ?? []} />
+          ) : (
+            <SustentosConsumoField value={sustentos} onChange={handleSustentosChange} />
+          )}
         </CardContent>
       </Card>
 

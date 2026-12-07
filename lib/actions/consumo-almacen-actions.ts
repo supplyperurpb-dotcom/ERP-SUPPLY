@@ -14,7 +14,7 @@ import {
   type StockPorAlmacen,
 } from "@/lib/stock-almacen";
 import { categoriaAlmacenExigidaPorSku, ETIQUETA_CATEGORIA_ALMACEN } from "@/lib/constants/sku";
-import { subirArchivo } from "@/lib/storage";
+import { subirArchivo, crearUrlSubidaFirmada } from "@/lib/storage";
 import { consumoAlmacenSchema, type ConsumoAlmacenInput } from "@/lib/validations/almacen";
 import type { Almacen, AlmacenCategoriaGeneral, Prisma, PrismaClient } from "@prisma/client";
 
@@ -312,6 +312,82 @@ export async function subirEvidenciaConsumoAction(formData: FormData): Promise<{
   }
 }
 
+// Prepara la subida de un sustento adicional del consumo (foto, PDF,
+// cualquier formato) — mismo patrón que crearUrlSubidaSustentoOrdenAction en
+// orden-compra-actions.ts: el archivo no pasa por esta Server Action (choca
+// con el límite de payload), solo se valida el tamaño y se devuelve una URL
+// firmada; el cliente sube los bytes directo a Storage con
+// subirArchivoDirecto y recién después junta la ruta para mandarla, ya sea
+// en el arreglo `sustentos` del create (consumo nuevo) o a
+// agregarSustentoConsumoAction (consumo ya existente).
+export async function crearUrlSubidaSustentoConsumoAction(
+  nombreArchivo: string,
+  tamano: number
+): Promise<{ path?: string; token?: string; nombreArchivo?: string; error?: string }> {
+  if (tamano <= 0) return { error: "Selecciona un archivo." };
+  if (tamano > 50 * 1024 * 1024) return { error: "El archivo no puede superar 50 MB." };
+
+  const usuario = await getUsuarioActual();
+  if (!usuario) return { error: "Debes iniciar sesión." };
+
+  const extension = nombreArchivo.includes(".") ? nombreArchivo.split(".").pop() : "bin";
+  const ruta = `consumos-almacen/sustentos/${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${extension}`;
+  try {
+    const { ruta: path, token } = await crearUrlSubidaFirmada(ruta);
+    return { path, token, nombreArchivo };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "No se pudo preparar la subida." };
+  }
+}
+
+// Añade un sustento a un consumo YA EXISTENTE (editar) — en creación los
+// sustentos se mandan juntos dentro de crearConsumoAlmacenAction.
+export async function agregarSustentoConsumoAction(
+  consumoAlmacenId: string,
+  archivo: string,
+  nombreArchivo: string
+): Promise<{ error?: string } | undefined> {
+  const usuario = await getUsuarioActual();
+  if (!usuario) return { error: "Debes iniciar sesión." };
+
+  const consumo = await prisma.consumoAlmacen.findUnique({ where: { id: consumoAlmacenId } });
+  if (!consumo) return { error: "El consumo ya no existe." };
+
+  const ultimo = await prisma.consumoAlmacenSustento.findFirst({ where: { consumoAlmacenId }, orderBy: { numero: "desc" } });
+  await prisma.consumoAlmacenSustento.create({
+    data: { consumoAlmacenId, numero: (ultimo?.numero ?? 0) + 1, archivo, nombreArchivo },
+  });
+
+  revalidatePath(`/logistica/almacenes/consumos/${consumoAlmacenId}`);
+  revalidatePath(`/logistica/almacenes/consumos/${consumoAlmacenId}/editar`);
+  return undefined;
+}
+
+export async function eliminarSustentoConsumoAction(sustentoId: string): Promise<{ error?: string } | undefined> {
+  const usuario = await getUsuarioActual();
+  if (!usuario) return { error: "Debes iniciar sesión." };
+
+  const sustento = await prisma.consumoAlmacenSustento.findUnique({ where: { id: sustentoId } });
+  if (!sustento) return { error: "Este sustento ya no existe." };
+
+  await prisma.$transaction(async (tx) => {
+    await tx.consumoAlmacenSustento.delete({ where: { id: sustentoId } });
+    const restantes = await tx.consumoAlmacenSustento.findMany({
+      where: { consumoAlmacenId: sustento.consumoAlmacenId },
+      orderBy: { numero: "asc" },
+    });
+    for (let i = 0; i < restantes.length; i++) {
+      if (restantes[i].numero !== i + 1) {
+        await tx.consumoAlmacenSustento.update({ where: { id: restantes[i].id }, data: { numero: i + 1 } });
+      }
+    }
+  });
+
+  revalidatePath(`/logistica/almacenes/consumos/${sustento.consumoAlmacenId}`);
+  revalidatePath(`/logistica/almacenes/consumos/${sustento.consumoAlmacenId}/editar`);
+  return undefined;
+}
+
 // Stock de un SKU desglosado por cada almacén elegible para consumirlo
 // (de la categoría que le corresponde, ya filtrados a los permitidos para
 // consumo — ver almacenPermitidoParaConsumo) — usado por el paso "reparte
@@ -348,6 +424,7 @@ export async function crearConsumoAlmacenAction(data: ConsumoAlmacenInput): Prom
     horometroKilometraje,
     firmaArchivo,
     fotoEvidenciaArchivo,
+    sustentos,
     observaciones,
     items,
   } = parsed.data;
@@ -386,6 +463,12 @@ export async function crearConsumoAlmacenAction(data: ConsumoAlmacenInput): Prom
           creadoPorId: usuario?.id,
         },
       });
+
+      if (sustentos.length > 0) {
+        await tx.consumoAlmacenSustento.createMany({
+          data: sustentos.map((s, i) => ({ consumoAlmacenId: consumo.id, numero: i + 1, archivo: s.archivo, nombreArchivo: s.nombreArchivo })),
+        });
+      }
 
       for (const item of itemsConPrecio!) {
         await tx.consumoAlmacenItem.create({

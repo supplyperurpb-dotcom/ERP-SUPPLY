@@ -166,6 +166,17 @@ const itemConsumoSchema = z.object({
   campo: z.string().trim().max(200).optional().or(z.literal("")),
 });
 
+// Sustentos adicionales del consumo (pedido explícito, 2026-12-07): además
+// de la foto de evidencia de arriba (obligatoria, se incrusta en el PDF del
+// consumo), se pueden adjuntar cuantos archivos se quiera — foto, PDF,
+// cualquier formato — mismo patrón "Añadir sustento" ya usado en Órdenes de
+// Compra (ver sustentoOrdenSchema en lib/validations/compras.ts). Opcional:
+// no reemplaza la foto de evidencia, que sigue siendo obligatoria.
+const sustentoConsumoSchema = z.object({
+  archivo: z.string().min(1),
+  nombreArchivo: z.string().min(1),
+});
+
 export const consumoAlmacenSchema = z
   .object({
     // Fecha de registro: siempre hoy, bloqueada en el formulario — igual
@@ -194,6 +205,7 @@ export const consumoAlmacenSchema = z
     // obligatorias: sin sustento no se puede registrar el consumo.
     firmaArchivo: z.string().min(1, "Captura la firma de quien retira el material"),
     fotoEvidenciaArchivo: z.string().min(1, "Adjunta una foto de evidencia del despacho"),
+    sustentos: z.array(sustentoConsumoSchema).default([]),
     observaciones: z.string().max(500).optional().or(z.literal("")),
     items: z.array(itemConsumoSchema).min(1, "Agrega al menos un producto"),
   })
