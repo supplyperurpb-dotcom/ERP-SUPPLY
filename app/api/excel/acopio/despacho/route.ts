@@ -43,7 +43,8 @@ export async function GET() {
     "N.º Pallet": string;
     "Estado del pallet": string;
     Fundo: string;
-    "Módulo / Turno": string;
+    Módulo: string;
+    Turno: string;
     Variedad: string;
     Formato: string;
     "Tipo de producto": string;
@@ -74,7 +75,8 @@ export async function GET() {
         "N.º Pallet": "",
         "Estado del pallet": "",
         Fundo: "",
-        "Módulo / Turno": "",
+        Módulo: "",
+        Turno: "",
         Variedad: "",
         Formato: "",
         "Tipo de producto": "",
@@ -89,26 +91,36 @@ export async function GET() {
     for (const t of d.tarjas) {
       const p = t.pallet;
       const fundos = [...new Set(p.lineas.map((l) => l.proveedor.razonSocial))].join(", ");
-      const modulos = [...new Set(p.lineas.map((l) => `${l.modulo} / ${l.turno}`))].join(", ");
       const variedades = [...new Set(p.lineas.map((l) => l.variedad))].join(", ");
       const formatos = [...new Set(p.lineas.map((l) => l.formato))].join(", ");
       const tiposProducto = [...new Set(p.lineas.map((l) => l.tipoProducto))].join(", ");
 
-      filas.push({
-        ...datosComunes,
-        "N.º Tarja": t.numero,
-        "N.º Pallet": p.numero,
-        "Estado del pallet": ESTADO_PALLET_LABEL[p.estado] ?? p.estado,
-        Fundo: fundos,
-        "Módulo / Turno": modulos,
-        Variedad: variedades,
-        Formato: formatos,
-        "Tipo de producto": tiposProducto,
-        Bandejas: p.cantidadBandejas,
-        "Peso bruto (kg)": Number(p.pesoBrutoTotalKg),
-        "Peso tara (kg)": Number(p.pesoTaraTotalKg),
-        "Peso neto (kg)": Number(p.pesoNetoKg),
-      });
+      // Módulo y Turno van en una fila por cada combinación distinta (pedido
+      // explícito, 2026-12-07: no concatenar varios módulos/turnos en una
+      // misma celda) — se repite el resto de datos de la tarja/despacho.
+      const modulosTurnos = [
+        ...new Map(p.lineas.map((l) => [`${l.modulo}|${l.turno}`, { modulo: l.modulo, turno: l.turno }])).values(),
+      ];
+      const combinaciones = modulosTurnos.length > 0 ? modulosTurnos : [{ modulo: "", turno: "" }];
+
+      for (const { modulo, turno } of combinaciones) {
+        filas.push({
+          ...datosComunes,
+          "N.º Tarja": t.numero,
+          "N.º Pallet": p.numero,
+          "Estado del pallet": ESTADO_PALLET_LABEL[p.estado] ?? p.estado,
+          Fundo: fundos,
+          Módulo: modulo,
+          Turno: turno,
+          Variedad: variedades,
+          Formato: formatos,
+          "Tipo de producto": tiposProducto,
+          Bandejas: p.cantidadBandejas,
+          "Peso bruto (kg)": Number(p.pesoBrutoTotalKg),
+          "Peso tara (kg)": Number(p.pesoTaraTotalKg),
+          "Peso neto (kg)": Number(p.pesoNetoKg),
+        });
+      }
     }
   }
 
@@ -126,7 +138,8 @@ export async function GET() {
     { wch: 14 }, // N.º Pallet
     { wch: 14 }, // Estado del pallet
     { wch: 24 }, // Fundo
-    { wch: 22 }, // Módulo / Turno
+    { wch: 14 }, // Módulo
+    { wch: 10 }, // Turno
     { wch: 16 }, // Variedad
     { wch: 18 }, // Formato
     { wch: 16 }, // Tipo de producto
