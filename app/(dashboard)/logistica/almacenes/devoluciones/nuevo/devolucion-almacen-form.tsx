@@ -28,7 +28,14 @@ import {
 } from "@/lib/actions/devolucion-almacen-actions";
 
 type AlmacenOpcion = { id: string; codigo: string; nombre: string; categoriaGeneral: string | null };
-type RetiradorOpcion = { id: string; nombreCompleto: string; dni: string; area: string; almacenesIds: string[] };
+type RetiradorOpcion = {
+  id: string;
+  nombreCompleto: string;
+  nombreAbreviado: string;
+  dni: string;
+  area: string;
+  almacenesIds: string[];
+};
 type SkuOpcion = { id: string; codigo: string; descripcion: string; subfamilia: string; unidadMedida: string; requiereLote: boolean };
 
 const ITEM_VACIO = {
@@ -243,7 +250,7 @@ export function DevolucionAlmacenForm({
                 // para que no puedan quedar desincronizados del registro de
                 // Listas > Retiradores autorizados.
                 const retirador = retiradoresDisponibles.find((x) => x.id === r.id);
-                form.setValue("personaQueTrae", r.nombreCompleto, { shouldValidate: true });
+                form.setValue("personaQueTrae", retirador?.nombreAbreviado ?? r.nombreCompleto, { shouldValidate: true });
                 form.setValue("personaQueTraeDni", r.dni, { shouldValidate: true });
                 if (retirador) {
                   form.setValue("area", retirador.area as DevolucionAlmacenInput["area"], { shouldValidate: true });

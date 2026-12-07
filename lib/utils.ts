@@ -27,12 +27,15 @@ export function nombreCompletoRetirador(r: { nombres: string; apellidoPaterno: s
 
 // Nombre abreviado de un RetiradorAutorizado para "Retirado por" en
 // Consumo/Devolución de Almacén (pedido explícito, 2026-12-07): solo la
-// inicial del primer nombre + el apellido paterno, nunca el nombre
-// completo ni el apellido materno — nombreCompletoRetirador sigue
-// usándose tal cual en el catálogo de Listas > Retiradores autorizados.
+// inicial del primer nombre + la inicial del primer apellido (nunca el
+// nombre completo ni el apellido materno) — se usa SOLO al guardar, no en
+// el combobox de búsqueda (que sigue mostrando/filtrando por el nombre
+// completo, ver nombreCompletoRetirador, para que se pueda ubicar a la
+// persona buscando por cualquier parte de su nombre).
 export function nombreAbreviadoRetirador(r: { nombres: string; apellidoPaterno: string }): string {
-  const inicial = r.nombres.trim().charAt(0).toUpperCase();
-  return `${inicial}. ${r.apellidoPaterno}`.trim();
+  const inicialNombre = r.nombres.trim().charAt(0).toUpperCase();
+  const inicialApellido = r.apellidoPaterno.trim().charAt(0).toUpperCase();
+  return `${inicialNombre}. ${inicialApellido}.`;
 }
 
 // Calcula el siguiente número de una serie tipo "IF-0001" a partir del

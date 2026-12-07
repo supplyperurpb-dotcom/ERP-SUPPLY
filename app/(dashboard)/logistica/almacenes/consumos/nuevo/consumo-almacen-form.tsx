@@ -36,7 +36,14 @@ import {
 import type { FilaStockAlmacen, LoteStock, StockPorAlmacen } from "@/lib/stock-almacen";
 
 type Opcion = { id: string; codigo: string; nombre: string; categoriaGeneral: string | null };
-type RetiradorOpcion = { id: string; nombreCompleto: string; dni: string; area: string; almacenesIds: string[] };
+type RetiradorOpcion = {
+  id: string;
+  nombreCompleto: string;
+  nombreAbreviado: string;
+  dni: string;
+  area: string;
+  almacenesIds: string[];
+};
 
 function itemVacio(almacenOrigenId: string) {
   return {
@@ -644,15 +651,16 @@ export function ConsumoAlmacenForm({
                   : undefined
               }
               onSelect={(r) => {
-                form.setValue("retiradoPor", r.nombreCompleto, { shouldValidate: true });
+                // El tipo de RetiradorAutorizadoCombobox no declara `area` ni
+                // `nombreAbreviado` (son propios de este uso del combobox),
+                // pero `retiradoresDisponibles` sí los trae siempre — se
+                // busca por id en vez de ensanchar ese tipo compartido. Se
+                // guarda el nombre ABREVIADO (no el completo que se usa para
+                // buscar/mostrar en el desplegable).
+                const encontrado = retiradoresDisponibles.find((x) => x.id === r.id);
+                form.setValue("retiradoPor", encontrado?.nombreAbreviado ?? r.nombreCompleto, { shouldValidate: true });
                 form.setValue("retiradoPorDni", r.dni, { shouldValidate: true });
-                // El tipo de RetiradorAutorizadoCombobox no declara `area`
-                // (es común a otros usos del mismo combobox), pero
-                // `retiradoresDisponibles` sí la trae siempre — se busca
-                // por id en vez de ensanchar ese tipo compartido.
-                form.setValue("retiradoPorArea", retiradoresDisponibles.find((x) => x.id === r.id)?.area ?? "", {
-                  shouldValidate: true,
-                });
+                form.setValue("retiradoPorArea", encontrado?.area ?? "", { shouldValidate: true });
               }}
             />
             {form.formState.errors.retiradoPor && (

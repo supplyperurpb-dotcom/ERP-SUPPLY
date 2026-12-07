@@ -7,7 +7,7 @@ import {
   calcularSolicitudesDespachoPendientes,
   almacenPermitidoParaConsumo,
 } from "@/lib/stock-almacen";
-import { siguienteNumero, nombreAbreviadoRetirador } from "@/lib/utils";
+import { siguienteNumero, nombreCompletoRetirador, nombreAbreviadoRetirador } from "@/lib/utils";
 import { obtenerCamposCostosAgrupados } from "@/lib/listas";
 import { AREAS_EMPRESA } from "@/lib/constants/compras";
 import { PERMITIR_ATENDER_SOLICITUD_DESPACHO_EN_CONSUMO } from "@/lib/constants/almacenes";
@@ -126,7 +126,8 @@ export default async function NuevoConsumoAlmacenPage({
         camposCostos={camposCostos}
         retiradores={retiradores.map((r) => ({
           id: r.id,
-          nombreCompleto: nombreAbreviadoRetirador(r),
+          nombreCompleto: nombreCompletoRetirador(r),
+          nombreAbreviado: nombreAbreviadoRetirador(r),
           dni: r.dni,
           area: r.area,
           almacenesIds: r.almacenesPermitidos.map((p) => p.almacenId),

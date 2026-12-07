@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/shared/page-header";
 import { prisma } from "@/lib/db/prisma";
-import { nombreAbreviadoRetirador } from "@/lib/utils";
+import { nombreCompletoRetirador, nombreAbreviadoRetirador } from "@/lib/utils";
 import { DevolucionAlmacenForm } from "../../nuevo/devolucion-almacen-form";
 import type { DevolucionAlmacenInput } from "@/lib/validations/devolucion-almacen";
 
@@ -62,7 +62,8 @@ export default async function EditarDevolucionAlmacenPage({ params }: { params: 
         almacenes={almacenes.map((a) => ({ id: a.id, codigo: a.codigo, nombre: a.nombre, categoriaGeneral: a.categoriaGeneral }))}
         retiradores={retiradores.map((r) => ({
           id: r.id,
-          nombreCompleto: nombreAbreviadoRetirador(r),
+          nombreCompleto: nombreCompletoRetirador(r),
+          nombreAbreviado: nombreAbreviadoRetirador(r),
           dni: r.dni,
           area: r.area,
           almacenesIds: r.almacenesPermitidos.map((p) => p.almacenId),

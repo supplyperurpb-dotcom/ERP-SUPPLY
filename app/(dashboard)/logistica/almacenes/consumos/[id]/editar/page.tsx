@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/shared/page-header";
 import { prisma } from "@/lib/db/prisma";
 import { calcularStockAlmacen, calcularStockPorLote, almacenPermitidoParaConsumo, type FilaStockAlmacen } from "@/lib/stock-almacen";
-import { nombreAbreviadoRetirador } from "@/lib/utils";
+import { nombreCompletoRetirador, nombreAbreviadoRetirador } from "@/lib/utils";
 import { obtenerCamposCostosAgrupados } from "@/lib/listas";
 import { ConsumoAlmacenForm } from "../../nuevo/consumo-almacen-form";
 import type { ConsumoAlmacenInput } from "@/lib/validations/almacen";
@@ -150,7 +150,8 @@ export default async function EditarConsumoAlmacenPage({ params }: { params: Pro
         camposCostos={camposCostos}
         retiradores={retiradores.map((r) => ({
           id: r.id,
-          nombreCompleto: nombreAbreviadoRetirador(r),
+          nombreCompleto: nombreCompletoRetirador(r),
+          nombreAbreviado: nombreAbreviadoRetirador(r),
           dni: r.dni,
           area: r.area,
           almacenesIds: r.almacenesPermitidos.map((p) => p.almacenId),
