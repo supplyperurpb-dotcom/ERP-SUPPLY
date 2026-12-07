@@ -62,7 +62,7 @@ export default async function AlmacenDetallePage({ params }: { params: Promise<{
         </p>
       )}
 
-      <AlmacenStockMovimientos stock={serializar(stock)} movimientos={serializar(movimientos)} />
+      <AlmacenStockMovimientos almacenId={id} stock={serializar(stock)} movimientos={serializar(movimientos)} />
     </div>
   );
 }

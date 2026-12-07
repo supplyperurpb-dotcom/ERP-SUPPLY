@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { PackagePlus, Search } from "lucide-react";
+import Link from "next/link";
+import { Download, PackagePlus, Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Input } from "@/components/ui/input";
 import type { FilaReporteStock, FilaMovimientoAlmacen } from "@/lib/stock-almacen";
@@ -12,9 +14,11 @@ import { HistorialMovimientosTable } from "./historial-movimientos-table";
 // (pedido explícito, 2026-11-26) — antes cada tabla tenía su propio
 // filtro (la de movimientos ni siquiera tenía uno).
 export function AlmacenStockMovimientos({
+  almacenId,
   stock,
   movimientos,
 }: {
+  almacenId: string;
   stock: FilaReporteStock[];
   movimientos: FilaMovimientoAlmacen[];
 }) {
@@ -23,7 +27,15 @@ export function AlmacenStockMovimientos({
   return (
     <>
       <section>
-        <h2 className="mb-3 text-base font-semibold">Stock actual</h2>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-base font-semibold">Stock actual</h2>
+          <Button variant="outline" size="sm" asChild>
+            <Link href={`/api/excel/almacenes/${almacenId}/stock`}>
+              <Download className="mr-2 h-4 w-4" />
+              Exportar a Excel
+            </Link>
+          </Button>
+        </div>
         <div className="space-y-3">
           <div className="relative max-w-sm">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -47,7 +59,15 @@ export function AlmacenStockMovimientos({
       </section>
 
       <section>
-        <h2 className="mb-3 text-base font-semibold">Historial de movimientos</h2>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-base font-semibold">Historial de movimientos</h2>
+          <Button variant="outline" size="sm" asChild>
+            <Link href={`/api/excel/almacenes/${almacenId}/movimientos`}>
+              <Download className="mr-2 h-4 w-4" />
+              Exportar a Excel
+            </Link>
+          </Button>
+        </div>
         <HistorialMovimientosTable filas={movimientos} busqueda={busqueda} />
       </section>
     </>
