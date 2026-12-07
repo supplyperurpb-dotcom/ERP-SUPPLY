@@ -964,16 +964,26 @@ export async function calcularMovimientosAlmacen(almacenId: string, db: Db = pri
     }),
   ]);
 
-  // Memoiza el ponderado por almacén+sku+día: varias líneas de un mismo
-  // documento (o de documentos distintos el mismo día) suelen repetir la
-  // misma combinación.
-  const cachePonderado = new Map<string, number | null>();
-  async function ponderadoAFechaCache(origenAlmacenId: string, skuId: string, fecha: Date): Promise<number | null> {
-    const k = `${origenAlmacenId}::${skuId}::${fecha.toISOString().slice(0, 10)}`;
-    if (!cachePonderado.has(k)) {
-      cachePonderado.set(k, await precioUnitarioPonderadoAFecha(origenAlmacenId, skuId, fecha, db));
+  // Memoiza el MAPA DE COSTOS completo por almacén+día (no por
+  // almacén+sku+día): mapaCostosAlmacen ya calcula el ponderado de TODOS
+  // los sku de ese almacén en una sola pasada, así que pedirlo de nuevo
+  // para cada sku distinto que se movió el mismo día lo recalculaba desde
+  // cero una vez por cada uno (7 queries sobre el historial completo del
+  // almacén, cada vez) — en un almacén con muchos sku distintos moviéndose
+  // a diario (ej. Suministros) esto hacía que la página tardara varios
+  // minutos en cargar. Memoizado por día, se paga una sola vez por fecha
+  // distinta, sin importar cuántos sku se muevan ese día.
+  const cacheMapaCostosPorDia = new Map<string, Map<string, CostoSku>>();
+  async function mapaCostosAFechaCache(origenAlmacenId: string, fecha: Date): Promise<Map<string, CostoSku>> {
+    const k = `${origenAlmacenId}::${fecha.toISOString().slice(0, 10)}`;
+    if (!cacheMapaCostosPorDia.has(k)) {
+      cacheMapaCostosPorDia.set(k, await mapaCostosAlmacen(origenAlmacenId, db, fecha));
     }
-    return cachePonderado.get(k)!;
+    return cacheMapaCostosPorDia.get(k)!;
+  }
+  async function ponderadoAFechaCache(origenAlmacenId: string, skuId: string, fecha: Date): Promise<number | null> {
+    const mapa = await mapaCostosAFechaCache(origenAlmacenId, fecha);
+    return mapa.get(skuId)?.precioUnitarioPonderado ?? null;
   }
 
   const filas: FilaMovimientoAlmacen[] = [];
