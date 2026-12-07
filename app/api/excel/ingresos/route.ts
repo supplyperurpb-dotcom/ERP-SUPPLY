@@ -62,6 +62,7 @@ export async function GET(request: Request) {
     RUC: string;
     Fundo: string;
     Placa: string;
+    Conductor: string;
     "Fecha de cosecha": string;
     "Fecha de ingreso": string;
     "Hora de ingreso": string;
@@ -95,6 +96,7 @@ export async function GET(request: Request) {
         RUC: RUC_PRODUCTOR,
         Fundo: "",
         Placa: ingreso.placaTransporte ?? "",
+        Conductor: ingreso.conductor ?? "",
         "Fecha de cosecha": formatDate(ingreso.fechaCosecha),
         "Fecha de ingreso": formatDate(ingreso.fechaIngreso, { timeZone: "America/Lima" }),
         "Hora de ingreso": ingreso.horaIngreso ?? "",
@@ -128,6 +130,7 @@ export async function GET(request: Request) {
         RUC: RUC_PRODUCTOR,
         Fundo: linea.proveedor.razonSocial,
         Placa: ingreso.placaTransporte ?? "",
+        Conductor: ingreso.conductor ?? "",
         "Fecha de cosecha": formatDate(ingreso.fechaCosecha),
         "Fecha de ingreso": formatDate(ingreso.fechaIngreso, { timeZone: "America/Lima" }),
         "Hora de ingreso": ingreso.horaIngreso ?? "",
@@ -164,6 +167,7 @@ export async function GET(request: Request) {
     { wch: 14 }, // RUC
     { wch: 20 }, // Fundo
     { wch: 10 }, // Placa
+    { wch: 22 }, // Conductor
     { wch: 14 }, // Fecha de cosecha
     { wch: 14 }, // Fecha de ingreso
     { wch: 12 }, // Hora de ingreso
