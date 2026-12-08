@@ -53,7 +53,9 @@ export default async function ReporteAcopioGeneralPage({ searchParams }: { searc
     sumar(semana, l.variedad, 0, Number(l.pesoNetoKg));
   }
 
-  // --- Tabla 1 "Acumulado por variedad": suma de todas las semanas.
+  // --- Tabla "Acumulado por variedad": suma de todas las semanas. También
+  // alimenta los KPI del encabezado (Total cosechado / Kg aprovechable /
+  // Kg nacional), que son la misma suma a nivel de toda la campaña.
   const acumuladoPorVariedad = new Map<string, AcumuladoVariedad>();
   for (const v of VARIEDADES_COSECHA) acumuladoPorVariedad.set(v, { variedad: v, aprovechableKg: 0, nacionalKg: 0, totalKg: 0 });
   for (const fila of porSemanaVariedad.values()) {
@@ -70,8 +72,9 @@ export default async function ReporteAcopioGeneralPage({ searchParams }: { searc
   const presupuestoPorClave = new Map(presupuestoSemanal.map((p) => [`${p.semana}__${p.variedad}`, p]));
   const hectareasPorVariedad = new Map(presupuestoVariedad.map((p) => [p.variedad, Number(p.hectareas)]));
 
-  // --- Tabla 2 "Rendimiento por variedad": Kg Proyectado = recorriendo
-  // cada semana de la campaña, lo ya cosechado si existe, si no el KG Oct
+  // --- Tabla "Rendimiento por variedad" (también alimenta el gráfico de
+  // barras horizontales de Kg/Ha Ejec.): Kg Proyectado = recorriendo cada
+  // semana de la campaña, lo ya cosechado si existe, si no el KG Oct
   // pendiente (pedido explícito del usuario: "la proyección total es lo
   // cosechado + lo pendiente por cosechar").
   const filasRendimiento = VARIEDADES_COSECHA.map((variedad) => {
@@ -90,15 +93,8 @@ export default async function ReporteAcopioGeneralPage({ searchParams }: { searc
   });
   const hectareasTotal = filasRendimiento.reduce((acc, f) => acc + f.hectareas, 0);
 
-  // --- Tabla 3 "Resumen semanal aprovechable/nacional por variedad": todas
-  // las combinaciones semana+variedad con algo de dato real, más recientes
-  // primero.
-  const filasResumenSemanal = Array.from(porSemanaVariedad.values())
-    .filter((f) => f.totalKg > 0)
-    .sort((a, b) => b.semana - a.semana || a.variedad.localeCompare(b.variedad));
-
-  // --- Tabla 4 + gráfico "Kg cosechados vs. presupuesto": por semana,
-  // sumando las 5 variedades.
+  // --- Gráfico "Harvest Summary" + su tabla: Kg Real (cosechado) vs.
+  // Budget vs. Oct, por semana, sumando las 5 variedades.
   const filasPorSemana = [];
   for (let semana = SEMANA_MIN_COSECHA; semana <= SEMANA_MAX_COSECHA; semana++) {
     let kgReal = 0;
@@ -113,8 +109,40 @@ export default async function ReporteAcopioGeneralPage({ searchParams }: { searc
     if (kgReal === 0 && kgBudget === 0 && kgOct === 0) continue;
     filasPorSemana.push({ semana, kgReal, kgBudget, kgOct, pctAvance: kgOct > 0 ? (kgReal / kgOct) * 100 : 0 });
   }
+  const ultimaSemanaConDato = filasPorSemana.filter((f) => f.kgReal > 0).reduce((max, f) => Math.max(max, f.semana), 0);
+
+  // --- Gráfico "Evolución % Nacional Acumulado": % nacional sobre el total
+  // cosechado hasta cada semana (todas las variedades juntas), recorriendo
+  // solo desde la primera hasta la última semana con algo de dato real —
+  // las semanas sin cosecha en el medio quedan con el mismo % acumulado de
+  // la semana anterior (no se "resetean" a cero).
+  const semanasConDato = Array.from(porSemanaVariedad.values())
+    .filter((f) => f.totalKg > 0)
+    .map((f) => f.semana);
+  const evolucionNacional: { semana: number; pct: number }[] = [];
+  if (semanasConDato.length > 0) {
+    const semanaInicio = Math.min(...semanasConDato);
+    const semanaFin = Math.max(...semanasConDato);
+    let nacAcum = 0;
+    let totAcum = 0;
+    for (let semana = semanaInicio; semana <= semanaFin; semana++) {
+      for (const variedad of VARIEDADES_COSECHA) {
+        const fila = porSemanaVariedad.get(`${semana}__${variedad}`);
+        if (fila) {
+          nacAcum += fila.nacionalKg;
+          totAcum += fila.totalKg;
+        }
+      }
+      if (totAcum > 0) evolucionNacional.push({ semana, pct: (nacAcum / totAcum) * 100 });
+    }
+  }
 
   const esAdmin = usuario?.roles.includes("ADMIN") ?? false;
+
+  const totalCosechado = filasAcumulado.reduce((acc, f) => acc + f.totalKg, 0);
+  const kgAprovechable = filasAcumulado.reduce((acc, f) => acc + f.aprovechableKg, 0);
+  const kgNacional = filasAcumulado.reduce((acc, f) => acc + f.nacionalKg, 0);
+  const rendimientoGlobal = hectareasTotal > 0 ? totalCosechado / hectareasTotal : null;
 
   return (
     <div>
@@ -124,9 +152,14 @@ export default async function ReporteAcopioGeneralPage({ searchParams }: { searc
 
       <ReporteNavTabs />
 
+      <div className="mb-4">
+        <h1 className="text-2xl font-bold tracking-tight">Gestión de Cosecha</h1>
+        <p className="text-sm text-muted-foreground">Resumen acumulado, rendimiento y volumen por variedad.</p>
+      </div>
+
       <form className="mb-4 flex flex-wrap items-end justify-between gap-3 rounded-lg border bg-card p-4 print:hidden">
         <div className="grid gap-1.5">
-          <Label htmlFor="anio">Año</Label>
+          <Label htmlFor="anio">Campaña</Label>
           <Input id="anio" name="anio" type="number" defaultValue={anio} className="w-[120px]" />
         </div>
         <div className="flex items-center gap-2">
@@ -142,11 +175,13 @@ export default async function ReporteAcopioGeneralPage({ searchParams }: { searc
       </form>
 
       <ReporteGeneralView
+        kpis={{ totalCosechado, kgAprovechable, kgNacional, rendimientoGlobal }}
         acumulado={filasAcumulado}
         rendimiento={filasRendimiento}
         hectareasTotal={hectareasTotal}
-        resumenSemanal={filasResumenSemanal}
         presupuestoSemanal={filasPorSemana}
+        ultimaSemanaConDato={ultimaSemanaConDato}
+        evolucionNacional={evolucionNacional}
       />
     </div>
   );
