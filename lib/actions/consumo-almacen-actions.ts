@@ -23,36 +23,48 @@ export type ConsumoAlmacenActionState = { error?: string; id?: string } | undefi
 type Db = PrismaClient | Prisma.TransactionClient;
 type Item = ConsumoAlmacenInput["items"][number];
 
-// En un almacén de Agroquímicos y Fertilizantes, cada línea debe indicar de
-// qué lote se despacha (igual que el ingreso exige lote al entrar), y esa
-// cantidad no puede superar lo que queda de ese lote puntual — no solo el
-// total del SKU en el almacén (que ya valida costosParaValidacion aparte).
+// En un almacén de Agroquímicos y Fertilizantes, TODA línea debe indicar de
+// qué lote se despacha (igual que el ingreso exige lote al entrar); en
+// cualquier otro almacén, solo las líneas de un SKU con Sku.requiereLote
+// (pedido explícito 2026-12-08: antes un SKU así en un almacén de
+// Suministros no se validaba, y su stock por lote quedaba "fantasma" sin
+// descontarse — ver mismo criterio ya usado en ingreso/devolución). La
+// cantidad de cada línea con lote no puede superar lo que queda de ESE lote
+// puntual, no solo el total del SKU en el almacén (que ya valida
+// costosParaValidacion aparte).
 async function validarLotesSiAplica(almacen: Almacen, items: Item[], db: Db): Promise<{ error?: string }> {
-  if (almacen.categoriaGeneral !== "PESTICIDAS" && almacen.categoriaGeneral !== "FERTILIZANTES") return {};
+  const categoriaExigeLote = almacen.categoriaGeneral === "PESTICIDAS" || almacen.categoriaGeneral === "FERTILIZANTES";
 
-  for (const item of items) {
+  const skus = await db.sku.findMany({
+    where: { id: { in: [...new Set(items.map((i) => i.skuId))] } },
+    select: { id: true, codigo: true, requiereLote: true },
+  });
+  const skuPorId = new Map(skus.map((s) => [s.id, s]));
+
+  const itemsConLote = items.filter((item) => categoriaExigeLote || (skuPorId.get(item.skuId)?.requiereLote ?? false));
+  if (itemsConLote.length === 0) return {};
+
+  for (const item of itemsConLote) {
     if (!item.lote?.trim() || !item.fechaProduccion || !item.fechaVencimiento) {
-      const sku = await db.sku.findUnique({ where: { id: item.skuId }, select: { codigo: true } });
       return {
-        error: `${sku?.codigo ?? item.skuId}: lote, fecha de producción y fecha de vencimiento son obligatorios en este almacén.`,
+        error: `${skuPorId.get(item.skuId)?.codigo ?? item.skuId}: lote, fecha de producción y fecha de vencimiento son obligatorios para este producto.`,
       };
     }
   }
 
   const cantidadPorSkuLote = new Map<string, number>();
-  for (const item of items) {
+  for (const item of itemsConLote) {
     const clave = `${item.skuId}::${item.lote}::${item.proveedorId ?? ""}`;
     cantidadPorSkuLote.set(clave, (cantidadPorSkuLote.get(clave) ?? 0) + item.cantidad);
   }
-  for (const item of items) {
+  for (const item of itemsConLote) {
     const clave = `${item.skuId}::${item.lote}::${item.proveedorId ?? ""}`;
     const cantidadSolicitada = cantidadPorSkuLote.get(clave)!;
     const lotes = await calcularStockPorLote(almacen.id, item.skuId, db);
     const disponible = lotes.find((l) => l.lote === item.lote && (l.proveedorId ?? "") === (item.proveedorId ?? ""))?.cantidad ?? 0;
     if (cantidadSolicitada > disponible) {
-      const sku = await db.sku.findUnique({ where: { id: item.skuId }, select: { codigo: true } });
       return {
-        error: `No hay suficiente stock del lote ${item.lote} de ${sku?.codigo ?? item.skuId} en ${almacen.nombre} (disponible: ${disponible}, solicitado: ${cantidadSolicitada}).`,
+        error: `No hay suficiente stock del lote ${item.lote} de ${skuPorId.get(item.skuId)?.codigo ?? item.skuId} en ${almacen.nombre} (disponible: ${disponible}, solicitado: ${cantidadSolicitada}).`,
       };
     }
   }

@@ -109,10 +109,21 @@ export function TrasladoAlmacenForm({
   // Agroquímicos y Fertilizantes exige elegir de qué lote sale cada
   // producto — igual que al ingresar o consumir — y la cantidad a
   // trasladar no puede superar lo que queda de ESE lote puntual, no solo
-  // el total del SKU en el almacén.
+  // el total del SKU en el almacén. Cualquier otro almacén solo lo exige
+  // para el SKU puntual que lo tenga marcado en su catálogo
+  // (Sku.requiereLote, pedido explícito 2026-12-08, mismo criterio que
+  // Consumo — ver consumo-almacen-form.tsx).
   const almacenOrigenActual = almacenes.find((a) => a.id === almacenOrigenId);
-  const muestraLote =
+  const categoriaOrigenExigeLote =
     almacenOrigenActual?.categoriaGeneral === "PESTICIDAS" || almacenOrigenActual?.categoriaGeneral === "FERTILIZANTES";
+
+  function skuRequiereLote(skuId: string): boolean {
+    return stockPorSkuId.get(skuId)?.requiereLote ?? false;
+  }
+
+  function filaRequiereLote(skuId: string): boolean {
+    return categoriaOrigenExigeLote || skuRequiereLote(skuId);
+  }
 
   // El destino solo puede ser de la misma categoría que el origen (ver
   // validarCategoriasSiAplica en traslado-almacen-actions.ts) — acá se
@@ -122,12 +133,12 @@ export function TrasladoAlmacenForm({
     : almacenes;
 
   function lotesDe(skuId: string): LoteStock[] {
-    if (!muestraLote || !almacenOrigenId || !skuId) return [];
+    if (!almacenOrigenId || !skuId) return [];
     return lotesPorAlmacen[almacenOrigenId]?.[skuId] ?? [];
   }
 
   function stockDisponibleEfectivo(skuId: string, lote: string, proveedorId?: string | null) {
-    if (!muestraLote) return stockDisponibleDe(skuId);
+    if (!filaRequiereLote(skuId)) return stockDisponibleDe(skuId);
     return lotesDe(skuId).find((l) => l.lote === lote && (l.proveedorId ?? "") === (proveedorId ?? ""))?.cantidad ?? 0;
   }
 
@@ -165,14 +176,17 @@ export function TrasladoAlmacenForm({
       toast.error("Hay productos cuya cantidad excede el stock disponible en el almacén de origen. Corrígelo antes de guardar.");
       return;
     }
-    if (muestraLote && data.items.some((item) => !item.lote?.trim() || !item.fechaProduccion || !item.fechaVencimiento)) {
-      toast.error("Selecciona el lote de cada producto en este almacén (exige lote, fecha de producción y vencimiento).");
+    if (
+      data.items.some(
+        (item) => filaRequiereLote(item.skuId) && (!item.lote?.trim() || !item.fechaProduccion || !item.fechaVencimiento)
+      )
+    ) {
+      toast.error("Selecciona el lote de cada producto que lo exige (lote, fecha de producción y vencimiento).");
       return;
     }
     if (
-      muestraLote &&
       data.items.some((item) => {
-        if (!item.lote?.trim()) return false;
+        if (!filaRequiereLote(item.skuId) || !item.lote?.trim()) return false;
         const opciones = lotesDe(item.skuId).filter((l) => l.lote === item.lote);
         return opciones.some((l) => l.proveedorId) && !item.proveedorId;
       })
@@ -384,14 +398,10 @@ export function TrasladoAlmacenForm({
                     <TableHead className="w-28">Cantidad</TableHead>
                     <TableHead className="w-20">U.M.</TableHead>
                     <TableHead className="w-28">Stock disponible</TableHead>
-                    {muestraLote && (
-                      <>
-                        <TableHead className="w-40">Lote *</TableHead>
-                        <TableHead className="w-44">Proveedor</TableHead>
-                        <TableHead className="w-32">F. producción</TableHead>
-                        <TableHead className="w-32">F. vencimiento</TableHead>
-                      </>
-                    )}
+                    <TableHead className="w-40">Lote</TableHead>
+                    <TableHead className="w-44">Proveedor</TableHead>
+                    <TableHead className="w-32">F. producción</TableHead>
+                    <TableHead className="w-32">F. vencimiento</TableHead>
                     <TableHead className="w-10" />
                   </TableRow>
                 </TableHeader>
@@ -462,9 +472,10 @@ export function TrasladoAlmacenForm({
                           {items[index]?.unidadMedida || "—"}
                         </TableCell>
                         <TableCell className="align-top pt-4 text-sm">{skuId ? formatCantidad(disponible) : "—"}</TableCell>
-                        {muestraLote && (
-                          <>
-                            <TableCell className="align-top">
+                        <TableCell className="align-top">
+                          {!filaRequiereLote(skuId) ? (
+                            <span className="text-sm text-muted-foreground">—</span>
+                          ) : (
                               <Controller
                                 control={form.control}
                                 name={`items.${index}.lote`}
@@ -525,9 +536,12 @@ export function TrasladoAlmacenForm({
                                   );
                                 }}
                               />
-                            </TableCell>
-                            <TableCell className="align-top">
-                              {loteElegido ? (
+                          )}
+                        </TableCell>
+                        <TableCell className="align-top">
+                          {!filaRequiereLote(skuId) ? (
+                            <span className="text-sm text-muted-foreground">—</span>
+                          ) : loteElegido ? (
                                 <Controller
                                   control={form.control}
                                   name={`items.${index}.proveedorId`}
@@ -574,15 +588,13 @@ export function TrasladoAlmacenForm({
                               ) : (
                                 <span className="text-sm text-muted-foreground">—</span>
                               )}
-                            </TableCell>
-                            <TableCell className="align-top pt-4 text-sm text-muted-foreground">
-                              {soloFecha(items[index]?.fechaProduccion as unknown as string) || "—"}
-                            </TableCell>
-                            <TableCell className="align-top pt-4 text-sm text-muted-foreground">
-                              {soloFecha(items[index]?.fechaVencimiento as unknown as string) || "—"}
-                            </TableCell>
-                          </>
-                        )}
+                        </TableCell>
+                        <TableCell className="align-top pt-4 text-sm text-muted-foreground">
+                          {soloFecha(items[index]?.fechaProduccion as unknown as string) || "—"}
+                        </TableCell>
+                        <TableCell className="align-top pt-4 text-sm text-muted-foreground">
+                          {soloFecha(items[index]?.fechaVencimiento as unknown as string) || "—"}
+                        </TableCell>
                         <TableCell className="align-top">
                           <Button
                             type="button"

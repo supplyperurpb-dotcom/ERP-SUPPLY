@@ -49,40 +49,48 @@ export async function subirGuiaRemisionTrasladoAction(formData: FormData): Promi
   }
 }
 
-// Igual que en Ingreso y Consumo: solo si el almacén de ORIGEN es de
-// categoría Agroquímicos y Fertilizantes se exige elegir de qué lote sale
-// cada línea, y que ese lote puntual tenga stock suficiente (no solo el
-// total del SKU en el almacén).
+// Igual que en Ingreso y Consumo: si el almacén de ORIGEN es de categoría
+// Agroquímicos y Fertilizantes, TODA línea exige lote; en cualquier otro
+// almacén, solo las líneas de un SKU con Sku.requiereLote (pedido explícito
+// 2026-12-08, mismo criterio ya corregido en Consumo). El lote puntual
+// elegido debe tener stock suficiente (no solo el total del SKU).
 async function validarLotesSiAplica(
   almacenOrigen: { id: string; nombre: string; categoriaGeneral: string | null },
   items: TrasladoAlmacenInput["items"],
   db: Db
 ): Promise<{ error?: string }> {
-  if (almacenOrigen.categoriaGeneral !== "PESTICIDAS" && almacenOrigen.categoriaGeneral !== "FERTILIZANTES") return {};
+  const categoriaExigeLote = almacenOrigen.categoriaGeneral === "PESTICIDAS" || almacenOrigen.categoriaGeneral === "FERTILIZANTES";
 
-  for (const item of items) {
+  const skus = await db.sku.findMany({
+    where: { id: { in: [...new Set(items.map((i) => i.skuId))] } },
+    select: { id: true, codigo: true, requiereLote: true },
+  });
+  const skuPorId = new Map(skus.map((s) => [s.id, s]));
+
+  const itemsConLote = items.filter((item) => categoriaExigeLote || (skuPorId.get(item.skuId)?.requiereLote ?? false));
+  if (itemsConLote.length === 0) return {};
+
+  for (const item of itemsConLote) {
     if (!item.lote?.trim() || !item.fechaProduccion || !item.fechaVencimiento) {
-      const sku = await db.sku.findUnique({ where: { id: item.skuId }, select: { codigo: true } });
       return {
-        error: `${sku?.codigo ?? item.skuId}: lote, fecha de producción y fecha de vencimiento son obligatorios al trasladar desde este almacén.`,
+        error: `${skuPorId.get(item.skuId)?.codigo ?? item.skuId}: lote, fecha de producción y fecha de vencimiento son obligatorios para este producto.`,
       };
     }
   }
 
   const cantidadPorSkuLote = new Map<string, number>();
-  for (const item of items) {
+  for (const item of itemsConLote) {
     const clave = `${item.skuId}::${item.lote}::${item.proveedorId ?? ""}`;
     cantidadPorSkuLote.set(clave, (cantidadPorSkuLote.get(clave) ?? 0) + item.cantidad);
   }
-  for (const item of items) {
+  for (const item of itemsConLote) {
     const clave = `${item.skuId}::${item.lote}::${item.proveedorId ?? ""}`;
     const cantidadSolicitada = cantidadPorSkuLote.get(clave)!;
     const lotes = await calcularStockPorLote(almacenOrigen.id, item.skuId, db);
     const disponible = lotes.find((l) => l.lote === item.lote && (l.proveedorId ?? "") === (item.proveedorId ?? ""))?.cantidad ?? 0;
     if (cantidadSolicitada > disponible) {
-      const sku = await db.sku.findUnique({ where: { id: item.skuId }, select: { codigo: true } });
       return {
-        error: `No hay suficiente stock del lote ${item.lote} de ${sku?.codigo ?? item.skuId} en ${almacenOrigen.nombre} (disponible: ${disponible}, solicitado: ${cantidadSolicitada}).`,
+        error: `No hay suficiente stock del lote ${item.lote} de ${skuPorId.get(item.skuId)?.codigo ?? item.skuId} en ${almacenOrigen.nombre} (disponible: ${disponible}, solicitado: ${cantidadSolicitada}).`,
       };
     }
   }

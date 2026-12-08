@@ -211,9 +211,6 @@ export function ConsumoAlmacenForm({
     .filter((a): a is Opcion => !!a);
 
   const almacenActual = sinAlmacenGeneral ? null : almacenManual;
-  const muestraLote = sinAlmacenGeneral
-    ? almacenesUsados.some((a) => a.categoriaGeneral === "PESTICIDAS" || a.categoriaGeneral === "FERTILIZANTES")
-    : almacenActual?.categoriaGeneral === "PESTICIDAS" || almacenActual?.categoriaGeneral === "FERTILIZANTES";
   // Un almacén de Combustible exige indicar a qué vehículo se despachó y su
   // horómetro/kilometraje (ver validarVehiculoSiAplica en
   // lib/actions/consumo-almacen-actions.ts).
@@ -248,6 +245,14 @@ export function ConsumoAlmacenForm({
     return lotesPorAlmacen[almacenId]?.[skuId] ?? [];
   }
 
+  // Un almacén de Agroquímicos/Fertilizantes exige lote para TODO lo que
+  // tenga; cualquier otro almacén solo lo exige para el SKU puntual que lo
+  // tenga marcado en su catálogo (Sku.requiereLote, ver FilaStockAlmacen en
+  // lib/stock-almacen.ts) — pedido explícito 2026-12-08.
+  function skuRequiereLote(almacenId: string, skuId: string): boolean {
+    return stockPorAlmacen[almacenId]?.find((f) => f.skuId === skuId)?.requiereLote ?? false;
+  }
+
   // Para mostrar el nombre del proveedor en la columna "Lote" de una fila
   // que ya viene armada desde "Ver Productos" (ahí solo se guarda el
   // proveedorId, ver agregarSplit) — se arma una sola vez a partir de
@@ -266,7 +271,8 @@ export function ConsumoAlmacenForm({
 
   function stockDisponibleEfectivo(almacenId: string, skuId: string, lote: string, proveedorId?: string | null) {
     const almacen = almacenPorId.get(almacenId);
-    const requiereLote = almacen?.categoriaGeneral === "PESTICIDAS" || almacen?.categoriaGeneral === "FERTILIZANTES";
+    const requiereLote =
+      almacen?.categoriaGeneral === "PESTICIDAS" || almacen?.categoriaGeneral === "FERTILIZANTES" || skuRequiereLote(almacenId, skuId);
     if (!requiereLote) return sinAlmacenGeneral ? Infinity : stockDisponibleManual(skuId);
     return (
       lotesDe(almacenId, skuId).find((l) => l.lote === lote && (l.proveedorId ?? "") === (proveedorId ?? ""))?.cantidad ?? 0
@@ -493,7 +499,10 @@ export function ConsumoAlmacenForm({
     }
     const faltaLote = data.items.some((item) => {
       const almacen = almacenPorId.get(item.almacenOrigenId);
-      const requiereLote = almacen?.categoriaGeneral === "PESTICIDAS" || almacen?.categoriaGeneral === "FERTILIZANTES";
+      const requiereLote =
+        almacen?.categoriaGeneral === "PESTICIDAS" ||
+        almacen?.categoriaGeneral === "FERTILIZANTES" ||
+        skuRequiereLote(item.almacenOrigenId, item.skuId);
       return requiereLote && (!item.lote?.trim() || !item.fechaProduccion || !item.fechaVencimiento);
     });
     if (faltaLote) {
@@ -502,7 +511,10 @@ export function ConsumoAlmacenForm({
     }
     const faltaProveedor = data.items.some((item) => {
       const almacen = almacenPorId.get(item.almacenOrigenId);
-      const requiereLote = almacen?.categoriaGeneral === "PESTICIDAS" || almacen?.categoriaGeneral === "FERTILIZANTES";
+      const requiereLote =
+        almacen?.categoriaGeneral === "PESTICIDAS" ||
+        almacen?.categoriaGeneral === "FERTILIZANTES" ||
+        skuRequiereLote(item.almacenOrigenId, item.skuId);
       if (!requiereLote || !item.lote?.trim()) return false;
       const opciones = lotesDe(item.almacenOrigenId, item.skuId).filter((l) => l.lote === item.lote);
       return opciones.some((l) => l.proveedorId) && !item.proveedorId;
@@ -798,14 +810,10 @@ export function ConsumoAlmacenForm({
                     {!sinAlmacenGeneral && <TableHead className="w-28">Stock disponible</TableHead>}
                     {atendiendoSolicitudes && <TableHead className="w-36">Centro de costo</TableHead>}
                     {!esCombustible && <TableHead className="w-44">Campo *</TableHead>}
-                    {muestraLote && (
-                      <>
-                        <TableHead className="w-40">Lote *</TableHead>
-                        <TableHead className="w-44">Proveedor</TableHead>
-                        <TableHead className="w-32">F. producción</TableHead>
-                        <TableHead className="w-32">F. vencimiento</TableHead>
-                      </>
-                    )}
+                    <TableHead className="w-40">Lote</TableHead>
+                    <TableHead className="w-44">Proveedor</TableHead>
+                    <TableHead className="w-32">F. producción</TableHead>
+                    <TableHead className="w-32">F. vencimiento</TableHead>
                     <TableHead className="w-20" />
                   </TableRow>
                 </TableHeader>
@@ -822,7 +830,9 @@ export function ConsumoAlmacenForm({
                     const cantidad = Number(items[index]?.cantidad) || 0;
                     const excede = !sinAlmacenGeneral && skuId !== "" && disponible !== null && cantidad > disponible;
                     const filaRequiereLote =
-                      itemAlmacen?.categoriaGeneral === "PESTICIDAS" || itemAlmacen?.categoriaGeneral === "FERTILIZANTES";
+                      itemAlmacen?.categoriaGeneral === "PESTICIDAS" ||
+                      itemAlmacen?.categoriaGeneral === "FERTILIZANTES" ||
+                      skuRequiereLote(itemAlmacenId, skuId);
                     const codigoManual = stockOrigenManual.find((s) => s.skuId === skuId)?.codigo ?? "";
                     const pendienteDeLaFila = sinAlmacenGeneral
                       ? pendientesDespacho.find((p) => p.id === items[index]?.solicitudDespachoItemId)
@@ -929,10 +939,8 @@ export function ConsumoAlmacenForm({
                             )}
                           </TableCell>
                         )}
-                        {muestraLote && (
-                          <>
-                            <TableCell className="align-top">
-                              {atendiendoSolicitudes ? (
+                        <TableCell className="align-top">
+                          {atendiendoSolicitudes ? (
                                 // El lote ya se eligió en "Ver Productos" (reparto por
                                 // almacén/lote) — acá solo se muestra; para cambiarlo hay
                                 // que usar el botón "Editar" de esta fila.
@@ -1064,8 +1072,6 @@ export function ConsumoAlmacenForm({
                             <TableCell className="align-top pt-4 text-sm text-muted-foreground">
                               {soloFecha(items[index]?.fechaVencimiento as unknown as string) || "—"}
                             </TableCell>
-                          </>
-                        )}
                         <TableCell className="align-top">
                           <div className="flex items-center">
                             {atendiendoSolicitudes && pendienteDeLaFila && (

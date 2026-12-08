@@ -38,6 +38,12 @@ export type FilaStockAlmacen = {
   cantidad: number;
   /** Costo unitario ponderado en DÓLARES (valor neto de inventario / cantidad neta). */
   precioUnitarioPonderado: number | null;
+  /** Del catálogo de SKU (Sku.requiereLote): exige lote/fecha de producción/
+   * vencimiento en consumos/traslados aunque el almacén no sea de categoría
+   * PESTICIDAS/FERTILIZANTES (esas categorías ya exigen lote para TODO lo
+   * que tengan, sin importar este campo — ver filaRequiereLote en
+   * consumo-almacen-form.tsx). */
+  requiereLote: boolean;
 };
 
 type CostoSku = { cantidad: number; precioUnitarioPonderado: number | null };
@@ -148,7 +154,7 @@ export async function calcularStockAlmacen(almacenId: string, db: Db = prisma): 
 
   const skus = await db.sku.findMany({
     where: { id: { in: skuIds } },
-    select: { id: true, codigo: true, descripcion: true, unidadMedida: true },
+    select: { id: true, codigo: true, descripcion: true, unidadMedida: true, requiereLote: true },
   });
 
   return skus
@@ -163,6 +169,7 @@ export async function calcularStockAlmacen(almacenId: string, db: Db = prisma): 
         cantidad,
         precioUnitarioPonderado:
           costo.precioUnitarioPonderado !== null ? Math.round(costo.precioUnitarioPonderado * 10000) / 10000 : null,
+        requiereLote: sku.requiereLote,
       };
     })
     .filter((fila) => fila.cantidad !== 0)

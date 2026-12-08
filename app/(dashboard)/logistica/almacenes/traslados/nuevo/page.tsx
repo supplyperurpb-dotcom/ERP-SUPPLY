@@ -25,13 +25,15 @@ export default async function NuevoTrasladoAlmacenPage({
     stockPorAlmacen[a.id] = stocks[i];
   });
 
-  // Solo los almacenes de Agroquímicos y Fertilizantes exigen lote al
-  // trasladar — se precalcula el stock por lote de cada SKU con stock ahí,
-  // para el selector de lote del formulario (mismo criterio que Consumo).
+  // Los almacenes de Agroquímicos y Fertilizantes exigen lote para TODO lo
+  // que tengan; cualquier otro almacén solo lo exige para el SKU puntual
+  // que lo tenga marcado en su catálogo (Sku.requiereLote, mismo criterio
+  // que Consumo — ver consumos/nuevo/page.tsx).
   const lotesPorAlmacen: Record<string, Record<string, Awaited<ReturnType<typeof calcularStockPorLote>>>> = {};
   for (const a of almacenes) {
-    if (a.categoriaGeneral !== "PESTICIDAS" && a.categoriaGeneral !== "FERTILIZANTES") continue;
-    const skuIds = stockPorAlmacen[a.id]?.map((s) => s.skuId) ?? [];
+    const categoriaExigeLote = a.categoriaGeneral === "PESTICIDAS" || a.categoriaGeneral === "FERTILIZANTES";
+    const skuIds = (stockPorAlmacen[a.id] ?? []).filter((s) => categoriaExigeLote || s.requiereLote).map((s) => s.skuId);
+    if (skuIds.length === 0) continue;
     const lotesPorSku = await Promise.all(skuIds.map((skuId) => calcularStockPorLote(a.id, skuId)));
     lotesPorAlmacen[a.id] = Object.fromEntries(skuIds.map((skuId, i) => [skuId, lotesPorSku[i]]));
   }

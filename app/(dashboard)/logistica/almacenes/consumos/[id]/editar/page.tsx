@@ -71,6 +71,7 @@ export default async function EditarConsumoAlmacenPage({ params }: { params: Pro
           unidadMedida: item.unidadMedida,
           cantidad: Number(item.cantidad),
           precioUnitarioPonderado: Number(item.precioUnitarioPonderado),
+          requiereLote: item.sku.requiereLote,
         });
       }
     }
@@ -78,13 +79,21 @@ export default async function EditarConsumoAlmacenPage({ params }: { params: Pro
   }
 
   // Igual que con el stock agregado: se le devuelve a cada lote, en cada
-  // almacén de Agroquímicos/Fertilizantes usado, lo que este consumo ya le
-  // había restado.
+  // almacén de Agroquímicos/Fertilizantes usado (o cualquier otro, para el
+  // SKU puntual que tenga Sku.requiereLote — ver mismo criterio en
+  // consumos/nuevo/page.tsx), lo que este consumo ya le había restado.
   const lotesPorAlmacen: Record<string, Record<string, Awaited<ReturnType<typeof calcularStockPorLote>>>> = {};
   for (const almacenId of almacenIdsDelConsumo) {
     const almacen = almacenes.find((a) => a.id === almacenId);
-    if (almacen?.categoriaGeneral !== "PESTICIDAS" && almacen?.categoriaGeneral !== "FERTILIZANTES") continue;
-    const skuIds = [...new Set((stockPorAlmacen[almacenId] ?? []).map((f) => f.skuId))];
+    const categoriaExigeLote = almacen?.categoriaGeneral === "PESTICIDAS" || almacen?.categoriaGeneral === "FERTILIZANTES";
+    const skuIds = [
+      ...new Set(
+        (stockPorAlmacen[almacenId] ?? [])
+          .filter((f) => categoriaExigeLote || f.requiereLote)
+          .map((f) => f.skuId)
+      ),
+    ];
+    if (skuIds.length === 0) continue;
     const lotesPorSku = await Promise.all(skuIds.map((skuId) => calcularStockPorLote(almacenId, skuId)));
     const mapa: Record<string, Awaited<ReturnType<typeof calcularStockPorLote>>> = {};
     skuIds.forEach((skuId, i) => {
