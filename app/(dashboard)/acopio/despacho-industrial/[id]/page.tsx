@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/shared/page-header";
+import { BotonAnterior } from "@/components/shared/boton-anterior";
 import { prisma } from "@/lib/db/prisma";
 import { formatDate } from "@/lib/utils";
 import { variedadDePalletIndustrial, descripcionPackingList } from "@/lib/acopio";
@@ -28,6 +29,7 @@ export default async function DespachoIndustrialDetallePage({ params }: { params
       <PageHeader
         titulo={`Packing List Industrial Acopio ${despacho.numero}`}
         descripcion={`Resumen del despacho Industrial · ${formatDate(despacho.fechaDespacho)}${despacho.horaDespacho ? ` ${despacho.horaDespacho}` : ""}`}
+        acciones={<BotonAnterior />}
       />
       <PackingListIndustrialAcopioView
         despacho={{

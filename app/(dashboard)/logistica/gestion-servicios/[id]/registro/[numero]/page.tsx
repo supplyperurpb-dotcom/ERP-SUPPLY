@@ -1,9 +1,9 @@
 import { notFound } from "next/navigation";
-import Link from "next/link";
 import { FileDown } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/page-header";
+import { BotonAnterior } from "@/components/shared/boton-anterior";
 import { prisma } from "@/lib/db/prisma";
 import { formatCantidad, formatDateTime } from "@/lib/utils";
 import { getUsuarioActual } from "@/lib/auth/session";
@@ -154,18 +154,12 @@ export default async function RegistroAvancePage({ params }: { params: Promise<{
 
   return (
     <div>
-      <Link
-        href={`/logistica/gestion-servicios/${id}`}
-        className="mb-3 inline-block text-sm text-muted-foreground hover:text-foreground"
-      >
-        ← Volver a Avance OS
-      </Link>
-
       <PageHeader
         titulo={`OS ${servicio.ordenCompra.numero} - Registro de Avance ${numero}`}
         descripcion={registro.fechaDecision ? `Resuelto el ${formatDateTime(registro.fechaDecision)}` : undefined}
         acciones={
           <div className="flex items-center gap-2">
+            <BotonAnterior />
             <Badge variant={ESTADO_VARIANT[registro.estado]}>{ESTADO_LABEL[registro.estado]}</Badge>
             {puedeEditar && registro.estado === "ABIERTO" && (
               <AnadirItemsDialog registroAvanceId={registro.id} items={itemsDisponibles} />

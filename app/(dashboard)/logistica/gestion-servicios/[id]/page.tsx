@@ -3,6 +3,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { BotonAnterior } from "@/components/shared/boton-anterior";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { prisma } from "@/lib/db/prisma";
 import { formatCantidad, formatDateTime, formatMoneda } from "@/lib/utils";
@@ -78,16 +79,16 @@ export default async function AvanceOsPage({ params }: { params: Promise<{ id: s
         titulo={`Avance OS ${servicio.ordenCompra.numero}`}
         descripcion={servicio.ordenCompra.proveedor.razonSocial}
         acciones={
-          <Badge variant={servicio.cerrado ? "success" : "secondary"}>{servicio.cerrado ? "Cerrada" : "Abierta"}</Badge>
+          <>
+            <BotonAnterior />
+            <Badge variant={servicio.cerrado ? "success" : "secondary"}>{servicio.cerrado ? "Cerrada" : "Abierta"}</Badge>
+          </>
         }
       />
       <div className="mb-6 flex gap-3">
         {!servicio.cerrado && puedeGestionar && (
           <RegistrarAvanceBoton servicioGestionadoId={servicio.id} ordenCompraId={servicio.ordenCompraId} />
         )}
-        <Button variant="outline" asChild>
-          <Link href="/logistica/gestion-servicios">Anterior</Link>
-        </Button>
       </div>
 
       <h2 className="mb-2 text-sm font-semibold">Avance por ítem</h2>

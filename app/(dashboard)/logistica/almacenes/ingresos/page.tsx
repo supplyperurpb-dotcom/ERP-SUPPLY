@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EliminarMovimientoButton } from "@/components/shared/eliminar-movimiento-button";
+import { BotonAnterior } from "@/components/shared/boton-anterior";
 import { FiltroAreaIngresos } from "./filtro-area-ingresos";
 import { prisma } from "@/lib/db/prisma";
 import { formatDateTime } from "@/lib/utils";
@@ -32,6 +33,7 @@ export default async function IngresosAlmacenPage({
         descripcion="Ingresos de productos (insumos, agroquímicos, material de empaque, etc.) a los almacenes. El Área solicitante se jala automáticamente de la Solicitud de Pedido detrás de la OC, para poder filtrar qué stock le pertenece a cada área."
         acciones={
           <>
+            <BotonAnterior />
             <Button variant="outline" asChild>
               <Link href="/api/excel/almacenes/ingresos">
                 <Download className="mr-2 h-4 w-4" />

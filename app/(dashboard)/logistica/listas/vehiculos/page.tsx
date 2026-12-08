@@ -3,6 +3,7 @@ import { Truck, Plus } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
+import { BotonAnterior } from "@/components/shared/boton-anterior";
 import { prisma } from "@/lib/db/prisma";
 import { AREAS_EMPRESA } from "@/lib/constants/compras";
 import { TIPOS_VEHICULO } from "@/lib/validations/vehiculo";
@@ -29,12 +30,15 @@ export default async function VehiculosPage() {
         titulo="Vehículos"
         descripcion="Placas registradas para despachar combustible — se usan al registrar un Consumo de un almacén de Combustible."
         acciones={
-          <Button asChild>
-            <Link href="/logistica/listas/vehiculos/nuevo">
-              <Plus className="mr-2 h-4 w-4" />
-              Nuevo vehículo
-            </Link>
-          </Button>
+          <>
+            <BotonAnterior />
+            <Button asChild>
+              <Link href="/logistica/listas/vehiculos/nuevo">
+                <Plus className="mr-2 h-4 w-4" />
+                Nuevo vehículo
+              </Link>
+            </Button>
+          </>
         }
       />
 

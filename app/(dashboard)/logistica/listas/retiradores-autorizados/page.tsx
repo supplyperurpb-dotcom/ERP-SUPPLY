@@ -3,6 +3,7 @@ import { Users, Plus } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
+import { BotonAnterior } from "@/components/shared/boton-anterior";
 import { prisma } from "@/lib/db/prisma";
 import { GERENCIAS_SOLPED, AREAS_SOLPED } from "@/lib/constants/compras";
 import { nombreCompletoRetirador } from "@/lib/utils";
@@ -33,12 +34,15 @@ export default async function RetiradoresAutorizadosPage() {
         titulo="Retiradores autorizados"
         descripcion="Personas autorizadas a retirar materiales en un Consumo de almacén, con qué almacenes puede retirar cada una."
         acciones={
-          <Button asChild>
-            <Link href="/logistica/listas/retiradores-autorizados/nuevo">
-              <Plus className="mr-2 h-4 w-4" />
-              Nuevo retirador
-            </Link>
-          </Button>
+          <>
+            <BotonAnterior />
+            <Button asChild>
+              <Link href="/logistica/listas/retiradores-autorizados/nuevo">
+                <Plus className="mr-2 h-4 w-4" />
+                Nuevo retirador
+              </Link>
+            </Button>
+          </>
         }
       />
 

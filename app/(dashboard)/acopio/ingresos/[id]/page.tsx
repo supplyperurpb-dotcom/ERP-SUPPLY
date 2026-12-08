@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Boxes, Pencil } from "lucide-react";
+import { Boxes, Pencil } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/shared/page-header";
+import { BotonAnterior } from "@/components/shared/boton-anterior";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { prisma } from "@/lib/db/prisma";
 import { formatDate, formatDateTime, formatKg, formatCantidad } from "@/lib/utils";
@@ -55,19 +56,12 @@ export default async function DetalleIngresoPage({ params }: { params: Promise<{
 
   return (
     <div>
-      <Link
-        href="/acopio/ingresos"
-        className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Volver a Ingreso de Materia Prima
-      </Link>
-
       <PageHeader
         titulo={`Ingreso ${ingreso.numero}`}
         descripcion="Detalle del camión y sus líneas de pesaje."
         acciones={
           <div className="flex items-center gap-2">
+            <BotonAnterior />
             <Badge variant={ESTADO_VARIANT[ingreso.estado]}>{ESTADO_LABEL[ingreso.estado]}</Badge>
             <Button variant="outline" size="sm" asChild>
               <Link href={`/acopio/ingresos/${ingreso.id}/editar`}>

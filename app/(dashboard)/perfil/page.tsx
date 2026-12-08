@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/shared/page-header";
+import { BotonAnterior } from "@/components/shared/boton-anterior";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getUsuarioActual } from "@/lib/auth/session";
 import { GERENCIAS_SOLPED } from "@/lib/constants/compras";
@@ -13,7 +14,7 @@ export default async function PerfilPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader titulo="Perfil" descripcion="Tus datos registrados en el sistema." />
+      <PageHeader titulo="Perfil" descripcion="Tus datos registrados en el sistema." acciones={<BotonAnterior />} />
 
       <Card className="max-w-2xl">
         <CardHeader>

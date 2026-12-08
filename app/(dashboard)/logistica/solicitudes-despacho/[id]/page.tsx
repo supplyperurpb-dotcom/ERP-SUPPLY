@@ -4,6 +4,7 @@ import { FileDown } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { BotonAnterior } from "@/components/shared/boton-anterior";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EliminarMovimientoButton } from "@/components/shared/eliminar-movimiento-button";
@@ -72,6 +73,7 @@ export default async function SolicitudDespachoDetallePage({ params }: { params:
         descripcion={`${areaNombre} · ${formatDate(solicitud.fecha)}`}
         acciones={
           <div className="flex gap-2">
+            <BotonAnterior />
             <Button variant="outline" asChild>
               <a href={`/api/pdf/solicitud-despacho/${solicitud.id}`} target="_blank" rel="noopener noreferrer">
                 <FileDown className="mr-2 h-4 w-4" />

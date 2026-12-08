@@ -1,10 +1,10 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getUsuarioActual } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { serializar } from "@/lib/utils";
 import { VARIEDADES_COSECHA, SEMANA_MIN_COSECHA, SEMANA_MAX_COSECHA } from "@/lib/constants/modulos";
 import { PageHeader } from "@/components/shared/page-header";
+import { BotonAnterior } from "@/components/shared/boton-anterior";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -60,13 +60,10 @@ export default async function PresupuestoCosechaPage({ searchParams }: { searchP
 
   return (
     <div>
-      <Link href="/acopio/reporte/general" className="mb-3 inline-block text-sm text-muted-foreground hover:text-foreground">
-        ← Volver al Reporte de Acopio
-      </Link>
-
       <PageHeader
         titulo="Presupuesto de cosecha"
         descripcion="Presupuesto semanal (KG Budget) y reproyección de octubre (KG Oct) por variedad, más hectáreas por variedad — alimenta el Reporte de Acopio › General."
+        acciones={<BotonAnterior />}
       />
 
       <form className="mb-6 flex items-end gap-3">

@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EliminarMovimientoButton } from "@/components/shared/eliminar-movimiento-button";
+import { BotonAnterior } from "@/components/shared/boton-anterior";
 import { prisma } from "@/lib/db/prisma";
 import { formatDateTime } from "@/lib/utils";
 import { AREAS_EMPRESA } from "@/lib/constants/compras";
@@ -23,12 +24,15 @@ export default async function DevolucionesAlmacenPage() {
         titulo="Devoluciones a almacén"
         descripcion="Material que un área había retirado y no usó, y ahora regresa al almacén."
         acciones={
-          <Button asChild>
-            <Link href="/logistica/almacenes/devoluciones/nuevo">
-              <Undo2 className="mr-2 h-4 w-4" />
-              Nueva devolución
-            </Link>
-          </Button>
+          <>
+            <BotonAnterior />
+            <Button asChild>
+              <Link href="/logistica/almacenes/devoluciones/nuevo">
+                <Undo2 className="mr-2 h-4 w-4" />
+                Nueva devolución
+              </Link>
+            </Button>
+          </>
         }
       />
 

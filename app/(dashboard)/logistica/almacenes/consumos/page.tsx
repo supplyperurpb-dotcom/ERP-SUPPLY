@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EliminarMovimientoButton } from "@/components/shared/eliminar-movimiento-button";
+import { BotonAnterior } from "@/components/shared/boton-anterior";
 import { prisma } from "@/lib/db/prisma";
 import { formatDateTime } from "@/lib/utils";
 import { eliminarConsumoAlmacenAction } from "@/lib/actions/consumo-almacen-actions";
@@ -23,6 +24,7 @@ export default async function ConsumosAlmacenPage() {
         descripcion="Salidas de materiales por consumo (no trasladados a otro almacén)."
         acciones={
           <>
+            <BotonAnterior />
             <Button variant="outline" asChild>
               <Link href="/api/excel/almacenes/consumos">
                 <Download className="mr-2 h-4 w-4" />

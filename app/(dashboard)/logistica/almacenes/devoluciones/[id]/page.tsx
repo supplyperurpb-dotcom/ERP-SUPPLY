@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EliminarMovimientoButton } from "@/components/shared/eliminar-movimiento-button";
+import { BotonAnterior } from "@/components/shared/boton-anterior";
 import { prisma } from "@/lib/db/prisma";
 import { formatDate, formatDateTime, formatMoneda } from "@/lib/utils";
 import { AREAS_EMPRESA } from "@/lib/constants/compras";
@@ -33,6 +34,7 @@ export default async function DevolucionAlmacenDetallePage({ params }: { params:
         descripcion={formatDateTime(devolucion.fecha)}
         acciones={
           <>
+            <BotonAnterior />
             <Button variant="outline" size="sm" asChild>
               <Link href={`/logistica/almacenes/devoluciones/${devolucion.id}/editar`}>
                 <Pencil className="mr-2 h-4 w-4" />

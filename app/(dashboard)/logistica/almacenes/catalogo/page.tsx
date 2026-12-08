@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Warehouse } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
+import { BotonAnterior } from "@/components/shared/boton-anterior";
 import { prisma } from "@/lib/db/prisma";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -41,6 +42,7 @@ export default async function CatalogoAlmacenesPage() {
       <PageHeader
         titulo="Almacenes"
         descripcion="Catálogo de almacenes generales (donde se registran los ingresos) y sus sub-almacenes (que reciben inventario por traslado)."
+        acciones={<BotonAnterior />}
       />
 
       {almacenes.length === 0 ? (

@@ -1,5 +1,6 @@
 import { PageHeader } from "@/components/shared/page-header";
 import { PaginationControls, REGISTROS_POR_PAGINA, calcularPagina } from "@/components/shared/pagination-controls";
+import { BotonAnterior } from "@/components/shared/boton-anterior";
 import { prisma } from "@/lib/db/prisma";
 import { calcularMovimientosGlobal, type TipoMovimientoGlobal } from "@/lib/stock-almacen";
 import { NuevoMovimientoDialog } from "../nuevo-movimiento-dialog";
@@ -36,15 +37,18 @@ export default async function MovimientosAlmacenesPage({
         titulo="Movimientos"
         descripcion="Ingresos, consumos, traslados y devoluciones de todos los almacenes."
         acciones={
-          <NuevoMovimientoDialog
-            almacenes={almacenes.map((a) => ({
-              id: a.id,
-              codigo: a.codigo,
-              nombre: a.nombre,
-              categoriaGeneral: a.categoriaGeneral,
-              esGeneral: a.esGeneral,
-            }))}
-          />
+          <>
+            <BotonAnterior />
+            <NuevoMovimientoDialog
+              almacenes={almacenes.map((a) => ({
+                id: a.id,
+                codigo: a.codigo,
+                nombre: a.nombre,
+                categoriaGeneral: a.categoriaGeneral,
+                esGeneral: a.esGeneral,
+              }))}
+            />
+          </>
         }
       />
 

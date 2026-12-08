@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EliminarMovimientoButton } from "@/components/shared/eliminar-movimiento-button";
+import { BotonAnterior } from "@/components/shared/boton-anterior";
 import { prisma } from "@/lib/db/prisma";
 import { formatDate, formatDateTime, formatMoneda, formatCantidad } from "@/lib/utils";
 import { eliminarConsumoAlmacenAction } from "@/lib/actions/consumo-almacen-actions";
@@ -35,6 +36,7 @@ export default async function ConsumoAlmacenDetallePage({ params }: { params: Pr
         descripcion={`${formatDateTime(consumo.fecha)}${consumo.horaRetiro ? ` ${consumo.horaRetiro}` : ""}`}
         acciones={
           <>
+            <BotonAnterior />
             <Button variant="outline" asChild>
               <a href={`/api/pdf/consumo-almacen/${consumo.id}`} target="_blank" rel="noopener noreferrer">
                 <FileDown className="mr-2 h-4 w-4" />

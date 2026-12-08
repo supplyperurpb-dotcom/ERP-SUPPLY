@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/shared/page-header";
+import { BotonAnterior } from "@/components/shared/boton-anterior";
 import { prisma } from "@/lib/db/prisma";
 import { formatDate } from "@/lib/utils";
 import { variedadDePallet, descripcionPackingList } from "@/lib/acopio";
@@ -26,6 +27,7 @@ export default async function DespachoDetallePage({ params }: { params: Promise<
       <PageHeader
         titulo={`Packing List Acopio ${despacho.numero}`}
         descripcion={`Resumen del despacho · ${formatDate(despacho.fechaDespacho)}${despacho.horaDespacho ? ` ${despacho.horaDespacho}` : ""}`}
+        acciones={<BotonAnterior />}
       />
       <PackingListAcopioView
         despacho={{

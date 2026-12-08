@@ -4,6 +4,7 @@ import { FileDown, Pencil } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { BotonAnterior } from "@/components/shared/boton-anterior";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
@@ -193,6 +194,7 @@ export default async function SolicitudPedidoDetallePage({ params }: { params: P
         descripcion={`${etiquetaAreaCompleta(solicitud.area, solicitud.areaDetalle)} · ${formatDate(solicitud.fecha)}`}
         acciones={
           <div className="flex gap-2">
+            <BotonAnterior />
             {puedeEditar && (
               <Button variant="outline" asChild>
                 <Link href={`/logistica/solicitudes-pedido/${solicitud.id}/editar`}>

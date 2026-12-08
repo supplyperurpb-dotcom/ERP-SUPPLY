@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FileDown } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
+import { BotonAnterior } from "@/components/shared/boton-anterior";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { prisma } from "@/lib/db/prisma";
 import { formatDate, formatCantidad } from "@/lib/utils";
@@ -38,21 +38,21 @@ export default async function DetalleImportacionPLPage({ params }: { params: Pro
 
   return (
     <div>
-      <Link href="/comex/importar-pl" className="mb-3 inline-block text-sm text-muted-foreground hover:text-foreground">
-        ← Volver a Importar PL
-      </Link>
       <PageHeader
         titulo={`Embarque ${embarque.numero}`}
         descripcion={`Ship Number ${embarque.shipNumber}${embarque.importadoEn ? ` · Importado el ${formatDate(embarque.importadoEn)}` : ""}`}
         acciones={
-          urlArchivo && (
-            <Button variant="outline" asChild>
-              <a href={urlArchivo} target="_blank" rel="noopener noreferrer">
-                <FileDown className="mr-2 h-4 w-4" />
-                Descargar Excel original
-              </a>
-            </Button>
-          )
+          <>
+            <BotonAnterior />
+            {urlArchivo && (
+              <Button variant="outline" asChild>
+                <a href={urlArchivo} target="_blank" rel="noopener noreferrer">
+                  <FileDown className="mr-2 h-4 w-4" />
+                  Descargar Excel original
+                </a>
+              </Button>
+            )}
+          </>
         }
       />
 

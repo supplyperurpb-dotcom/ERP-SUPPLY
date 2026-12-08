@@ -4,6 +4,7 @@ import { PackagePlus, ArrowLeftRight, PackageMinus, Undo2 } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { BotonAnterior } from "@/components/shared/boton-anterior";
 import { prisma } from "@/lib/db/prisma";
 import { calcularReporteStock, calcularMovimientosAlmacen } from "@/lib/stock-almacen";
 import { serializar } from "@/lib/utils";
@@ -23,7 +24,9 @@ export default async function AlmacenDetallePage({ params }: { params: Promise<{
         titulo={almacen.nombre}
         descripcion={`Código ${almacen.codigo}${almacen.ubicacion ? ` · ${almacen.ubicacion}` : ""}`}
         acciones={
-          almacen.activo ? (
+          <>
+            <BotonAnterior />
+            {almacen.activo ? (
             <>
               <Button variant="outline" asChild>
                 <Link href={`/logistica/almacenes/ingresos/nuevo?almacenId=${id}`}>
@@ -50,9 +53,10 @@ export default async function AlmacenDetallePage({ params }: { params: Promise<{
                 </Link>
               </Button>
             </>
-          ) : (
-            <Badge variant="secondary">Inactivo</Badge>
-          )
+            ) : (
+              <Badge variant="secondary">Inactivo</Badge>
+            )}
+          </>
         }
       />
       {!almacen.activo && (

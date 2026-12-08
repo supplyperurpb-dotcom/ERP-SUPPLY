@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/shared/page-header";
+import { BotonAnterior } from "@/components/shared/boton-anterior";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { prisma } from "@/lib/db/prisma";
 import { formatDate } from "@/lib/utils";
@@ -46,14 +46,12 @@ export default async function DetalleRechazoPage({ params }: { params: Promise<{
 
   return (
     <div>
-      <Link href="/comex/registro-rechazos" className="mb-3 inline-block text-sm text-muted-foreground hover:text-foreground">
-        ← Volver a Registro de Rechazos
-      </Link>
       <PageHeader
         titulo={correo.asuntoCorreo ?? "Rechazo"}
         descripcion={`${correo.embarque ? `Embarque ${correo.embarque.numero} (${correo.embarque.shipNumber}) · ` : ""}${
           correo.fechaCorreo ? `Correo del ${formatDate(correo.fechaCorreo)}` : ""
         }`}
+        acciones={<BotonAnterior />}
       />
 
       <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
