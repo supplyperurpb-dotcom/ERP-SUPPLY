@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EliminarMovimientoButton } from "@/components/shared/eliminar-movimiento-button";
+import { BotonAnterior } from "@/components/shared/boton-anterior";
 import { prisma } from "@/lib/db/prisma";
 import { formatDate, formatDateTime, formatMoneda } from "@/lib/utils";
 import { MONEDAS, TIPO_CAMBIO_PEN_USD } from "@/lib/constants/moneda";
@@ -35,6 +36,7 @@ export default async function IngresoAlmacenDetallePage({ params }: { params: Pr
         descripcion={formatDateTime(ingreso.fecha)}
         acciones={
           <>
+            <BotonAnterior />
             {ingreso.guiaRemisionArchivo && (
               <Button variant="outline" size="sm" asChild>
                 <a href={`/api/almacenes/ingresos/${ingreso.id}/guia`} target="_blank" rel="noopener noreferrer">
