@@ -77,7 +77,15 @@ function esFiltroOCartuchoOsmosis(descripcion: string): boolean {
   return /FILTRO|CARTUCHO/i.test(descripcion);
 }
 
+// Excepción puntual (pedido explícito, 2026-12-09): GRAPA TIPO PIÑA se
+// maneja e ingresa/consume/traslada desde Almacén Suministros, no desde
+// Empaques, aunque su subfamilia siga siendo "Embalaje" igual que el resto
+// de materiales de empaque — a diferencia de esos, esta grapa no es
+// exclusiva de la planta de empaque.
+const CODIGOS_SUMINISTROS_AUNQUE_SEAN_EMBALAJE = ["SUEM0029"];
+
 export function categoriaAlmacenExigidaPorSku(sku: { codigo: string; descripcion: string; subfamilia: string }): string | null {
+  if (CODIGOS_SUMINISTROS_AUNQUE_SEAN_EMBALAJE.includes(sku.codigo)) return "SUMINISTROS";
   const codigo = sku.codigo.startsWith("NV") ? sku.codigo.slice(2) : sku.codigo;
   if (codigo.startsWith("AG")) return "PESTICIDAS";
   if (codigo.startsWith("FE")) return "FERTILIZANTES";
