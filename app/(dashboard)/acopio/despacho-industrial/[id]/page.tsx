@@ -1,9 +1,11 @@
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/shared/page-header";
 import { BotonAnterior } from "@/components/shared/boton-anterior";
+import { EliminarMovimientoButton } from "@/components/shared/eliminar-movimiento-button";
 import { prisma } from "@/lib/db/prisma";
 import { formatDate } from "@/lib/utils";
 import { variedadDePalletIndustrial, descripcionPackingList } from "@/lib/acopio";
+import { eliminarDespachoIndustrialAction } from "@/lib/actions/despacho-industrial-actions";
 import { PackingListIndustrialAcopioView } from "./packing-list-industrial-acopio-view";
 
 export default async function DespachoIndustrialDetallePage({ params }: { params: Promise<{ id: string }> }) {
@@ -33,7 +35,20 @@ export default async function DespachoIndustrialDetallePage({ params }: { params
       <PageHeader
         titulo={`Packing List Industrial Acopio ${despacho.numero}`}
         descripcion={`Resumen del despacho Industrial · ${formatDate(despacho.fechaDespacho)}${despacho.horaDespacho ? ` ${despacho.horaDespacho}` : ""}`}
-        acciones={<BotonAnterior />}
+        acciones={
+          <>
+            <BotonAnterior />
+            {despacho.estado === "BORRADOR" && (
+              <EliminarMovimientoButton
+                id={despacho.id}
+                numero={despacho.numero}
+                etiqueta="el despacho industrial"
+                accion={eliminarDespachoIndustrialAction}
+                redirectTo="/acopio/despacho-industrial"
+              />
+            )}
+          </>
+        }
       />
       <PackingListIndustrialAcopioView
         despacho={{

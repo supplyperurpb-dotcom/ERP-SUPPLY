@@ -189,3 +189,32 @@ export async function actualizarPesosVentaDespachoIndustrialAction(
   revalidatePath(`/acopio/despacho-industrial/${despachoId}`);
   return undefined;
 }
+
+// Anula un despacho industrial en BORRADOR (pedido explícito, 2026-12-10):
+// uno ya CULMINADO no se puede eliminar (ya salió con guía de remisión).
+// Las tarjas que tenía vuelven a quedar sin despachoId — "regresan a
+// stock", es decir, vuelven a aparecer disponibles en Tarjas Industrial
+// para incluirse en un despacho nuevo — y se les limpia cualquier peso de
+// venta que ya tuvieran, porque era propio de ESTE despacho anulado.
+export async function eliminarDespachoIndustrialAction(id: string): Promise<{ error?: string } | undefined> {
+  const usuario = await getUsuarioActual();
+  if (!usuario) return { error: "Debes iniciar sesión." };
+
+  const despacho = await prisma.despachoIndustrial.findUnique({ where: { id } });
+  if (!despacho) return { error: "El despacho ya no existe." };
+  if (despacho.estado !== "BORRADOR") {
+    return { error: "Solo se puede eliminar un despacho en borrador — uno ya culminado no se puede anular." };
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.tarjaIndustrial.updateMany({
+      where: { despachoId: id },
+      data: { despachoId: null, cantidadBandejasVenta: null, pesoBrutoVentaKg: null, pesoNetoVentaKg: null },
+    });
+    await tx.despachoIndustrial.delete({ where: { id } });
+  });
+
+  revalidatePath("/acopio/despacho-industrial");
+  revalidatePath("/acopio/tarjas-industrial");
+  return undefined;
+}
