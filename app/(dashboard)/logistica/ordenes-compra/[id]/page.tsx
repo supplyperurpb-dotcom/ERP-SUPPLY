@@ -16,9 +16,10 @@ import {
   AnteriorBoton,
 } from "../aprobar-rechazar-botones";
 import { SeguimientoOrdenDialog, type ItemSeguimientoOrden } from "./seguimiento-orden-dialog";
+import { EditarPlanEntregaDialog, type ItemPlanEntrega } from "./editar-plan-entrega-dialog";
 import type { ResumenSolped } from "@/components/shared/resumen-solped-dialog";
 import { prisma } from "@/lib/db/prisma";
-import { formatDate, formatDateTime, formatMoneda, formatCantidad } from "@/lib/utils";
+import { formatDate, formatDateTime, formatMoneda, formatCantidad, fechaInputValue } from "@/lib/utils";
 import {
   AREAS_EMPRESA,
   CATEGORIAS_COMPRA,
@@ -87,6 +88,7 @@ export default async function OrdenCompraDetallePage({ params }: { params: Promi
           sku: true,
           solicitudPedidoItem: { include: { solicitudPedido: true } },
           ingresosAlmacenItem: { include: { ingresoAlmacen: true } },
+          entregas: true,
         },
       },
       firmas: true,
@@ -139,6 +141,18 @@ export default async function OrdenCompraDetallePage({ params }: { params: Promi
   const puedeEditar =
     !!usuario &&
     (orden.estado === "BORRADOR" || orden.estado === "PENDIENTE") &&
+    (esComprador(usuario) || orden.creadoPorId === usuario.id);
+
+  // "Editar plan de entrega" (pedido explícito, 2026-12-10): mismo permiso
+  // que editar la orden completa, pero SIN la restricción de estado — a
+  // propósito funciona incluso ya APROBADA, porque solo reprograma fechas/
+  // cantidades de entrega, nunca ningún otro dato de la orden (ver
+  // editarPlanEntregaOrdenCompraAction). Solo se oculta si el documento ya
+  // no está activo (RECHAZADO/ANULADO).
+  const puedeEditarPlanEntrega =
+    !!usuario &&
+    orden.estado !== "RECHAZADO" &&
+    orden.estado !== "ANULADO" &&
     (esComprador(usuario) || orden.creadoPorId === usuario.id);
 
   // "Enviar a Aprobación": mismo criterio que editar, pero solo si todavía
@@ -212,6 +226,21 @@ export default async function OrdenCompraDetallePage({ params }: { params: Promi
     };
   });
 
+  // Para el diálogo "Editar plan de entrega": las entregas ANULADA quedan
+  // así en cascada solo cuando la propia orden se anula (ver
+  // anularOrdenCompraAction) — con la orden activa nunca debería haber
+  // ninguna, pero se filtran igual por si acaso.
+  const itemsPlanEntrega: ItemPlanEntrega[] = orden.items.map((item) => ({
+    id: item.id,
+    codigo: item.sku.codigo,
+    descripcion: item.sku.descripcion,
+    unidadMedida: item.unidadMedida ?? item.sku.unidadMedida,
+    cantidad: Number(item.cantidad),
+    entregas: item.entregas
+      .filter((e) => e.estado !== "ANULADA")
+      .map((e) => ({ cantidad: String(Number(e.cantidad)), fechaTentativa: fechaInputValue(e.fechaTentativa) })),
+  }));
+
   // Para el "Ir a vista Solped" del seguimiento sin salir de esta pantalla:
   // un resumen (con su propia lista completa de productos) de cada
   // solicitud distinta referenciada por algún item de esta OC.
@@ -266,6 +295,9 @@ export default async function OrdenCompraDetallePage({ params }: { params: Promi
                   Editar
                 </Link>
               </Button>
+            )}
+            {puedeEditarPlanEntrega && (
+              <EditarPlanEntregaDialog ordenId={orden.id} numero={orden.numero} items={itemsPlanEntrega} />
             )}
             {puedeEnviarAprobacion && <EnviarAprobacionBoton id={orden.id} numero={orden.numero} />}
             {firmaQuePuedeUsar && (

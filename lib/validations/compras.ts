@@ -251,6 +251,28 @@ export const editarOrdenCompraSchema = z
 
 export type EditarOrdenCompraInput = z.infer<typeof editarOrdenCompraSchema>;
 
+// Editar Plan de Entrega (pedido explícito, 2026-12-10): a diferencia de
+// editarOrdenCompraSchema, esto NO toca ningún otro dato de la orden (ni
+// cantidad/precio/centro de costo de la línea) — solo reemplaza el
+// programa de entregas de cada línea, y por eso se permite incluso con la
+// orden ya APROBADA (ver editarPlanEntregaOrdenCompraAction). `cantidad`
+// va solo para validar en el servidor que lo programado no la supere.
+const itemPlanEntregaSchema = z.object({
+  ordenCompraItemId: z.string().min(1),
+  cantidad: z.coerce.number().positive(),
+  entregas: z.array(entregaProgramadaSchema).default([]),
+});
+
+export const editarPlanEntregaSchema = z
+  .object({
+    items: z.array(itemPlanEntregaSchema).min(1, "La orden debe tener al menos un ítem"),
+  })
+  .superRefine((data, ctx) => {
+    validarEntregasNoSuperanCantidad(data.items, ctx);
+  });
+
+export type EditarPlanEntregaInput = z.infer<typeof editarPlanEntregaSchema>;
+
 // Orden "directa": se arma a mano, sin jalar ítems de ninguna Solicitud de
 // Pedido (ver crearOrdenCompraDirectaAction) — por eso cada línea trae su
 // propio skuId/centroCosto en vez de un solicitudPedidoItemId, y la orden

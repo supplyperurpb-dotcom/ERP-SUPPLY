@@ -21,9 +21,11 @@ import {
 import {
   ordenCompraSchema,
   editarOrdenCompraSchema,
+  editarPlanEntregaSchema,
   ordenCompraDirectaSchema,
   type OrdenCompraInput,
   type EditarOrdenCompraInput,
+  type EditarPlanEntregaInput,
   type OrdenCompraDirectaInput,
 } from "@/lib/validations/compras";
 
@@ -875,6 +877,67 @@ export async function editarOrdenCompraAction(id: string, data: EditarOrdenCompr
   } catch (e) {
     console.error("Error inesperado en editarOrdenCompraAction:", e);
     return { error: e instanceof Error ? `Error inesperado: ${e.message}` : "Error inesperado al guardar la orden." };
+  }
+}
+
+// Editar Plan de Entrega (pedido explícito, 2026-12-10): a diferencia de
+// editarOrdenCompraAction, esto se puede usar con la orden ya APROBADA —
+// solo reemplaza las fechas/cantidades del programa de entregas de cada
+// línea (igual patrón "borrar y volver a crear" que ya usa esa acción),
+// sin tocar ningún otro dato de la orden (monto, firmas, estado). Mismo
+// permiso que editar la orden completa (puedeEditarOrden), pero sin su
+// restricción de estado — solo se bloquea si el documento ya no está
+// activo (RECHAZADO/ANULADO), porque ahí no tiene sentido reprogramar una
+// entrega que nunca se va a concretar.
+export async function editarPlanEntregaOrdenCompraAction(
+  id: string,
+  data: EditarPlanEntregaInput
+): Promise<{ error?: string } | undefined> {
+  const parsed = editarPlanEntregaSchema.safeParse(data);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
+  }
+
+  try {
+    const usuario = await getUsuarioActual();
+    if (!usuario) return { error: "Debes iniciar sesión para editar el plan de entrega." };
+
+    const orden = await prisma.ordenCompra.findUnique({ where: { id }, include: { items: true } });
+    if (!orden) return { error: "La orden ya no existe." };
+    if (!puedeEditarOrden(usuario, orden)) {
+      return { error: "No tienes permiso para editar el plan de entrega de esta orden." };
+    }
+    if (orden.estado === "RECHAZADO" || orden.estado === "ANULADO") {
+      return { error: "Esta orden ya no está activa." };
+    }
+
+    const idsValidos = new Set(orden.items.map((i) => i.id));
+    if (parsed.data.items.some((item) => !idsValidos.has(item.ordenCompraItemId))) {
+      return { error: "Los ítems de la orden cambiaron desde que abriste esta página. Actualízala e intenta de nuevo." };
+    }
+
+    await prisma.$transaction(async (tx) => {
+      for (const item of parsed.data.items) {
+        await tx.ordenCompraEntrega.deleteMany({ where: { ordenCompraItemId: item.ordenCompraItemId } });
+        if (item.entregas.length > 0) {
+          await tx.ordenCompraEntrega.createMany({
+            data: item.entregas.map((e) => ({
+              ordenCompraItemId: item.ordenCompraItemId,
+              cantidad: e.cantidad,
+              fechaTentativa: e.fechaTentativa,
+              creadoPorId: usuario.id,
+            })),
+          });
+        }
+      }
+    });
+
+    revalidatePath(`/logistica/ordenes-compra/${id}`);
+    revalidatePath("/logistica/programa-entregas");
+    return undefined;
+  } catch (e) {
+    console.error("Error inesperado en editarPlanEntregaOrdenCompraAction:", e);
+    return { error: e instanceof Error ? `Error inesperado: ${e.message}` : "Error inesperado al guardar el plan de entrega." };
   }
 }
 
