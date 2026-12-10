@@ -468,8 +468,32 @@ model Almacen {
   consumosAlmacenItems  ConsumoAlmacenItem[]        @relation("ConsumosAlmacenItems")
   devolucionesAlmacen   DevolucionAlmacen[]
   retiradoresPermitidos RetiradorAlmacenPermitido[] @relation("RetiradorAlmacenesPermitidos")
+  medidasCombustible    MedidaCombustible[]
 
   @@map("almacenes")
+}
+
+// Control de Stock Combustible (pedido explícito, 2026-12-10): lectura
+// física con vara/regla del nivel de combustible de un tanque puntual, en
+// centímetros — no calcula litros, solo deja un historial de medidas por
+// almacén de categoría Combustible. `fecha` y `hora` quedan fijas al
+// registrar (igual que ConsumoAlmacen.horaRetiro); `fechaContabilizacion`
+// sí se puede elegir.
+model MedidaCombustible {
+  id                   String   @id @default(cuid())
+  numero               String   @unique // MC-0001
+  almacenId            String
+  fecha                DateTime @default(now())
+  hora                 String
+  fechaContabilizacion DateTime
+  medidaCm             Decimal  @db.Decimal(8, 2)
+  creadoPorId          String?
+  createdAt            DateTime @default(now())
+
+  almacen Almacen @relation(fields: [almacenId], references: [id])
+
+  @@index([almacenId])
+  @@map("medidas_combustible")
 }
 
 model MovimientoStock {
