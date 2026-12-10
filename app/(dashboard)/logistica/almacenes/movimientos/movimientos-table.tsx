@@ -57,6 +57,7 @@ export function MovimientosTable({ filas }: { filas: FilaMovimientoGlobal[] }) {
           <TableHead className="text-right">Cantidad</TableHead>
           <TableHead>UM</TableHead>
           <TableHead>Proveedor</TableHead>
+          <TableHead className="text-right">P. Unitario (USD)</TableHead>
           <TableHead className="text-right">Valorizado (USD)</TableHead>
         </TableRow>
       </TableHeader>
@@ -80,6 +81,7 @@ export function MovimientosTable({ filas }: { filas: FilaMovimientoGlobal[] }) {
             <TableCell className="text-right">{formatCantidad(f.cantidad)}</TableCell>
             <TableCell>{f.unidadMedida}</TableCell>
             <TableCell>{f.proveedorNombre ?? "—"}</TableCell>
+            <TableCell className="text-right">{formatMoneda(f.precioUnitario, "USD")}</TableCell>
             <TableCell className="text-right">{formatMoneda(f.valorizado, "USD")}</TableCell>
           </TableRow>
         ))}

@@ -35,6 +35,7 @@ export async function GET(request: NextRequest) {
     UM: string;
     Cantidad: number;
     Proveedor: string;
+    "P. Unitario (USD)": number;
     "Valorizado (USD)": number;
   };
 
@@ -48,6 +49,7 @@ export async function GET(request: NextRequest) {
     UM: f.unidadMedida,
     Cantidad: f.cantidad,
     Proveedor: f.proveedorNombre ?? "",
+    "P. Unitario (USD)": f.precioUnitario,
     "Valorizado (USD)": f.valorizado,
   }));
 
@@ -62,6 +64,7 @@ export async function GET(request: NextRequest) {
     { wch: 8 }, // UM
     { wch: 12 }, // Cantidad
     { wch: 32 }, // Proveedor
+    { wch: 16 }, // P. Unitario
     { wch: 16 }, // Valorizado
   ];
 

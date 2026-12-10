@@ -1136,6 +1136,8 @@ export type FilaMovimientoGlobal = {
    * ponderado del almacén de origen en ese momento (ya guardado en cada
    * línea, no se recalcula "en vivo" — ver el comentario de esta función). */
   valorizado: number;
+  /** En USD, mismo origen que `valorizado` por línea (ver su comentario) — Ingreso: precioUnitarioUsd; Traslado: costoUnitario; Consumo: precioUnitarioPonderado; Devolución: precioUnitario. */
+  precioUnitario: number;
 };
 
 export type FiltrosMovimientosGlobal = {
@@ -1262,6 +1264,7 @@ export async function calcularMovimientosGlobal(
       proveedorId: ing.ingresoAlmacen.proveedorId,
       proveedorNombre: ing.ingresoAlmacen.proveedor?.razonSocial ?? null,
       valorizado: Number(ing.subtotalUsd),
+      precioUnitario: Number(ing.precioUnitarioUsd),
     });
   }
 
@@ -1280,6 +1283,7 @@ export async function calcularMovimientosGlobal(
       proveedorId: t.proveedorId,
       proveedorNombre: t.proveedor?.razonSocial ?? null,
       valorizado: Number(t.valorTotal),
+      precioUnitario: Number(t.costoUnitario),
     });
   }
 
@@ -1298,6 +1302,7 @@ export async function calcularMovimientosGlobal(
       proveedorId: c.proveedorId,
       proveedorNombre: c.proveedor?.razonSocial ?? null,
       valorizado: Number(c.valorConsumido),
+      precioUnitario: Number(c.precioUnitarioPonderado),
     });
   }
 
@@ -1316,6 +1321,7 @@ export async function calcularMovimientosGlobal(
       proveedorId: d.devolucionAlmacen.proveedorId,
       proveedorNombre: d.devolucionAlmacen.proveedor?.razonSocial ?? null,
       valorizado: Number(d.subtotal),
+      precioUnitario: Number(d.precioUnitario),
     });
   }
 
