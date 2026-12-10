@@ -56,18 +56,6 @@ function truncarTexto(font: PDFFont, texto: string, size: number, anchoMax: numb
   return `${actual}…`;
 }
 
-// "PAUL VERA" -> "P. VERA": el nombre completo nunca se recorta con "…",
-// en vez de eso se abrevia a inicial + apellido(s) (el DNI, aparte, va en
-// su propia línea debajo — ver filaRetiradoRegistrado). Asume que la
-// primera palabra es el nombre y el resto apellido(s), que es como se
-// arma hoy (ver nombreCompletoRetirador en lib/utils.ts).
-function formatearNombreInicial(nombreCompleto: string): string {
-  const partes = nombreCompleto.trim().split(/\s+/).filter(Boolean);
-  if (partes.length <= 1) return nombreCompleto;
-  const inicial = partes[0].charAt(0).toUpperCase();
-  return `${inicial}. ${partes.slice(1).join(" ")}`;
-}
-
 const GRIS = rgb(0.45, 0.45, 0.45);
 const GRIS_CLARO = rgb(0.85, 0.85, 0.85);
 const NEGRO = rgb(0.1, 0.1, 0.1);
@@ -257,9 +245,10 @@ export async function generarConsumoAlmacenPdf({
     y -= GAP_FILA_DATO;
   }
   // RETIRADO POR necesita su propia fila (dos columnas, a diferencia de
-  // filaDato): el nombre se abrevia a inicial + apellido(s) para que
-  // nunca haga falta recortarlo, y el DNI va en una línea aparte debajo,
-  // no pegado al nombre.
+  // filaDato): el nombre ya viene corto (primer nombre + primer apellido,
+  // ver nombreAbreviadoRetirador en lib/utils.ts) y, si aun así no cabe,
+  // tamanoQueCabe/truncarTexto lo encogen o recortan — nunca a iniciales.
+  // El DNI va en una línea aparte debajo, no pegado al nombre.
   function filaRetiradoRegistrado(
     nombreRetirado: string,
     dniRetirado: string | null,
@@ -274,10 +263,9 @@ export async function generarConsumoAlmacenPdf({
     page.drawText("DESPACHADO POR", { x: MARGEN + colAncho, y, size: TAM_LABEL, font: bold, color: GRIS });
     y -= GAP_LABEL_VALOR;
 
-    const nombreFormateado = formatearNombreInicial(nombreRetirado);
-    const tamNombre = tamanoQueCabe(regular, nombreFormateado, TAM_VALOR, anchoCol1);
+    const tamNombre = tamanoQueCabe(regular, nombreRetirado, TAM_VALOR, anchoCol1);
     const tamRegistrado = tamanoQueCabe(regular, nombreRegistrado, TAM_VALOR, anchoCol2);
-    page.drawText(truncarTexto(regular, nombreFormateado, tamNombre, anchoCol1), {
+    page.drawText(truncarTexto(regular, nombreRetirado, tamNombre, anchoCol1), {
       x: MARGEN,
       y,
       size: tamNombre,
