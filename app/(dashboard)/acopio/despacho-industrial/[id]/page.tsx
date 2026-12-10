@@ -9,12 +9,15 @@ import { PackingListIndustrialAcopioView } from "./packing-list-industrial-acopi
 export default async function DespachoIndustrialDetallePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
 
-  const despacho = await prisma.despachoIndustrial.findUnique({
-    where: { id },
-    include: {
-      tarjas: { include: { pallet: { include: { lineas: true, lineasFruta: true } } }, orderBy: { numero: "asc" } },
-    },
-  });
+  const [despacho, bandejaBlanca] = await Promise.all([
+    prisma.despachoIndustrial.findUnique({
+      where: { id },
+      include: {
+        tarjas: { include: { pallet: { include: { lineas: true, lineasFruta: true } } }, orderBy: { numero: "asc" } },
+      },
+    }),
+    prisma.tipoBandeja.findFirst({ where: { nombre: "BANDEJA PLÁSTICA BLANCA" } }),
+  ]);
   if (!despacho) notFound();
 
   const registradoPor = despacho.creadoPorId
@@ -22,7 +25,8 @@ export default async function DespachoIndustrialDetallePage({ params }: { params
     : null;
 
   const totalBandejas = despacho.tarjas.reduce((acc, t) => acc + t.pallet.cantidadBandejas, 0);
-  const pesoNetoTotalKg = despacho.tarjas.reduce((acc, t) => acc + Number(t.pallet.pesoNetoKg), 0);
+  const pesoNetoIngresoTotalKg = despacho.tarjas.reduce((acc, t) => acc + Number(t.pallet.pesoNetoKg), 0);
+  const pesoNetoVentaTotalKg = despacho.tarjas.reduce((acc, t) => acc + Number(t.pesoNetoVentaKg ?? 0), 0);
 
   return (
     <div>
@@ -45,10 +49,15 @@ export default async function DespachoIndustrialDetallePage({ params }: { params
         tarjas={despacho.tarjas.map((t) => ({
           id: t.id,
           descripcion: descripcionPackingList(t.pallet.cantidadBandejas, variedadDePalletIndustrial(t.pallet), t.numero),
-          pesoNetoKg: Number(t.pallet.pesoNetoKg),
+          pesoNetoIngresoKg: Number(t.pallet.pesoNetoKg),
+          cantidadBandejasVenta: t.cantidadBandejasVenta,
+          pesoBrutoVentaKg: t.pesoBrutoVentaKg !== null ? Number(t.pesoBrutoVentaKg) : null,
+          pesoNetoVentaKg: t.pesoNetoVentaKg !== null ? Number(t.pesoNetoVentaKg) : null,
         }))}
         totalBandejas={totalBandejas}
-        pesoNetoTotalKg={pesoNetoTotalKg}
+        pesoNetoIngresoTotalKg={pesoNetoIngresoTotalKg}
+        pesoNetoVentaTotalKg={pesoNetoVentaTotalKg}
+        pesoTaraBandejaBlancaKg={bandejaBlanca ? Number(bandejaBlanca.pesoTaraKg) : 0}
       />
     </div>
   );

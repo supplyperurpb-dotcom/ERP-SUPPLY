@@ -2123,6 +2123,17 @@ model TarjaIndustrial {
   creadoPorId  String?
   createdAt    DateTime @default(now())
   despachoId   String?
+  // Datos de venta del Despacho Industrial (pedido explícito, 2026-12-10):
+  // editables en el Packing List Industrial Acopio mientras el despacho
+  // esté en BORRADOR. pallet.pesoNetoKg es el "peso neto ingreso" (lo
+  // pesado al recibir); estos 3 campos son el "peso neto venta" que se
+  // compara contra él al despachar. pesoNetoVentaKg se calcula y GUARDA
+  // al momento de editar (pesoBrutoVentaKg - cantidadBandejasVenta * el
+  // pesoTaraKg vigente de "BANDEJA PLÁSTICA BLANCA" en ese momento) — no
+  // se recalcula después si cambia el catálogo.
+  cantidadBandejasVenta Int?
+  pesoBrutoVentaKg      Decimal? @db.Decimal(10, 3)
+  pesoNetoVentaKg       Decimal? @db.Decimal(10, 3)
 
   pallet   PalletIndustrial    @relation(fields: [palletId], references: [id])
   despacho DespachoIndustrial? @relation(fields: [despachoId], references: [id])

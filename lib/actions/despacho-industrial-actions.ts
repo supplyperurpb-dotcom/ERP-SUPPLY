@@ -133,3 +133,59 @@ export async function culminarDespachoIndustrialAction(
   revalidatePath("/acopio/despacho-industrial");
   return { success: true };
 }
+
+const NOMBRE_BANDEJA_BLANCA = "BANDEJA PLÁSTICA BLANCA";
+
+// Peso neto de venta de cada tarja del Packing List Industrial Acopio
+// (pedido explícito, 2026-12-10): editable solo mientras el despacho esté
+// en BORRADOR, igual que la guía de remisión. pesoNetoVentaKg se calcula
+// acá mismo (pesoBrutoVentaKg menos cantidadBandejasVenta * el pesoTaraKg
+// VIGENTE de "BANDEJA PLÁSTICA BLANCA" en el catálogo de taras) y se
+// guarda ya resuelto — no se vuelve a calcular si el catálogo cambia
+// después.
+export async function actualizarPesosVentaDespachoIndustrialAction(
+  despachoId: string,
+  filas: { tarjaId: string; cantidadBandejasVenta: number; pesoBrutoVentaKg: number }[]
+): Promise<{ error?: string } | undefined> {
+  const usuario = await getUsuarioActual();
+  if (!usuario) return { error: "Debes iniciar sesión." };
+
+  const despacho = await prisma.despachoIndustrial.findUnique({
+    where: { id: despachoId },
+    include: { tarjas: { select: { id: true } } },
+  });
+  if (!despacho) return { error: "El despacho ya no existe." };
+  if (despacho.estado !== "BORRADOR") {
+    return { error: "Solo se pueden editar los pesos de venta mientras el despacho esté en borrador." };
+  }
+
+  const idsDelDespacho = new Set(despacho.tarjas.map((t) => t.id));
+  if (filas.some((f) => !idsDelDespacho.has(f.tarjaId))) {
+    return { error: "Una de las tarjas ya no pertenece a este despacho. Actualiza la página e intenta de nuevo." };
+  }
+  if (filas.some((f) => f.cantidadBandejasVenta < 0 || f.pesoBrutoVentaKg < 0)) {
+    return { error: "La cantidad de bandejas y el peso bruto no pueden ser negativos." };
+  }
+
+  const tipoBandejaBlanca = await prisma.tipoBandeja.findFirst({ where: { nombre: NOMBRE_BANDEJA_BLANCA } });
+  if (!tipoBandejaBlanca) {
+    return { error: `No se encontró "${NOMBRE_BANDEJA_BLANCA}" en el catálogo de taras.` };
+  }
+  const pesoTaraKg = Number(tipoBandejaBlanca.pesoTaraKg);
+
+  await prisma.$transaction(
+    filas.map((f) =>
+      prisma.tarjaIndustrial.update({
+        where: { id: f.tarjaId },
+        data: {
+          cantidadBandejasVenta: f.cantidadBandejasVenta,
+          pesoBrutoVentaKg: f.pesoBrutoVentaKg,
+          pesoNetoVentaKg: f.pesoBrutoVentaKg - f.cantidadBandejasVenta * pesoTaraKg,
+        },
+      })
+    )
+  );
+
+  revalidatePath(`/acopio/despacho-industrial/${despachoId}`);
+  return undefined;
+}

@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FileDown, CheckCircle2 } from "lucide-react";
+import { FileDown, CheckCircle2, Save } from "lucide-react";
 import { toast } from "sonner";
 import type { EstadoDespacho } from "@prisma/client";
 import { Badge } from "@/components/ui/badge";
@@ -12,7 +12,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatKg, formatCantidad } from "@/lib/utils";
-import { subirGuiaRemisionDespachoIndustrialAction, culminarDespachoIndustrialAction } from "@/lib/actions/despacho-industrial-actions";
+import {
+  subirGuiaRemisionDespachoIndustrialAction,
+  culminarDespachoIndustrialAction,
+  actualizarPesosVentaDespachoIndustrialAction,
+} from "@/lib/actions/despacho-industrial-actions";
 
 type DespachoResumen = {
   id: string;
@@ -24,18 +28,33 @@ type DespachoResumen = {
   guiaRemisionArchivo: string | null;
   registradoPor: string;
 };
-type TarjaFila = { id: string; descripcion: string; pesoNetoKg: number };
+type TarjaFila = {
+  id: string;
+  descripcion: string;
+  pesoNetoIngresoKg: number;
+  cantidadBandejasVenta: number | null;
+  pesoBrutoVentaKg: number | null;
+  pesoNetoVentaKg: number | null;
+};
+
+function formatPorcentaje(n: number) {
+  return `${n.toLocaleString("es-PE", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+}
 
 export function PackingListIndustrialAcopioView({
   despacho,
   tarjas,
   totalBandejas,
-  pesoNetoTotalKg,
+  pesoNetoIngresoTotalKg,
+  pesoNetoVentaTotalKg,
+  pesoTaraBandejaBlancaKg,
 }: {
   despacho: DespachoResumen;
   tarjas: TarjaFila[];
   totalBandejas: number;
-  pesoNetoTotalKg: number;
+  pesoNetoIngresoTotalKg: number;
+  pesoNetoVentaTotalKg: number;
+  pesoTaraBandejaBlancaKg: number;
 }) {
   const router = useRouter();
   const culminado = despacho.estado === "CULMINADO";
@@ -43,6 +62,57 @@ export function PackingListIndustrialAcopioView({
   const [archivoFile, setArchivoFile] = useState<File | null>(null);
   const [subiendo, setSubiendo] = useState(false);
   const [culminando, setCulminando] = useState(false);
+  const [guardandoVenta, setGuardandoVenta] = useState(false);
+  const [filas, setFilas] = useState(
+    tarjas.map((t) => ({
+      id: t.id,
+      cantidadBandejasVenta: t.cantidadBandejasVenta !== null ? String(t.cantidadBandejasVenta) : "",
+      pesoBrutoVentaKg: t.pesoBrutoVentaKg !== null ? String(t.pesoBrutoVentaKg) : "",
+    }))
+  );
+
+  const filasConCalculo = useMemo(
+    () =>
+      filas.map((f, i) => {
+        const cantidad = Number(f.cantidadBandejasVenta) || 0;
+        const bruto = Number(f.pesoBrutoVentaKg) || 0;
+        const hayDatos = f.cantidadBandejasVenta.trim() !== "" && f.pesoBrutoVentaKg.trim() !== "";
+        const pesoNetoVentaKg = hayDatos ? bruto - cantidad * pesoTaraBandejaBlancaKg : null;
+        return { ...tarjas[i], ...f, pesoNetoVentaKg };
+      }),
+    [filas, tarjas, pesoTaraBandejaBlancaKg]
+  );
+
+  const totalVenta = filasConCalculo.reduce((acc, f) => acc + (f.pesoNetoVentaKg ?? 0), 0);
+  const totalIngreso = pesoNetoIngresoTotalKg;
+  const diferencia = totalVenta - totalIngreso;
+  const porcentajeDiferencia = totalVenta > 0 ? (diferencia / totalVenta) * 100 : 0;
+
+  function actualizarFila(id: string, campo: "cantidadBandejasVenta" | "pesoBrutoVentaKg", valor: string) {
+    setFilas((prev) => prev.map((f) => (f.id === id ? { ...f, [campo]: valor } : f)));
+  }
+
+  async function handleGuardarVenta() {
+    setGuardandoVenta(true);
+    try {
+      const resultado = await actualizarPesosVentaDespachoIndustrialAction(
+        despacho.id,
+        filasConCalculo.map((f) => ({
+          tarjaId: f.id,
+          cantidadBandejasVenta: Number(f.cantidadBandejasVenta) || 0,
+          pesoBrutoVentaKg: Number(f.pesoBrutoVentaKg) || 0,
+        }))
+      );
+      if (resultado?.error) {
+        toast.error(resultado.error);
+        return;
+      }
+      toast.success("Pesos de venta guardados");
+      router.refresh();
+    } finally {
+      setGuardandoVenta(false);
+    }
+  }
 
   async function handleCulminar() {
     if (!numeroGuiaRemision.trim()) {
@@ -120,34 +190,80 @@ export function PackingListIndustrialAcopioView({
       </Card>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0">
           <CardTitle className="text-base">Tarjas Industrial incluidas</CardTitle>
+          {!culminado && (
+            <Button size="sm" onClick={handleGuardarVenta} disabled={guardandoVenta}>
+              <Save className="mr-2 h-4 w-4" />
+              {guardandoVenta ? "Guardando..." : "Guardar pesos de venta"}
+            </Button>
+          )}
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Descripción</TableHead>
-                <TableHead>UM</TableHead>
-                <TableHead>Cantidad</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {tarjas.map((t) => (
-                <TableRow key={t.id}>
-                  <TableCell className="font-medium">{t.descripcion}</TableCell>
-                  <TableCell>KG</TableCell>
-                  <TableCell>{formatKg(t.pesoNetoKg)}</TableCell>
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Descripción</TableHead>
+                  <TableHead>UM</TableHead>
+                  <TableHead className="text-right">Peso neto ingreso</TableHead>
+                  <TableHead className="w-28">Cant. Bandejas</TableHead>
+                  <TableHead className="w-32">Peso Bruto</TableHead>
+                  <TableHead className="text-right">Peso neto venta</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {filasConCalculo.map((f) => (
+                  <TableRow key={f.id}>
+                    <TableCell className="font-medium">{f.descripcion}</TableCell>
+                    <TableCell>KG</TableCell>
+                    <TableCell className="text-right">{formatKg(f.pesoNetoIngresoKg)}</TableCell>
+                    <TableCell>
+                      <Input
+                        type="number"
+                        min="0"
+                        value={f.cantidadBandejasVenta}
+                        disabled={culminado}
+                        onChange={(e) => actualizarFila(f.id, "cantidadBandejasVenta", e.target.value)}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Input
+                        type="number"
+                        min="0"
+                        step="0.001"
+                        value={f.pesoBrutoVentaKg}
+                        disabled={culminado}
+                        onChange={(e) => actualizarFila(f.id, "pesoBrutoVentaKg", e.target.value)}
+                      />
+                    </TableCell>
+                    <TableCell className="text-right">{f.pesoNetoVentaKg !== null ? formatKg(f.pesoNetoVentaKg) : "—"}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
           <div className="mt-4 flex flex-wrap justify-end gap-6 border-t pt-4 text-sm">
             <p>
               Total bandejas: <span className="font-medium">{formatCantidad(totalBandejas)}</span>
             </p>
             <p className="text-base">
-              Peso neto total: <span className="font-semibold text-primary">{formatKg(pesoNetoTotalKg)}</span>
+              Peso neto ingreso: <span className="font-semibold text-primary">{formatKg(totalIngreso)}</span>
+            </p>
+            <p className="text-base">
+              Peso neto venta: <span className="font-semibold text-primary">{formatKg(totalVenta)}</span>
+            </p>
+            <p className="text-base">
+              Diferencia (venta − ingreso):{" "}
+              <span className={`font-semibold ${diferencia < 0 ? "text-destructive" : "text-primary"}`}>
+                {formatKg(diferencia)}
+              </span>
+            </p>
+            <p className="text-base">
+              % diferencia:{" "}
+              <span className={`font-semibold ${diferencia < 0 ? "text-destructive" : "text-primary"}`}>
+                {formatPorcentaje(porcentajeDiferencia)}
+              </span>
             </p>
           </div>
         </CardContent>

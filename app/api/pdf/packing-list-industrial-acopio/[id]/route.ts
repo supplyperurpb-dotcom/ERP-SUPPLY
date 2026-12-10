@@ -22,6 +22,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
 
   const totalBandejas = despacho.tarjas.reduce((acc, t) => acc + t.pallet.cantidadBandejas, 0);
   const pesoNetoTotalKg = despacho.tarjas.reduce((acc, t) => acc + Number(t.pallet.pesoNetoKg), 0);
+  const pesoNetoVentaTotalKg = despacho.tarjas.reduce((acc, t) => acc + Number(t.pesoNetoVentaKg ?? 0), 0);
 
   const bytes = await generarPackingListAcopioPdf({
     titulo: "PACKING LIST INDUSTRIAL ACOPIO",
@@ -35,9 +36,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     lineas: despacho.tarjas.map((t) => ({
       descripcion: descripcionPackingList(t.pallet.cantidadBandejas, variedadDePalletIndustrial(t.pallet), t.numero),
       pesoNetoKg: Number(t.pallet.pesoNetoKg),
+      pesoNetoVentaKg: Number(t.pesoNetoVentaKg ?? 0),
     })),
     totalBandejas,
     pesoNetoTotalKg,
+    pesoNetoVentaTotalKg,
     borrador: despacho.estado === "BORRADOR",
   });
 
