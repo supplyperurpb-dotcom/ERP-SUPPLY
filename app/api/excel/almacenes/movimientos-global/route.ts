@@ -34,6 +34,9 @@ export async function GET(request: NextRequest) {
     Producto: string;
     UM: string;
     Cantidad: number;
+    Lote: string;
+    "F. Producción": string;
+    "F. Vencimiento": string;
     Proveedor: string;
     "P. Unitario (USD)": number;
     "Valorizado (USD)": number;
@@ -48,6 +51,9 @@ export async function GET(request: NextRequest) {
     Producto: f.descripcion,
     UM: f.unidadMedida,
     Cantidad: f.cantidad,
+    Lote: f.lote ?? "",
+    "F. Producción": f.fechaProduccion ? formatDate(f.fechaProduccion) : "",
+    "F. Vencimiento": f.fechaVencimiento ? formatDate(f.fechaVencimiento) : "",
     Proveedor: f.proveedorNombre ?? "",
     "P. Unitario (USD)": f.precioUnitario,
     "Valorizado (USD)": f.valorizado,
@@ -63,6 +69,9 @@ export async function GET(request: NextRequest) {
     { wch: 36 }, // Producto
     { wch: 8 }, // UM
     { wch: 12 }, // Cantidad
+    { wch: 14 }, // Lote
+    { wch: 14 }, // F. Producción
+    { wch: 14 }, // F. Vencimiento
     { wch: 32 }, // Proveedor
     { wch: 16 }, // P. Unitario
     { wch: 16 }, // Valorizado

@@ -1134,6 +1134,9 @@ export type FilaMovimientoGlobal = {
   unidadMedida: string;
   /** Siempre positiva (a diferencia de FilaMovimientoAlmacen): acá no hay "almacén de referencia" del que restar o sumar. */
   cantidad: number;
+  lote: string | null;
+  fechaProduccion: Date | null;
+  fechaVencimiento: Date | null;
   proveedorId: string | null;
   proveedorNombre: string | null;
   /** En USD (pedido explícito, 2026-12-10): Ingreso/Devolución con su
@@ -1267,6 +1270,9 @@ export async function calcularMovimientosGlobal(
       descripcion: ing.sku.descripcion,
       unidadMedida: ing.unidadMedida,
       cantidad: Number(ing.cantidad),
+      lote: ing.lote,
+      fechaProduccion: ing.fechaProduccion,
+      fechaVencimiento: ing.fechaVencimiento,
       proveedorId: ing.ingresoAlmacen.proveedorId,
       proveedorNombre: ing.ingresoAlmacen.proveedor?.razonSocial ?? null,
       valorizado: Number(ing.subtotalUsd),
@@ -1286,6 +1292,9 @@ export async function calcularMovimientosGlobal(
       descripcion: t.sku.descripcion,
       unidadMedida: t.unidadMedida,
       cantidad: Number(t.cantidad),
+      lote: t.lote,
+      fechaProduccion: t.fechaProduccion,
+      fechaVencimiento: t.fechaVencimiento,
       proveedorId: t.proveedorId,
       proveedorNombre: t.proveedor?.razonSocial ?? null,
       valorizado: Number(t.valorTotal),
@@ -1305,6 +1314,9 @@ export async function calcularMovimientosGlobal(
       descripcion: c.sku.descripcion,
       unidadMedida: c.unidadMedida,
       cantidad: Number(c.cantidad),
+      lote: c.lote,
+      fechaProduccion: c.fechaProduccion,
+      fechaVencimiento: c.fechaVencimiento,
       proveedorId: c.proveedorId,
       proveedorNombre: c.proveedor?.razonSocial ?? null,
       valorizado: Number(c.valorConsumido),
@@ -1324,6 +1336,9 @@ export async function calcularMovimientosGlobal(
       descripcion: d.sku.descripcion,
       unidadMedida: d.unidadMedida,
       cantidad: Number(d.cantidad),
+      lote: d.lote,
+      fechaProduccion: d.fechaProduccion,
+      fechaVencimiento: d.fechaVencimiento,
       proveedorId: d.devolucionAlmacen.proveedorId,
       proveedorNombre: d.devolucionAlmacen.proveedor?.razonSocial ?? null,
       valorizado: Number(d.subtotal),
