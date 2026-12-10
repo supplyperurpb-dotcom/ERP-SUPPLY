@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarClock, CalendarDays, Search } from "lucide-react";
+import { CalendarClock, CalendarDays, Download, Search } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
@@ -57,11 +57,27 @@ export default async function ProgramaEntregasPage({ searchParams }: { searchPar
 
   const hayFiltros = !!(sp.desde || sp.hasta || sp.busqueda);
 
+  // Mismos filtros que la pantalla, tal cual (ver app/api/excel/programa-
+  // entregas/route.ts): si hay un filtro activo (p. ej. una semana
+  // puntual), el Excel exporta solo esas filas.
+  const paramsExcel = new URLSearchParams();
+  if (sp.desde) paramsExcel.set("desde", sp.desde);
+  if (sp.hasta) paramsExcel.set("hasta", sp.hasta);
+  if (sp.busqueda) paramsExcel.set("busqueda", sp.busqueda);
+
   return (
     <div className="space-y-6">
       <PageHeader
         titulo="Programa de Entregas"
         descripcion="Entregas programadas de las OC/OS ya aprobadas y liberadas totalmente, con su valorización — sin tener que entrar orden por orden."
+        acciones={
+          <Button variant="outline" asChild>
+            <Link href={`/api/excel/programa-entregas${paramsExcel.toString() ? `?${paramsExcel.toString()}` : ""}`}>
+              <Download className="mr-2 h-4 w-4" />
+              Exportar Programa de Entrega
+            </Link>
+          </Button>
+        }
       />
 
       <form className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-4">
