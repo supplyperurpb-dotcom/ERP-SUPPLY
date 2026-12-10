@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { cn, formatCantidad, formatDate } from "@/lib/utils";
+import { cn, formatCantidad, formatDate, formatMoneda } from "@/lib/utils";
 import type { FilaMovimientoGlobal, TipoMovimientoGlobal } from "@/lib/stock-almacen";
 
 const TIPO_LABEL: Record<TipoMovimientoGlobal, string> = {
@@ -57,6 +57,7 @@ export function MovimientosTable({ filas }: { filas: FilaMovimientoGlobal[] }) {
           <TableHead className="text-right">Cantidad</TableHead>
           <TableHead>UM</TableHead>
           <TableHead>Proveedor</TableHead>
+          <TableHead className="text-right">Valorizado (USD)</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -79,6 +80,7 @@ export function MovimientosTable({ filas }: { filas: FilaMovimientoGlobal[] }) {
             <TableCell className="text-right">{formatCantidad(f.cantidad)}</TableCell>
             <TableCell>{f.unidadMedida}</TableCell>
             <TableCell>{f.proveedorNombre ?? "—"}</TableCell>
+            <TableCell className="text-right">{formatMoneda(f.valorizado, "USD")}</TableCell>
           </TableRow>
         ))}
       </TableBody>

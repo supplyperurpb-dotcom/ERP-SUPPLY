@@ -35,6 +35,7 @@ export async function GET(request: NextRequest) {
     UM: string;
     Cantidad: number;
     Proveedor: string;
+    "Valorizado (USD)": number;
   };
 
   const datos: Fila[] = filas.map((f) => ({
@@ -47,6 +48,7 @@ export async function GET(request: NextRequest) {
     UM: f.unidadMedida,
     Cantidad: f.cantidad,
     Proveedor: f.proveedorNombre ?? "",
+    "Valorizado (USD)": f.valorizado,
   }));
 
   const hoja = XLSX.utils.json_to_sheet(datos);
@@ -60,6 +62,7 @@ export async function GET(request: NextRequest) {
     { wch: 8 }, // UM
     { wch: 12 }, // Cantidad
     { wch: 32 }, // Proveedor
+    { wch: 16 }, // Valorizado
   ];
 
   const libro = XLSX.utils.book_new();

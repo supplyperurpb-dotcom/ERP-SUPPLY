@@ -1130,6 +1130,12 @@ export type FilaMovimientoGlobal = {
   cantidad: number;
   proveedorId: string | null;
   proveedorNombre: string | null;
+  /** En USD (pedido explícito, 2026-12-10): Ingreso/Devolución con su
+   * propio subtotal (precio de la OC o, en devolución, el valorizado al
+   * momento de devolver); Consumo/Traslado con el valorizado al
+   * ponderado del almacén de origen en ese momento (ya guardado en cada
+   * línea, no se recalcula "en vivo" — ver el comentario de esta función). */
+  valorizado: number;
 };
 
 export type FiltrosMovimientosGlobal = {
@@ -1170,8 +1176,14 @@ export async function calcularMovimientosGlobal(
     incluirTipo("INGRESO")
       ? db.ingresoAlmacenItem.findMany({
           where: {
+            ...(busqueda && {
+              OR: [
+                { ingresoAlmacen: { numero: busqueda } },
+                { ingresoAlmacen: { proveedor: { razonSocial: busqueda } } },
+                { sku: { OR: [{ codigo: busqueda }, { descripcion: busqueda }] } },
+              ],
+            }),
             ingresoAlmacen: {
-              ...(busqueda && { OR: [{ numero: busqueda }, { proveedor: { razonSocial: busqueda } }] }),
               ...(almacenIds && { almacenId: { in: almacenIds } }),
               ...(rangoFecha && { fecha: rangoFecha }),
             },
@@ -1182,7 +1194,13 @@ export async function calcularMovimientosGlobal(
     incluirTipo("TRASLADO")
       ? db.trasladoAlmacenItem.findMany({
           where: {
-            ...(busqueda && { OR: [{ trasladoAlmacen: { numero: busqueda } }, { proveedor: { razonSocial: busqueda } }] }),
+            ...(busqueda && {
+              OR: [
+                { trasladoAlmacen: { numero: busqueda } },
+                { proveedor: { razonSocial: busqueda } },
+                { sku: { OR: [{ codigo: busqueda }, { descripcion: busqueda }] } },
+              ],
+            }),
             trasladoAlmacen: {
               ...(almacenIds && { OR: [{ almacenOrigenId: { in: almacenIds } }, { almacenDestinoId: { in: almacenIds } }] }),
               ...(rangoFecha && { fecha: rangoFecha }),
@@ -1194,7 +1212,13 @@ export async function calcularMovimientosGlobal(
     incluirTipo("CONSUMO")
       ? db.consumoAlmacenItem.findMany({
           where: {
-            ...(busqueda && { OR: [{ consumoAlmacen: { numero: busqueda } }, { proveedor: { razonSocial: busqueda } }] }),
+            ...(busqueda && {
+              OR: [
+                { consumoAlmacen: { numero: busqueda } },
+                { proveedor: { razonSocial: busqueda } },
+                { sku: { OR: [{ codigo: busqueda }, { descripcion: busqueda }] } },
+              ],
+            }),
             ...(almacenIds && { almacenOrigenId: { in: almacenIds } }),
             consumoAlmacen: { ...(rangoFecha && { fecha: rangoFecha }) },
           },
@@ -1204,8 +1228,14 @@ export async function calcularMovimientosGlobal(
     incluirTipo("DEVOLUCION")
       ? db.devolucionAlmacenItem.findMany({
           where: {
+            ...(busqueda && {
+              OR: [
+                { devolucionAlmacen: { numero: busqueda } },
+                { devolucionAlmacen: { proveedor: { razonSocial: busqueda } } },
+                { sku: { OR: [{ codigo: busqueda }, { descripcion: busqueda }] } },
+              ],
+            }),
             devolucionAlmacen: {
-              ...(busqueda && { OR: [{ numero: busqueda }, { proveedor: { razonSocial: busqueda } }] }),
               ...(almacenIds && { almacenId: { in: almacenIds } }),
               ...(rangoFecha && { fecha: rangoFecha }),
             },
@@ -1231,6 +1261,7 @@ export async function calcularMovimientosGlobal(
       cantidad: Number(ing.cantidad),
       proveedorId: ing.ingresoAlmacen.proveedorId,
       proveedorNombre: ing.ingresoAlmacen.proveedor?.razonSocial ?? null,
+      valorizado: Number(ing.subtotalUsd),
     });
   }
 
@@ -1248,6 +1279,7 @@ export async function calcularMovimientosGlobal(
       cantidad: Number(t.cantidad),
       proveedorId: t.proveedorId,
       proveedorNombre: t.proveedor?.razonSocial ?? null,
+      valorizado: Number(t.valorTotal),
     });
   }
 
@@ -1265,6 +1297,7 @@ export async function calcularMovimientosGlobal(
       cantidad: Number(c.cantidad),
       proveedorId: c.proveedorId,
       proveedorNombre: c.proveedor?.razonSocial ?? null,
+      valorizado: Number(c.valorConsumido),
     });
   }
 
@@ -1282,6 +1315,7 @@ export async function calcularMovimientosGlobal(
       cantidad: Number(d.cantidad),
       proveedorId: d.devolucionAlmacen.proveedorId,
       proveedorNombre: d.devolucionAlmacen.proveedor?.razonSocial ?? null,
+      valorizado: Number(d.subtotal),
     });
   }
 
