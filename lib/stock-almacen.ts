@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { ROLES, type RolNombre } from "@/lib/auth/constants";
+import { AREAS_EMPRESA } from "@/lib/constants/compras";
 
 // Pertenece al área Almacén en sí misma (sin el atajo de ADMIN) — no es
 // un rol, es la Gerencia/Área del usuario (mismo organigrama que Solped,
@@ -1137,6 +1138,8 @@ export type FilaMovimientoGlobal = {
   lote: string | null;
   fechaProduccion: Date | null;
   fechaVencimiento: Date | null;
+  /** Solo en Consumo: área/módulo de quien retira (ConsumoAlmacen.retiradoPorArea) — null en los demás tipos. */
+  modulo: string | null;
   proveedorId: string | null;
   proveedorNombre: string | null;
   /** En USD (pedido explícito, 2026-12-10): Ingreso/Devolución con su
@@ -1273,6 +1276,7 @@ export async function calcularMovimientosGlobal(
       lote: ing.lote,
       fechaProduccion: ing.fechaProduccion,
       fechaVencimiento: ing.fechaVencimiento,
+      modulo: null,
       proveedorId: ing.ingresoAlmacen.proveedorId,
       proveedorNombre: ing.ingresoAlmacen.proveedor?.razonSocial ?? null,
       valorizado: Number(ing.subtotalUsd),
@@ -1295,6 +1299,7 @@ export async function calcularMovimientosGlobal(
       lote: t.lote,
       fechaProduccion: t.fechaProduccion,
       fechaVencimiento: t.fechaVencimiento,
+      modulo: null,
       proveedorId: t.proveedorId,
       proveedorNombre: t.proveedor?.razonSocial ?? null,
       valorizado: Number(t.valorTotal),
@@ -1317,6 +1322,9 @@ export async function calcularMovimientosGlobal(
       lote: c.lote,
       fechaProduccion: c.fechaProduccion,
       fechaVencimiento: c.fechaVencimiento,
+      modulo: c.consumoAlmacen.retiradoPorArea
+        ? (AREAS_EMPRESA.find((a) => a.valor === c.consumoAlmacen.retiradoPorArea)?.nombre ?? c.consumoAlmacen.retiradoPorArea)
+        : null,
       proveedorId: c.proveedorId,
       proveedorNombre: c.proveedor?.razonSocial ?? null,
       valorizado: Number(c.valorConsumido),
@@ -1339,6 +1347,7 @@ export async function calcularMovimientosGlobal(
       lote: d.lote,
       fechaProduccion: d.fechaProduccion,
       fechaVencimiento: d.fechaVencimiento,
+      modulo: null,
       proveedorId: d.devolucionAlmacen.proveedorId,
       proveedorNombre: d.devolucionAlmacen.proveedor?.razonSocial ?? null,
       valorizado: Number(d.subtotal),

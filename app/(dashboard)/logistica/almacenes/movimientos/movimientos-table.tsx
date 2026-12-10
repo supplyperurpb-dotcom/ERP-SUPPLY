@@ -59,6 +59,7 @@ export function MovimientosTable({ filas }: { filas: FilaMovimientoGlobal[] }) {
           <TableHead>Lote</TableHead>
           <TableHead>F. Producción</TableHead>
           <TableHead>F. Vencimiento</TableHead>
+          <TableHead>Módulo</TableHead>
           <TableHead>Proveedor</TableHead>
           <TableHead className="text-right">P. Unitario (USD)</TableHead>
           <TableHead className="text-right">Valorizado (USD)</TableHead>
@@ -86,6 +87,7 @@ export function MovimientosTable({ filas }: { filas: FilaMovimientoGlobal[] }) {
             <TableCell>{f.lote ?? "—"}</TableCell>
             <TableCell>{f.fechaProduccion ? formatDate(f.fechaProduccion) : "—"}</TableCell>
             <TableCell>{f.fechaVencimiento ? formatDate(f.fechaVencimiento) : "—"}</TableCell>
+            <TableCell>{f.modulo ?? "—"}</TableCell>
             <TableCell>{f.proveedorNombre ?? "—"}</TableCell>
             <TableCell className="text-right">{formatMoneda(f.precioUnitario, "USD")}</TableCell>
             <TableCell className="text-right">{formatMoneda(f.valorizado, "USD")}</TableCell>
