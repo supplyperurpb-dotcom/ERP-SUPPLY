@@ -5,19 +5,22 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { Gauge } from "lucide-react";
 import { prisma } from "@/lib/db/prisma";
 import { formatDate, formatDateTime } from "@/lib/utils";
-import { TIPOS_COMBUSTIBLE } from "@/lib/validations/medida-combustible";
 import { AgregarMedidaDialog } from "./agregar-medida-dialog";
 
 export default async function ControlStockCombustiblePage() {
-  const [almacenes, medidas] = await Promise.all([
+  const [almacenes, skus, medidas] = await Promise.all([
     prisma.almacen.findMany({
       where: { activo: true, categoriaGeneral: "COMBUSTIBLE" },
+      orderBy: { codigo: "asc" },
+    }),
+    prisma.sku.findMany({
+      where: { activo: true, subfamilia: "Combustibles" },
       orderBy: { codigo: "asc" },
     }),
     prisma.medidaCombustible.findMany({
       orderBy: { createdAt: "desc" },
       take: 100,
-      include: { almacen: true },
+      include: { almacen: true, sku: true },
     }),
   ]);
 
@@ -29,7 +32,10 @@ export default async function ControlStockCombustiblePage() {
         acciones={
           <>
             <BotonAnterior />
-            <AgregarMedidaDialog almacenes={almacenes.map((a) => ({ id: a.id, codigo: a.codigo, nombre: a.nombre }))} />
+            <AgregarMedidaDialog
+              almacenes={almacenes.map((a) => ({ id: a.id, codigo: a.codigo, nombre: a.nombre }))}
+              skus={skus.map((s) => ({ id: s.id, codigo: s.codigo, descripcion: s.descripcion }))}
+            />
           </>
         }
       />
@@ -61,7 +67,9 @@ export default async function ControlStockCombustiblePage() {
                   <TableCell>
                     <span className="font-mono text-muted-foreground">{m.almacen.codigo}</span> {m.almacen.nombre}
                   </TableCell>
-                  <TableCell>{TIPOS_COMBUSTIBLE.find((t) => t.valor === m.tipoCombustible)?.nombre ?? m.tipoCombustible}</TableCell>
+                  <TableCell>
+                    <span className="font-mono text-muted-foreground">{m.sku.codigo}</span> {m.sku.descripcion}
+                  </TableCell>
                   <TableCell>{formatDateTime(m.fecha)}</TableCell>
                   <TableCell>{m.hora}</TableCell>
                   <TableCell>{formatDate(m.fechaContabilizacion)}</TableCell>

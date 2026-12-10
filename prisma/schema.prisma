@@ -361,6 +361,7 @@ model Sku {
   consumoAlmacenItems    ConsumoAlmacenItem[]
   devolucionAlmacenItems DevolucionAlmacenItem[]
   solicitudDespachoItems SolicitudDespachoItem[]
+  medidasCombustible     MedidaCombustible[]
 
   @@map("skus")
 }
@@ -473,36 +474,51 @@ model Almacen {
   @@map("almacenes")
 }
 
-// Un almacén de combustible puede tener tanques separados de cada tipo —
-// pedido explícito, 2026-12-10: fijo a estos 2, no es un catálogo editable
-// (ListaValor) porque la empresa solo maneja estos dos combustibles.
-enum TipoCombustible {
-  DIESEL
-  GASOHOL
-}
-
 // Control de Stock Combustible (pedido explícito, 2026-12-10): lectura
 // física con vara/regla del nivel de combustible de un tanque puntual, en
 // centímetros — no calcula litros, solo deja un historial de medidas por
 // almacén de categoría Combustible. `fecha` y `hora` quedan fijas al
 // registrar (igual que ConsumoAlmacen.horaRetiro); `fechaContabilizacion`
-// sí se puede elegir.
+// sí se puede elegir. `sku` es el producto real de Creación de Materiales
+// (subfamilia Combustibles, ej. "DIESEL B5 S-50 UV", "GASOHOL REGULAR") —
+// pedido explícito, 2026-12-10: ya no un tipo fijo Diesel/Gasohol, sino el
+// catálogo real con sus códigos y nombres.
 model MedidaCombustible {
-  id                   String          @id @default(cuid())
-  numero               String          @unique // MC-0001
+  id                   String   @id @default(cuid())
+  numero               String   @unique // MC-0001
   almacenId            String
-  tipoCombustible      TipoCombustible
-  fecha                DateTime        @default(now())
+  skuId                String
+  fecha                DateTime @default(now())
   hora                 String
   fechaContabilizacion DateTime
-  medidaCm             Decimal         @db.Decimal(8, 2)
+  medidaCm             Decimal  @db.Decimal(8, 2)
   creadoPorId          String?
-  createdAt            DateTime        @default(now())
+  createdAt            DateTime @default(now())
 
-  almacen Almacen @relation(fields: [almacenId], references: [id])
+  almacen   Almacen                     @relation(fields: [almacenId], references: [id])
+  sku       Sku                         @relation(fields: [skuId], references: [id])
+  sustentos MedidaCombustibleSustento[]
 
   @@index([almacenId])
+  @@index([skuId])
   @@map("medidas_combustible")
+}
+
+// Fotos de sustento de una Medida Combustible (pedido explícito,
+// 2026-12-10): "numero" correlativo visible ("Sustento 1", "Sustento
+// 2"...), mismo criterio que ConsumoAlmacenSustento.
+model MedidaCombustibleSustento {
+  id                  String   @id @default(cuid())
+  medidaCombustibleId String
+  numero              Int
+  archivo             String
+  nombreArchivo       String
+  createdAt           DateTime @default(now())
+
+  medidaCombustible MedidaCombustible @relation(fields: [medidaCombustibleId], references: [id], onDelete: Cascade)
+
+  @@unique([medidaCombustibleId, numero])
+  @@map("medidas_combustible_sustentos")
 }
 
 model MovimientoStock {
