@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { MultiSelectFiltro } from "@/components/shared/multi-select-filtro";
 import { FiltroRangoFecha } from "@/components/shared/filtro-rango-fecha";
 import type { TipoMovimientoGlobal } from "@/lib/stock-almacen";
 
@@ -17,8 +18,8 @@ const TIPO_LABEL: Record<TipoMovimientoGlobal, string> = {
 };
 
 type Filtros = {
-  proveedorId?: string;
-  numero?: string;
+  busqueda?: string;
+  almacenIds?: string;
   tipo?: TipoMovimientoGlobal;
   desde?: string;
   hasta?: string;
@@ -29,15 +30,18 @@ const TODOS = "__todos__";
 // Mismo patrón que FiltrosTrazabilidadBar (reportes-trazabilidad): arma la
 // URL en el cliente (para poder usar los Select de shadcn, que no sirven
 // dentro de un <form> GET plano) y navega — queda bookmarkeable/compartible.
+// almacenIds va en la URL como un solo query param separado por comas (ver
+// page.tsx, que lo parte para pasárselo a calcularMovimientosGlobal).
 export function FiltrosMovimientosBar({
   valores,
-  proveedores,
+  almacenes,
 }: {
   valores: Filtros;
-  proveedores: { id: string; razonSocial: string }[];
+  almacenes: { id: string; codigo: string; nombre: string }[];
 }) {
   const router = useRouter();
   const [form, setForm] = useState<Filtros>(valores);
+  const almacenIdsSeleccionados = form.almacenIds ? form.almacenIds.split(",") : [];
 
   function actualizar<K extends keyof Filtros>(campo: K, valor: Filtros[K]) {
     setForm((actual) => ({ ...actual, [campo]: valor || undefined }));
@@ -62,29 +66,26 @@ export function FiltrosMovimientosBar({
     <div className="mb-6 space-y-3 rounded-lg border bg-card p-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="grid gap-1.5">
-          <Label htmlFor="numero">N.º de movimiento</Label>
+          <Label htmlFor="busqueda">N.º de movimiento o proveedor</Label>
           <Input
-            id="numero"
-            placeholder="Ej. IA-0001"
-            value={form.numero ?? ""}
-            onChange={(e) => actualizar("numero", e.target.value)}
+            id="busqueda"
+            placeholder="Ej. IA-0001 o Agroveca"
+            value={form.busqueda ?? ""}
+            onChange={(e) => actualizar("busqueda", e.target.value)}
           />
         </div>
         <div className="grid gap-1.5">
-          <Label>Proveedor</Label>
-          <Select value={form.proveedorId ?? TODOS} onValueChange={(v) => actualizar("proveedorId", v === TODOS ? undefined : v)}>
-            <SelectTrigger>
-              <SelectValue placeholder="Todos" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={TODOS}>Todos</SelectItem>
-              {proveedores.map((p) => (
-                <SelectItem key={p.id} value={p.id}>
-                  {p.razonSocial}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Label>Almacén</Label>
+          <MultiSelectFiltro
+            etiqueta="almacenes"
+            opciones={almacenes.map((a) => a.id)}
+            seleccionados={almacenIdsSeleccionados}
+            onChange={(ids) => actualizar("almacenIds", ids.length > 0 ? ids.join(",") : undefined)}
+            etiquetaOpcion={(id) => {
+              const a = almacenes.find((x) => x.id === id);
+              return a ? `${a.codigo} — ${a.nombre}` : id;
+            }}
+          />
         </div>
         <div className="grid gap-1.5">
           <Label>Tipo de movimiento</Label>

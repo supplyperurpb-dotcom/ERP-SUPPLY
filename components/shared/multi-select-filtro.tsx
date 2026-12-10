@@ -7,8 +7,8 @@ import { Command, CommandGroup, CommandItem, CommandList } from "@/components/ui
 import { ChevronsUpDown } from "lucide-react";
 
 // Select con casillas: deja marcar varios valores a la vez (ej. 3 semanas,
-// 2 mercados). Genérico — solo recibe las opciones y el valor seleccionado,
-// no sabe nada del dominio (semana, mercado, destino).
+// 2 mercados, 2 almacenes). Genérico — solo recibe las opciones y el valor
+// seleccionado, no sabe nada del dominio que lo use.
 export function MultiSelectFiltro({
   etiqueta,
   opciones,

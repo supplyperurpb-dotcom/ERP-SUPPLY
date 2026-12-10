@@ -1,7 +1,7 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { MultiSelectFiltro } from "./multi-select-filtro";
+import { MultiSelectFiltro } from "@/components/shared/multi-select-filtro";
 import type { FiltrosFacturacion, OpcionesFiltro } from "@/lib/facturacion-exportacion";
 
 // Etiqueta amigable para los valores crudos de transportMode — si

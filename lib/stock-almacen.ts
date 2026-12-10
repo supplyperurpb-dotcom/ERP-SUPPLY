@@ -1133,8 +1133,10 @@ export type FilaMovimientoGlobal = {
 };
 
 export type FiltrosMovimientosGlobal = {
-  proveedorId?: string;
-  numero?: string;
+  /** Coincidencia por N.º de movimiento O razón social del proveedor (pedido explícito, 2026-12-10: antes eran 2 campos separados). */
+  busqueda?: string;
+  /** Uno o más almacenes — en un Traslado hace match si cualquiera coincide con el origen O el destino. */
+  almacenIds?: string[];
   tipo?: TipoMovimientoGlobal;
   desde?: string;
   hasta?: string;
@@ -1160,14 +1162,19 @@ export async function calcularMovimientosGlobal(
           ...(filtros.hasta && { lte: new Date(`${filtros.hasta}T23:59:59`) }),
         }
       : undefined;
-  const numero = filtros.numero?.trim() ? { contains: filtros.numero.trim(), mode: "insensitive" as const } : undefined;
+  const busqueda = filtros.busqueda?.trim() ? { contains: filtros.busqueda.trim(), mode: "insensitive" as const } : undefined;
+  const almacenIds = filtros.almacenIds?.length ? filtros.almacenIds : undefined;
   const incluirTipo = (t: TipoMovimientoGlobal) => !filtros.tipo || filtros.tipo === t;
 
   const [ingresos, traslados, consumos, devoluciones] = await Promise.all([
     incluirTipo("INGRESO")
       ? db.ingresoAlmacenItem.findMany({
           where: {
-            ingresoAlmacen: { ...(numero && { numero }), ...(filtros.proveedorId && { proveedorId: filtros.proveedorId }), ...(rangoFecha && { fecha: rangoFecha }) },
+            ingresoAlmacen: {
+              ...(busqueda && { OR: [{ numero: busqueda }, { proveedor: { razonSocial: busqueda } }] }),
+              ...(almacenIds && { almacenId: { in: almacenIds } }),
+              ...(rangoFecha && { fecha: rangoFecha }),
+            },
           },
           include: { sku: true, ingresoAlmacen: { include: { almacen: true, proveedor: true } } },
         })
@@ -1175,8 +1182,11 @@ export async function calcularMovimientosGlobal(
     incluirTipo("TRASLADO")
       ? db.trasladoAlmacenItem.findMany({
           where: {
-            ...(filtros.proveedorId && { proveedorId: filtros.proveedorId }),
-            trasladoAlmacen: { ...(numero && { numero }), ...(rangoFecha && { fecha: rangoFecha }) },
+            ...(busqueda && { OR: [{ trasladoAlmacen: { numero: busqueda } }, { proveedor: { razonSocial: busqueda } }] }),
+            trasladoAlmacen: {
+              ...(almacenIds && { OR: [{ almacenOrigenId: { in: almacenIds } }, { almacenDestinoId: { in: almacenIds } }] }),
+              ...(rangoFecha && { fecha: rangoFecha }),
+            },
           },
           include: { sku: true, proveedor: true, trasladoAlmacen: { include: { almacenOrigen: true, almacenDestino: true } } },
         })
@@ -1184,8 +1194,9 @@ export async function calcularMovimientosGlobal(
     incluirTipo("CONSUMO")
       ? db.consumoAlmacenItem.findMany({
           where: {
-            ...(filtros.proveedorId && { proveedorId: filtros.proveedorId }),
-            consumoAlmacen: { ...(numero && { numero }), ...(rangoFecha && { fecha: rangoFecha }) },
+            ...(busqueda && { OR: [{ consumoAlmacen: { numero: busqueda } }, { proveedor: { razonSocial: busqueda } }] }),
+            ...(almacenIds && { almacenOrigenId: { in: almacenIds } }),
+            consumoAlmacen: { ...(rangoFecha && { fecha: rangoFecha }) },
           },
           include: { sku: true, proveedor: true, almacenOrigen: true, consumoAlmacen: true },
         })
@@ -1193,7 +1204,11 @@ export async function calcularMovimientosGlobal(
     incluirTipo("DEVOLUCION")
       ? db.devolucionAlmacenItem.findMany({
           where: {
-            devolucionAlmacen: { ...(numero && { numero }), ...(filtros.proveedorId && { proveedorId: filtros.proveedorId }), ...(rangoFecha && { fecha: rangoFecha }) },
+            devolucionAlmacen: {
+              ...(busqueda && { OR: [{ numero: busqueda }, { proveedor: { razonSocial: busqueda } }] }),
+              ...(almacenIds && { almacenId: { in: almacenIds } }),
+              ...(rangoFecha && { fecha: rangoFecha }),
+            },
           },
           include: { sku: true, devolucionAlmacen: { include: { almacen: true, proveedor: true } } },
         })
