@@ -473,6 +473,14 @@ model Almacen {
   @@map("almacenes")
 }
 
+// Un almacén de combustible puede tener tanques separados de cada tipo —
+// pedido explícito, 2026-12-10: fijo a estos 2, no es un catálogo editable
+// (ListaValor) porque la empresa solo maneja estos dos combustibles.
+enum TipoCombustible {
+  DIESEL
+  GASOHOL
+}
+
 // Control de Stock Combustible (pedido explícito, 2026-12-10): lectura
 // física con vara/regla del nivel de combustible de un tanque puntual, en
 // centímetros — no calcula litros, solo deja un historial de medidas por
@@ -480,15 +488,16 @@ model Almacen {
 // registrar (igual que ConsumoAlmacen.horaRetiro); `fechaContabilizacion`
 // sí se puede elegir.
 model MedidaCombustible {
-  id                   String   @id @default(cuid())
-  numero               String   @unique // MC-0001
+  id                   String          @id @default(cuid())
+  numero               String          @unique // MC-0001
   almacenId            String
-  fecha                DateTime @default(now())
+  tipoCombustible      TipoCombustible
+  fecha                DateTime        @default(now())
   hora                 String
   fechaContabilizacion DateTime
-  medidaCm             Decimal  @db.Decimal(8, 2)
+  medidaCm             Decimal         @db.Decimal(8, 2)
   creadoPorId          String?
-  createdAt            DateTime @default(now())
+  createdAt            DateTime        @default(now())
 
   almacen Almacen @relation(fields: [almacenId], references: [id])
 

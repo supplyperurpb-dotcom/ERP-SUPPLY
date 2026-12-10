@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { fechaLocalHoy, horaLocalAhora } from "@/lib/utils";
 import { crearMedidaCombustibleAction, type MedidaCombustibleActionState } from "@/lib/actions/medida-combustible-actions";
+import { TIPOS_COMBUSTIBLE } from "@/lib/validations/medida-combustible";
 
 type AlmacenOpcion = { id: string; codigo: string; nombre: string };
 
@@ -47,6 +48,22 @@ export function AgregarMedidaDialog({ almacenes }: { almacenes: AlmacenOpcion[] 
                 {almacenes.map((a) => (
                   <SelectItem key={a.id} value={a.id}>
                     {a.codigo} — {a.nombre}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="tipoCombustible">Tipo de combustible</Label>
+            <Select name="tipoCombustible" required>
+              <SelectTrigger id="tipoCombustible">
+                <SelectValue placeholder="Selecciona..." />
+              </SelectTrigger>
+              <SelectContent>
+                {TIPOS_COMBUSTIBLE.map((t) => (
+                  <SelectItem key={t.valor} value={t.valor}>
+                    {t.nombre}
                   </SelectItem>
                 ))}
               </SelectContent>

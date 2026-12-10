@@ -14,6 +14,7 @@ export async function crearMedidaCombustibleAction(
 ): Promise<MedidaCombustibleActionState> {
   const parsed = medidaCombustibleSchema.safeParse({
     almacenId: formData.get("almacenId"),
+    tipoCombustible: formData.get("tipoCombustible"),
     fechaContabilizacion: formData.get("fechaContabilizacion"),
     medidaCm: formData.get("medidaCm"),
   });
@@ -37,6 +38,7 @@ export async function crearMedidaCombustibleAction(
       data: {
         numero,
         almacenId: parsed.data.almacenId,
+        tipoCombustible: parsed.data.tipoCombustible,
         hora: horaLocalAhora(),
         fechaContabilizacion: parsed.data.fechaContabilizacion,
         medidaCm: parsed.data.medidaCm,

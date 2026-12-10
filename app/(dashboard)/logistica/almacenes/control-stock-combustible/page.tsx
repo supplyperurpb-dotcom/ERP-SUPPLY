@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { Gauge } from "lucide-react";
 import { prisma } from "@/lib/db/prisma";
 import { formatDate, formatDateTime } from "@/lib/utils";
+import { TIPOS_COMBUSTIBLE } from "@/lib/validations/medida-combustible";
 import { AgregarMedidaDialog } from "./agregar-medida-dialog";
 
 export default async function ControlStockCombustiblePage() {
@@ -46,6 +47,7 @@ export default async function ControlStockCombustiblePage() {
               <TableRow>
                 <TableHead>Código</TableHead>
                 <TableHead>Almacén</TableHead>
+                <TableHead>Combustible</TableHead>
                 <TableHead>Fecha de registro</TableHead>
                 <TableHead>Hora</TableHead>
                 <TableHead>Fecha de contabilización</TableHead>
@@ -59,6 +61,7 @@ export default async function ControlStockCombustiblePage() {
                   <TableCell>
                     <span className="font-mono text-muted-foreground">{m.almacen.codigo}</span> {m.almacen.nombre}
                   </TableCell>
+                  <TableCell>{TIPOS_COMBUSTIBLE.find((t) => t.valor === m.tipoCombustible)?.nombre ?? m.tipoCombustible}</TableCell>
                   <TableCell>{formatDateTime(m.fecha)}</TableCell>
                   <TableCell>{m.hora}</TableCell>
                   <TableCell>{formatDate(m.fechaContabilizacion)}</TableCell>
