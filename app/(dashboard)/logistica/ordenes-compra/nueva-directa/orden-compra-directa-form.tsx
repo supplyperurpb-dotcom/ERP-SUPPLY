@@ -391,6 +391,7 @@ export function OrdenCompraDirectaForm({
                     <TableHead className="min-w-[220px]">Descripción del servicio</TableHead>
                   )}
                   <TableHead className="w-24">Cantidad</TableHead>
+                  {categoria === "COMPRA" && <TableHead className="w-16">UM</TableHead>}
                   {categoria === "SERVICIO" && <TableHead className="w-36">Unidad de medida</TableHead>}
                   <TableHead className="w-28">Precio unitario</TableHead>
                   <TableHead className="w-16">Gravado</TableHead>
@@ -433,6 +434,9 @@ export function OrdenCompraDirectaForm({
                     <TableCell className="align-top">
                       <NumberInput value={fila.cantidad} onChange={(v) => actualizarFila(index, { cantidad: v })} />
                     </TableCell>
+                    {categoria === "COMPRA" && (
+                      <TableCell className="align-top pt-4 text-sm text-muted-foreground">{fila.unidadMedida || "—"}</TableCell>
+                    )}
                     {categoria === "SERVICIO" && (
                       <TableCell className="align-top">
                         <Select value={fila.unidadMedida} onValueChange={(v) => actualizarFila(index, { unidadMedida: v })}>

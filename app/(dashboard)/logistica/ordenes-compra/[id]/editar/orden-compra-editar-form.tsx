@@ -509,6 +509,7 @@ export function OrdenCompraEditarForm({
                   <TableHead>Centro de costo</TableHead>
                   <TableHead>Campo</TableHead>
                   <TableHead className="w-24">Cantidad</TableHead>
+                  {categoria === "COMPRA" && <TableHead className="w-16">UM</TableHead>}
                   {categoria === "SERVICIO" && <TableHead className="w-36">Unidad de medida</TableHead>}
                   <TableHead className="w-28">Precio unitario</TableHead>
                   <TableHead className="w-16">Gravado</TableHead>
@@ -564,6 +565,9 @@ export function OrdenCompraEditarForm({
                       <TableCell className="align-top">
                         <NumberInput value={fila.cantidad} onChange={(v) => actualizarFila(item.id, { cantidad: v })} />
                       </TableCell>
+                      {categoria === "COMPRA" && (
+                        <TableCell className="align-top pt-4 text-sm text-muted-foreground">{fila.unidadMedida || "—"}</TableCell>
+                      )}
                       {categoria === "SERVICIO" && (
                         <TableCell className="align-top">
                           {esDirecta ? (
@@ -683,6 +687,9 @@ export function OrdenCompraEditarForm({
                         <p className="mt-1 text-xs text-muted-foreground">Pendiente: {f.cantidadPendiente}</p>
                       )}
                     </TableCell>
+                    {categoria === "COMPRA" && (
+                      <TableCell className="align-top pt-4 text-sm text-muted-foreground">{f.unidadMedida || "—"}</TableCell>
+                    )}
                     {categoria === "SERVICIO" && (
                       <TableCell className="align-top">
                         {esDirecta ? (
