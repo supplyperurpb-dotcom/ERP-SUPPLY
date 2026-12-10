@@ -7,42 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Command, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import type { CampoCostos } from "@/lib/listas";
-
-// Arma/separa el texto único que se guarda en el campo "campo" de cada
-// línea (ej. SolicitudPedidoItem.campo) a partir de Campo + Módulo(s)
-// elegidos por separado — pedido explícito, 2026-12-03: "Achirana" con M01
-// y M03 marcados se guarda como "Achirana M01, M03"; un campo sin módulos
-// (ej. Packing) se guarda solo como "Packing". No hay cambio de esquema:
-// sigue siendo el mismo string de siempre, solo cambia cómo se arma.
-function combinar(campo: string, modulos: string[]): string {
-  if (!campo) return "";
-  if (modulos.length === 0) return campo;
-  return `${campo} ${modulos.join(", ")}`;
-}
-
-function separar(valor: string, camposCostos: CampoCostos[]): { campo: string; modulos: string[] } {
-  // Vacío (línea nueva, sin elegir todavía) o un texto que no calza con
-  // ningún Campo conocido: no se fuerza una preselección — el <Select>
-  // de Campo se muestra vacío (placeholder), igual que el <Select> plano
-  // que reemplaza.
-  if (!valor) return { campo: "", modulos: [] };
-  // Los campos más largos primero: "San Antonio" no debe quedar opacado
-  // por un prefijo más corto de otro campo.
-  const ordenados = [...camposCostos].sort((a, b) => b.campo.length - a.campo.length);
-  for (const c of ordenados) {
-    if (valor === c.campo) return { campo: c.campo, modulos: [] };
-    if (valor.startsWith(`${c.campo} `)) {
-      const resto = valor.slice(c.campo.length + 1).trim();
-      const modulos = resto
-        .split(",")
-        .map((m) => m.trim())
-        .filter((m) => c.modulos.includes(m));
-      return { campo: c.campo, modulos };
-    }
-  }
-  return { campo: "", modulos: [] };
-}
+import { combinarCampoModulo, separarCampoModulo, type CampoCostos } from "@/lib/listas";
 
 // Selector de Campo + Módulo(s) para líneas de Solicitud de Pedido/Despacho,
 // Orden de Compra/Servicio y Consumo de Almacén (pedido explícito,
@@ -59,20 +24,20 @@ export function CampoModuloSelector({
   value: string;
   onChange: (valor: string) => void;
 }) {
-  const { campo, modulos: modulosSeleccionados } = useMemo(() => separar(value, camposCostos), [value, camposCostos]);
+  const { campo, modulos: modulosSeleccionados } = useMemo(() => separarCampoModulo(value, camposCostos), [value, camposCostos]);
   const modulosDisponibles = camposCostos.find((c) => c.campo === campo)?.modulos ?? [];
 
   function cambiarCampo(nuevoCampo: string) {
     // Al cambiar de Campo se pierden los módulos elegidos: son de otro
     // campo y ya no aplican.
-    onChange(combinar(nuevoCampo, []));
+    onChange(combinarCampoModulo(nuevoCampo, []));
   }
 
   function alternarModulo(modulo: string) {
     const nuevos = modulosSeleccionados.includes(modulo)
       ? modulosSeleccionados.filter((m) => m !== modulo)
       : [...modulosSeleccionados, modulo];
-    onChange(combinar(campo, nuevos));
+    onChange(combinarCampoModulo(campo, nuevos));
   }
 
   const textoModulo = modulosSeleccionados.length > 0 ? modulosSeleccionados.join(", ") : "Selecciona...";

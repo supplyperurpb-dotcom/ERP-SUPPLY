@@ -1,7 +1,7 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { ROLES, type RolNombre } from "@/lib/auth/constants";
-import { AREAS_EMPRESA } from "@/lib/constants/compras";
+import { obtenerCamposCostosAgrupados, separarCampoModulo } from "@/lib/listas";
 
 // Pertenece al área Almacén en sí misma (sin el atajo de ADMIN) — no es
 // un rol, es la Gerencia/Área del usuario (mismo organigrama que Solped,
@@ -1138,7 +1138,8 @@ export type FilaMovimientoGlobal = {
   lote: string | null;
   fechaProduccion: Date | null;
   fechaVencimiento: Date | null;
-  /** Solo en Consumo: área/módulo de quien retira (ConsumoAlmacen.retiradoPorArea) — null en los demás tipos. */
+  /** Solo en Consumo: Campo/Módulo(s) de costeo (ConsumoAlmacenItem.campo, separado con separarCampoModulo) — null en los demás tipos. */
+  campo: string | null;
   modulo: string | null;
   proveedorId: string | null;
   proveedorNombre: string | null;
@@ -1259,6 +1260,8 @@ export async function calcularMovimientosGlobal(
       : [],
   ]);
 
+  const camposCostos = incluirTipo("CONSUMO") ? await obtenerCamposCostosAgrupados(false) : [];
+
   const filas: FilaMovimientoGlobal[] = [];
 
   for (const ing of ingresos) {
@@ -1276,6 +1279,7 @@ export async function calcularMovimientosGlobal(
       lote: ing.lote,
       fechaProduccion: ing.fechaProduccion,
       fechaVencimiento: ing.fechaVencimiento,
+      campo: null,
       modulo: null,
       proveedorId: ing.ingresoAlmacen.proveedorId,
       proveedorNombre: ing.ingresoAlmacen.proveedor?.razonSocial ?? null,
@@ -1299,6 +1303,7 @@ export async function calcularMovimientosGlobal(
       lote: t.lote,
       fechaProduccion: t.fechaProduccion,
       fechaVencimiento: t.fechaVencimiento,
+      campo: null,
       modulo: null,
       proveedorId: t.proveedorId,
       proveedorNombre: t.proveedor?.razonSocial ?? null,
@@ -1308,6 +1313,7 @@ export async function calcularMovimientosGlobal(
   }
 
   for (const c of consumos) {
+    const { campo, modulos } = separarCampoModulo(c.campo ?? "", camposCostos);
     filas.push({
       id: c.id,
       fecha: c.consumoAlmacen.fecha,
@@ -1322,9 +1328,8 @@ export async function calcularMovimientosGlobal(
       lote: c.lote,
       fechaProduccion: c.fechaProduccion,
       fechaVencimiento: c.fechaVencimiento,
-      modulo: c.consumoAlmacen.retiradoPorArea
-        ? (AREAS_EMPRESA.find((a) => a.valor === c.consumoAlmacen.retiradoPorArea)?.nombre ?? c.consumoAlmacen.retiradoPorArea)
-        : null,
+      campo: campo || null,
+      modulo: modulos.join(", ") || null,
       proveedorId: c.proveedorId,
       proveedorNombre: c.proveedor?.razonSocial ?? null,
       valorizado: Number(c.valorConsumido),
@@ -1347,6 +1352,7 @@ export async function calcularMovimientosGlobal(
       lote: d.lote,
       fechaProduccion: d.fechaProduccion,
       fechaVencimiento: d.fechaVencimiento,
+      campo: null,
       modulo: null,
       proveedorId: d.devolucionAlmacen.proveedorId,
       proveedorNombre: d.devolucionAlmacen.proveedor?.razonSocial ?? null,
