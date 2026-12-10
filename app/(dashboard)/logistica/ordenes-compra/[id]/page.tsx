@@ -147,10 +147,13 @@ export default async function OrdenCompraDetallePage({ params }: { params: Promi
   // que editar la orden completa, pero SIN la restricción de estado — a
   // propósito funciona incluso ya APROBADA, porque solo reprograma fechas/
   // cantidades de entrega, nunca ningún otro dato de la orden (ver
-  // editarPlanEntregaOrdenCompraAction). Solo se oculta si el documento ya
-  // no está activo (RECHAZADO/ANULADO).
+  // editarPlanEntregaOrdenCompraAction). Se oculta si el documento ya no
+  // está activo (RECHAZADO/ANULADO), o si es una Orden de Servicio (pedido
+  // explícito, 2026-12-11): el programa de entregas no le aplica, un
+  // servicio no tiene una "entrega" física que programar.
   const puedeEditarPlanEntrega =
     !!usuario &&
+    orden.categoria !== "SERVICIO" &&
     orden.estado !== "RECHAZADO" &&
     orden.estado !== "ANULADO" &&
     (esComprador(usuario) || orden.creadoPorId === usuario.id);

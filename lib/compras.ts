@@ -11,6 +11,27 @@ import {
   type RolAprobadorEspecialCodigo,
 } from "@/lib/constants/compras";
 
+// Programa de Entregas (pedido explícito, 2026-12-10; no aplica a
+// Servicio, pedido explícito, 2026-12-11): valida que cada línea tenga
+// programada EXACTAMENTE su cantidad total — pero solo para categoría
+// COMPRA, ya que un servicio no tiene una "entrega" física que programar
+// (los 3 formularios ni muestran el paso para esa categoría, y siempre
+// mandan `entregas: []`). Se usa donde la categoría real de la orden solo
+// se conoce DESPUÉS de validar el schema (Zod no la tiene en el payload):
+// crearOrdenCompraAction (la deriva de la Solped), editarOrdenCompraAction
+// y editarPlanEntregaOrdenCompraAction (ya la tienen de la BD).
+export function programaEntregaCompleto(
+  categoria: CategoriaCompraCodigo,
+  items: { cantidad: number; entregas: { cantidad: number }[] }[]
+): boolean {
+  if (categoria === "SERVICIO") return true;
+  return items.every((item) => {
+    const programado = Math.round(item.entregas.reduce((acc, e) => acc + e.cantidad, 0) * 1000) / 1000;
+    const cantidad = Math.round(item.cantidad * 1000) / 1000;
+    return programado === cantidad;
+  });
+}
+
 // Siguiente número de OC/OS: un solo correlativo COMPARTIDO entre Compra y
 // Servicio (pedido explícito, 2026-11-27) — ej. OC-4660, OC-4661, OS-4662;
 // antes cada categoría tenía su propia serie independiente. Solo cambia el

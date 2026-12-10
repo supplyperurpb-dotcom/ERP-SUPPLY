@@ -107,33 +107,46 @@ export type { AreaSolpedCodigo };
 // Programa de Entregas (pedido explícito, 2026-11-25): una línea de la OC
 // se puede distribuir en una o más entregas con cantidad y fecha
 // tentativa propias — ver programa-entregas-step.tsx. Obligatorio cubrir
-// la cantidad COMPLETA de la línea (pedido explícito, 2026-12-10): ya no
-// se puede terminar de elaborar la OC/OS con un ítem sin programar del
-// todo o solo parcialmente — ver validarEntregasCubrenCantidad.
+// la cantidad COMPLETA de la línea (pedido explícito, 2026-12-10) — pero
+// NO aplica a una orden de Servicio (pedido explícito, 2026-12-11): un
+// servicio no tiene una "entrega" física que programar, por eso en los 3
+// formularios (crear con Solped, Directa, editar) el paso ni se muestra
+// para esa categoría y siempre manda `entregas: []` — ver
+// validarEntregasCubrenCantidad.
 const entregaProgramadaSchema = z.object({
   cantidad: z.coerce.number().positive("La cantidad programada debe ser mayor a 0"),
   fechaTentativa: z.coerce.date({ required_error: "Selecciona la fecha tentativa de la entrega" }),
 });
 
-// Revalida, del lado del servidor, que lo programado cubra EXACTAMENTE la
-// cantidad de cada línea — ni de más ni de menos (el cliente ya lo
-// bloquea antes de dejar avanzar a "Agendar Programa"/guardar el plan de
-// entrega, esto es la defensa en profundidad).
+// Revalida, del lado del servidor, que ninguna línea tenga más programado
+// de lo que permite su propia cantidad — y, si `exigirCobertura` es true,
+// que además la cubra EXACTAMENTE (ni de más ni de menos). `exigirCobertura`
+// va en false cuando este schema no conoce todavía la categoría real de la
+// orden (OC "con Solped"/edición/plan de entrega, donde la categoría se
+// determina o ya vive en la BD) — ahí la cobertura completa se exige
+// aparte, en la Server Action, una vez resuelta la categoría real (ver
+// programaEntregaCompleto en lib/compras.ts) y se omite del todo si es
+// SERVICIO. En `ordenCompraDirectaSchema`, que sí trae la categoría en el
+// propio payload, se exige directo acá.
 function validarEntregasCubrenCantidad<T extends { cantidad: number; entregas: { cantidad: number }[] }>(
   items: T[],
   ctx: z.RefinementCtx,
+  exigirCobertura: boolean,
   path: "items" = "items"
 ) {
   items.forEach((item, i) => {
     const programado = Math.round(item.entregas.reduce((acc, e) => acc + e.cantidad, 0) * 1000) / 1000;
     const cantidad = Math.round(item.cantidad * 1000) / 1000;
-    if (programado !== cantidad) {
+    if (programado > cantidad) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message:
-          programado > cantidad
-            ? `Lo programado (${programado}) no puede superar la cantidad de la línea (${cantidad}).`
-            : `El plan de entrega de esta línea debe cubrir toda la cantidad (programado: ${programado} de ${cantidad}).`,
+        message: `Lo programado (${programado}) no puede superar la cantidad de la línea (${cantidad}).`,
+        path: [path, i, "entregas"],
+      });
+    } else if (exigirCobertura && programado !== cantidad) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `El plan de entrega de esta línea debe cubrir toda la cantidad (programado: ${programado} de ${cantidad}).`,
         path: [path, i, "entregas"],
       });
     }
@@ -191,7 +204,10 @@ export const ordenCompraSchema = z
         path: ["vigenteHasta"],
       });
     }
-    validarEntregasCubrenCantidad(data.items, ctx);
+    // Categoría (Compra/Servicio) desconocida acá — la determina la Server
+    // Action desde la Solped real; la cobertura completa se exige ahí
+    // (ver programaEntregaCompleto), nunca para SERVICIO.
+    validarEntregasCubrenCantidad(data.items, ctx, false);
   });
 
 export type OrdenCompraInput = z.infer<typeof ordenCompraSchema>;
@@ -252,7 +268,10 @@ export const editarOrdenCompraSchema = z
         });
       }
     });
-    validarEntregasCubrenCantidad(data.items, ctx);
+    // Categoría desconocida acá (no va en el payload de edición) — la
+    // cobertura completa se exige en editarOrdenCompraAction, que ya tiene
+    // orden.categoria de la BD, y nunca para SERVICIO.
+    validarEntregasCubrenCantidad(data.items, ctx, false);
   });
 
 export type EditarOrdenCompraInput = z.infer<typeof editarOrdenCompraSchema>;
@@ -263,7 +282,9 @@ export type EditarOrdenCompraInput = z.infer<typeof editarOrdenCompraSchema>;
 // programa de entregas de cada línea, y por eso se permite incluso con la
 // orden ya APROBADA (ver editarPlanEntregaOrdenCompraAction). `cantidad`
 // va solo para validar en el servidor que lo reprogramado siga cubriendo
-// exactamente la cantidad de la línea (ver validarEntregasCubrenCantidad).
+// exactamente la cantidad de la línea (ver validarEntregasCubrenCantidad) —
+// salvo en una orden de Servicio, donde esto no aplica y ni se ofrece el
+// botón (ver [id]/page.tsx).
 const itemPlanEntregaSchema = z.object({
   ordenCompraItemId: z.string().min(1),
   cantidad: z.coerce.number().positive(),
@@ -275,7 +296,8 @@ export const editarPlanEntregaSchema = z
     items: z.array(itemPlanEntregaSchema).min(1, "La orden debe tener al menos un ítem"),
   })
   .superRefine((data, ctx) => {
-    validarEntregasCubrenCantidad(data.items, ctx);
+    // Categoría desconocida acá — se exige en editarPlanEntregaOrdenCompraAction.
+    validarEntregasCubrenCantidad(data.items, ctx, false);
   });
 
 export type EditarPlanEntregaInput = z.infer<typeof editarPlanEntregaSchema>;
@@ -331,7 +353,10 @@ export const ordenCompraDirectaSchema = z
         path: ["vigenteHasta"],
       });
     }
-    validarEntregasCubrenCantidad(data.items, ctx);
+    // Acá sí se conoce la categoría real desde el propio payload: la
+    // cobertura completa se exige directo, salvo en Servicio (pedido
+    // explícito, 2026-12-11: no aplica el programa de entregas).
+    validarEntregasCubrenCantidad(data.items, ctx, data.categoria !== "SERVICIO");
     if (data.categoria !== "SERVICIO") return;
     data.items.forEach((item, i) => {
       if (!item.descripcion?.trim()) {

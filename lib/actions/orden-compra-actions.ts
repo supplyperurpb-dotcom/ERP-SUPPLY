@@ -12,6 +12,7 @@ import {
   esComprador,
   montoEnUsd,
   obtenerAprobadoresEspeciales,
+  programaEntregaCompleto,
   puedeAnularOrden,
   resolverAprobadorEfectivo,
   rolesFirmaRequeridos,
@@ -222,6 +223,13 @@ export async function crearOrdenCompraAction(data: OrdenCompraInput): Promise<Or
       }
       if (categoria === null) {
         throw new Error("No se pudo determinar la categoría (Compra/Servicio) de los ítems seleccionados.");
+      }
+      // Programa de Entregas obligatorio (pedido explícito, 2026-12-10), y
+      // no aplica a Servicio (pedido explícito, 2026-12-11) — recién acá se
+      // conoce la categoría real (derivada de la Solped), por eso el schema
+      // no lo exige (ver validarEntregasCubrenCantidad).
+      if (!programaEntregaCompleto(categoria, items)) {
+        throw new Error("El plan de entrega debe cubrir toda la cantidad de cada producto antes de guardar la orden.");
       }
 
       // Correlativo COMPARTIDO entre OC y OS (pedido explícito, 2026-11-27):
@@ -706,6 +714,13 @@ export async function editarOrdenCompraAction(id: string, data: EditarOrdenCompr
     if (orden.estado !== "BORRADOR" && orden.estado !== "PENDIENTE") {
       return { error: "Esta orden ya no se puede editar (está aprobada, rechazada o anulada)." };
     }
+    // Programa de Entregas obligatorio (pedido explícito, 2026-12-10), y no
+    // aplica a Servicio (pedido explícito, 2026-12-11) — acá sí se conoce la
+    // categoría real desde el inicio (orden.categoria), por eso el schema no
+    // lo exige (ver validarEntregasCubrenCantidad).
+    if (!programaEntregaCompleto(orden.categoria as CategoriaCompraCodigo, items)) {
+      return { error: "El plan de entrega debe cubrir toda la cantidad de cada producto antes de guardar la orden." };
+    }
 
     const proveedor = await prisma.proveedor.findUnique({ where: { id: proveedorId } });
     if (!proveedor) {
@@ -910,10 +925,19 @@ export async function editarPlanEntregaOrdenCompraAction(
     if (orden.estado === "RECHAZADO" || orden.estado === "ANULADO") {
       return { error: "Esta orden ya no está activa." };
     }
+    // El programa de entregas no aplica a una orden de Servicio (pedido
+    // explícito, 2026-12-11) — el botón tampoco se ofrece ahí (ver
+    // [id]/page.tsx), esto es la misma defensa en profundidad de siempre.
+    if (orden.categoria === "SERVICIO") {
+      return { error: "El plan de entrega no aplica a las Órdenes de Servicio." };
+    }
 
     const idsValidos = new Set(orden.items.map((i) => i.id));
     if (parsed.data.items.some((item) => !idsValidos.has(item.ordenCompraItemId))) {
       return { error: "Los ítems de la orden cambiaron desde que abriste esta página. Actualízala e intenta de nuevo." };
+    }
+    if (!programaEntregaCompleto(orden.categoria as CategoriaCompraCodigo, parsed.data.items)) {
+      return { error: "El plan de entrega debe cubrir toda la cantidad de cada producto." };
     }
 
     await prisma.$transaction(async (tx) => {
