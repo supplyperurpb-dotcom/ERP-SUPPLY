@@ -83,12 +83,16 @@ export function ProgramaEntregasStep({
       const programado = entregas.reduce((acc, e) => acc + (Number(e.cantidad) || 0), 0);
       const pendiente = Math.round((item.cantidad - programado) * 1000) / 1000;
       const seExcede = programado > item.cantidad;
+      // Obligatorio cubrir toda la cantidad (pedido explícito, 2026-12-10):
+      // ya no se puede terminar de elaborar la OC/OS con un ítem sin
+      // programar del todo o solo parcialmente.
+      const faltaProgramar = pendiente > 0;
       const algunaFilaIncompleta = entregas.some((e) => !(Number(e.cantidad) > 0) || !e.fechaTentativa);
-      return { item, entregas, programado, pendiente, seExcede, algunaFilaIncompleta };
+      return { item, entregas, programado, pendiente, seExcede, faltaProgramar, algunaFilaIncompleta };
     });
   }, [items, entregasPorItem]);
 
-  const puedeAgendar = resumenPorItem.every((r) => !r.seExcede && !r.algunaFilaIncompleta);
+  const puedeAgendar = resumenPorItem.every((r) => !r.seExcede && !r.faltaProgramar && !r.algunaFilaIncompleta);
 
   return (
     <div className="space-y-6">
@@ -96,12 +100,12 @@ export function ProgramaEntregasStep({
         <CardHeader>
           <CardTitle className="text-base">Programa de entregas</CardTitle>
           <p className="text-sm text-muted-foreground">
-            Distribuye cada producto en una o más fechas tentativas de entrega. Puedes dejar un producto sin
-            programar del todo o solo parcialmente.
+            Distribuye cada producto en una o más fechas tentativas de entrega. Es obligatorio cubrir toda la
+            cantidad de cada línea para poder continuar.
           </p>
         </CardHeader>
         <CardContent className="space-y-8">
-          {resumenPorItem.map(({ item, entregas, programado, pendiente, seExcede, algunaFilaIncompleta }) => (
+          {resumenPorItem.map(({ item, entregas, programado, pendiente, seExcede, faltaProgramar, algunaFilaIncompleta }) => (
             <div key={item.key} className="space-y-2 rounded-md border p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -114,11 +118,19 @@ export function ProgramaEntregasStep({
                     <span className={cn(seExcede && "font-medium text-destructive")}>
                       {programado.toLocaleString("es-PE")}
                     </span>{" "}
-                    · Pendiente: {pendiente.toLocaleString("es-PE")}
+                    · Pendiente:{" "}
+                    <span className={cn(faltaProgramar && "font-medium text-destructive")}>
+                      {pendiente.toLocaleString("es-PE")}
+                    </span>
                   </p>
                   {seExcede && (
                     <p className="text-xs font-medium text-destructive">
                       Lo programado no puede superar la cantidad de la línea.
+                    </p>
+                  )}
+                  {!seExcede && faltaProgramar && (
+                    <p className="text-xs font-medium text-destructive">
+                      Falta programar toda la cantidad de esta línea para poder continuar.
                     </p>
                   )}
                 </div>

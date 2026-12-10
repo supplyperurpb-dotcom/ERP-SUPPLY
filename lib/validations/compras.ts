@@ -106,28 +106,34 @@ export type { AreaSolpedCodigo };
 
 // Programa de Entregas (pedido explícito, 2026-11-25): una línea de la OC
 // se puede distribuir en una o más entregas con cantidad y fecha
-// tentativa propias — ver programa-entregas-step.tsx. Se permite dejar un
-// ítem sin programar del todo o parcialmente (no es obligatorio agotar la
-// cantidad), por eso el array puede llegar vacío.
+// tentativa propias — ver programa-entregas-step.tsx. Obligatorio cubrir
+// la cantidad COMPLETA de la línea (pedido explícito, 2026-12-10): ya no
+// se puede terminar de elaborar la OC/OS con un ítem sin programar del
+// todo o solo parcialmente — ver validarEntregasCubrenCantidad.
 const entregaProgramadaSchema = z.object({
   cantidad: z.coerce.number().positive("La cantidad programada debe ser mayor a 0"),
   fechaTentativa: z.coerce.date({ required_error: "Selecciona la fecha tentativa de la entrega" }),
 });
 
-// Revalida, del lado del servidor, que ninguna línea tenga más programado
-// de lo que permite su propia cantidad (el cliente ya lo bloquea antes de
-// dejar avanzar a "Agendar Programa", esto es la defensa en profundidad).
-function validarEntregasNoSuperanCantidad<T extends { cantidad: number; entregas: { cantidad: number }[] }>(
+// Revalida, del lado del servidor, que lo programado cubra EXACTAMENTE la
+// cantidad de cada línea — ni de más ni de menos (el cliente ya lo
+// bloquea antes de dejar avanzar a "Agendar Programa"/guardar el plan de
+// entrega, esto es la defensa en profundidad).
+function validarEntregasCubrenCantidad<T extends { cantidad: number; entregas: { cantidad: number }[] }>(
   items: T[],
   ctx: z.RefinementCtx,
   path: "items" = "items"
 ) {
   items.forEach((item, i) => {
-    const programado = item.entregas.reduce((acc, e) => acc + e.cantidad, 0);
-    if (programado > item.cantidad) {
+    const programado = Math.round(item.entregas.reduce((acc, e) => acc + e.cantidad, 0) * 1000) / 1000;
+    const cantidad = Math.round(item.cantidad * 1000) / 1000;
+    if (programado !== cantidad) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: `Lo programado (${programado}) no puede superar la cantidad de la línea (${item.cantidad}).`,
+        message:
+          programado > cantidad
+            ? `Lo programado (${programado}) no puede superar la cantidad de la línea (${cantidad}).`
+            : `El plan de entrega de esta línea debe cubrir toda la cantidad (programado: ${programado} de ${cantidad}).`,
         path: [path, i, "entregas"],
       });
     }
@@ -185,7 +191,7 @@ export const ordenCompraSchema = z
         path: ["vigenteHasta"],
       });
     }
-    validarEntregasNoSuperanCantidad(data.items, ctx);
+    validarEntregasCubrenCantidad(data.items, ctx);
   });
 
 export type OrdenCompraInput = z.infer<typeof ordenCompraSchema>;
@@ -246,7 +252,7 @@ export const editarOrdenCompraSchema = z
         });
       }
     });
-    validarEntregasNoSuperanCantidad(data.items, ctx);
+    validarEntregasCubrenCantidad(data.items, ctx);
   });
 
 export type EditarOrdenCompraInput = z.infer<typeof editarOrdenCompraSchema>;
@@ -256,7 +262,8 @@ export type EditarOrdenCompraInput = z.infer<typeof editarOrdenCompraSchema>;
 // cantidad/precio/centro de costo de la línea) — solo reemplaza el
 // programa de entregas de cada línea, y por eso se permite incluso con la
 // orden ya APROBADA (ver editarPlanEntregaOrdenCompraAction). `cantidad`
-// va solo para validar en el servidor que lo programado no la supere.
+// va solo para validar en el servidor que lo reprogramado siga cubriendo
+// exactamente la cantidad de la línea (ver validarEntregasCubrenCantidad).
 const itemPlanEntregaSchema = z.object({
   ordenCompraItemId: z.string().min(1),
   cantidad: z.coerce.number().positive(),
@@ -268,7 +275,7 @@ export const editarPlanEntregaSchema = z
     items: z.array(itemPlanEntregaSchema).min(1, "La orden debe tener al menos un ítem"),
   })
   .superRefine((data, ctx) => {
-    validarEntregasNoSuperanCantidad(data.items, ctx);
+    validarEntregasCubrenCantidad(data.items, ctx);
   });
 
 export type EditarPlanEntregaInput = z.infer<typeof editarPlanEntregaSchema>;
@@ -324,7 +331,7 @@ export const ordenCompraDirectaSchema = z
         path: ["vigenteHasta"],
       });
     }
-    validarEntregasNoSuperanCantidad(data.items, ctx);
+    validarEntregasCubrenCantidad(data.items, ctx);
     if (data.categoria !== "SERVICIO") return;
     data.items.forEach((item, i) => {
       if (!item.descripcion?.trim()) {

@@ -79,10 +79,13 @@ export function EditarPlanEntregaDialog({
     const programado = entregas.reduce((acc, e) => acc + (Number(e.cantidad) || 0), 0);
     const pendiente = Math.round((item.cantidad - programado) * 1000) / 1000;
     const seExcede = programado > item.cantidad;
+    // Obligatorio cubrir toda la cantidad (pedido explícito, 2026-12-10) —
+    // mismo criterio que al elaborar la OC/OS, ver programa-entregas-step.tsx.
+    const faltaProgramar = pendiente > 0;
     const algunaFilaIncompleta = entregas.some((e) => !(Number(e.cantidad) > 0) || !e.fechaTentativa);
-    return { item, entregas, programado, pendiente, seExcede, algunaFilaIncompleta };
+    return { item, entregas, programado, pendiente, seExcede, faltaProgramar, algunaFilaIncompleta };
   });
-  const puedeGuardar = resumenPorItem.every((r) => !r.seExcede && !r.algunaFilaIncompleta);
+  const puedeGuardar = resumenPorItem.every((r) => !r.seExcede && !r.faltaProgramar && !r.algunaFilaIncompleta);
 
   function guardar() {
     startTransition(async () => {
@@ -118,13 +121,13 @@ export function EditarPlanEntregaDialog({
         <DialogHeader>
           <DialogTitle>Plan de entrega de {numero}</DialogTitle>
           <DialogDescription>
-            Ajusta la cantidad y la fecha tentativa de cada entrega programada. Se puede editar aunque la orden ya esté
-            aprobada.
+            Ajusta la cantidad y la fecha tentativa de cada entrega programada. Es obligatorio cubrir toda la
+            cantidad de cada línea. Se puede editar aunque la orden ya esté aprobada.
           </DialogDescription>
         </DialogHeader>
 
         <div className="max-h-[60vh] space-y-6 overflow-y-auto pr-1">
-          {resumenPorItem.map(({ item, entregas, programado, pendiente, seExcede, algunaFilaIncompleta }) => (
+          {resumenPorItem.map(({ item, entregas, programado, pendiente, seExcede, faltaProgramar, algunaFilaIncompleta }) => (
             <div key={item.id} className="space-y-2 rounded-md border p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -137,11 +140,19 @@ export function EditarPlanEntregaDialog({
                     <span className={cn(seExcede && "font-medium text-destructive")}>
                       {programado.toLocaleString("es-PE")}
                     </span>{" "}
-                    · Pendiente: {pendiente.toLocaleString("es-PE")}
+                    · Pendiente:{" "}
+                    <span className={cn(faltaProgramar && "font-medium text-destructive")}>
+                      {pendiente.toLocaleString("es-PE")}
+                    </span>
                   </p>
                   {seExcede && (
                     <p className="text-xs font-medium text-destructive">
                       Lo programado no puede superar la cantidad de la línea.
+                    </p>
+                  )}
+                  {!seExcede && faltaProgramar && (
+                    <p className="text-xs font-medium text-destructive">
+                      Falta programar toda la cantidad de esta línea para poder guardar.
                     </p>
                   )}
                 </div>
