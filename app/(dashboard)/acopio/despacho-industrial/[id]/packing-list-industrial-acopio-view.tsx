@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatKg, formatCantidad } from "@/lib/utils";
 import {
@@ -31,11 +32,15 @@ type DespachoResumen = {
 type TarjaFila = {
   id: string;
   descripcion: string;
+  variedad: string;
+  cantidadBandejasPallet: number;
   pesoNetoIngresoKg: number;
   cantidadBandejasVenta: number | null;
   pesoBrutoVentaKg: number | null;
   pesoNetoVentaKg: number | null;
 };
+
+const TODAS_LAS_VARIEDADES = "TODAS";
 
 function formatPorcentaje(n: number) {
   return `${n.toLocaleString("es-PE", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
@@ -44,14 +49,12 @@ function formatPorcentaje(n: number) {
 export function PackingListIndustrialAcopioView({
   despacho,
   tarjas,
-  totalBandejas,
   pesoNetoIngresoTotalKg,
   pesoNetoVentaTotalKg,
   pesoTaraBandejaBlancaKg,
 }: {
   despacho: DespachoResumen;
   tarjas: TarjaFila[];
-  totalBandejas: number;
   pesoNetoIngresoTotalKg: number;
   pesoNetoVentaTotalKg: number;
   pesoTaraBandejaBlancaKg: number;
@@ -63,6 +66,11 @@ export function PackingListIndustrialAcopioView({
   const [subiendo, setSubiendo] = useState(false);
   const [culminando, setCulminando] = useState(false);
   const [guardandoVenta, setGuardandoVenta] = useState(false);
+  const [variedadFiltro, setVariedadFiltro] = useState(TODAS_LAS_VARIEDADES);
+  const variedadesDisponibles = useMemo(
+    () => [...new Set(tarjas.map((t) => t.variedad))].sort((a, b) => a.localeCompare(b)),
+    [tarjas]
+  );
   const [filas, setFilas] = useState(
     tarjas.map((t) => ({
       id: t.id,
@@ -83,8 +91,18 @@ export function PackingListIndustrialAcopioView({
     [filas, tarjas, pesoTaraBandejaBlancaKg]
   );
 
-  const totalVenta = filasConCalculo.reduce((acc, f) => acc + (f.pesoNetoVentaKg ?? 0), 0);
-  const totalIngreso = pesoNetoIngresoTotalKg;
+  const filasFiltradas = useMemo(
+    () =>
+      variedadFiltro === TODAS_LAS_VARIEDADES ? filasConCalculo : filasConCalculo.filter((f) => f.variedad === variedadFiltro),
+    [filasConCalculo, variedadFiltro]
+  );
+
+  const totalBandejasFiltro = filasFiltradas.reduce((acc, f) => acc + f.cantidadBandejasPallet, 0);
+  const totalVenta = filasFiltradas.reduce((acc, f) => acc + (f.pesoNetoVentaKg ?? 0), 0);
+  const totalIngreso =
+    variedadFiltro === TODAS_LAS_VARIEDADES
+      ? pesoNetoIngresoTotalKg
+      : filasFiltradas.reduce((acc, f) => acc + f.pesoNetoIngresoKg, 0);
   const diferencia = totalVenta - totalIngreso;
   const porcentajeDiferencia = totalVenta > 0 ? (diferencia / totalVenta) * 100 : 0;
 
@@ -190,14 +208,29 @@ export function PackingListIndustrialAcopioView({
       </Card>
 
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
           <CardTitle className="text-base">Tarjas Industrial incluidas</CardTitle>
-          {!culminado && (
-            <Button size="sm" onClick={handleGuardarVenta} disabled={guardandoVenta}>
-              <Save className="mr-2 h-4 w-4" />
-              {guardandoVenta ? "Guardando..." : "Guardar pesos de venta"}
-            </Button>
-          )}
+          <div className="flex items-center gap-2">
+            <Select value={variedadFiltro} onValueChange={setVariedadFiltro}>
+              <SelectTrigger className="w-48">
+                <SelectValue placeholder="Variedad" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={TODAS_LAS_VARIEDADES}>Todas las variedades</SelectItem>
+                {variedadesDisponibles.map((v) => (
+                  <SelectItem key={v} value={v}>
+                    {v}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {!culminado && (
+              <Button size="sm" onClick={handleGuardarVenta} disabled={guardandoVenta}>
+                <Save className="mr-2 h-4 w-4" />
+                {guardandoVenta ? "Guardando..." : "Guardar pesos de venta"}
+              </Button>
+            )}
+          </div>
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
@@ -213,7 +246,7 @@ export function PackingListIndustrialAcopioView({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filasConCalculo.map((f) => (
+                {filasFiltradas.map((f) => (
                   <TableRow key={f.id}>
                     <TableCell className="font-medium">{f.descripcion}</TableCell>
                     <TableCell>KG</TableCell>
@@ -245,7 +278,7 @@ export function PackingListIndustrialAcopioView({
           </div>
           <div className="mt-4 flex flex-wrap justify-end gap-6 border-t pt-4 text-sm">
             <p>
-              Total bandejas: <span className="font-medium">{formatCantidad(totalBandejas)}</span>
+              Total bandejas: <span className="font-medium">{formatCantidad(totalBandejasFiltro)}</span>
             </p>
             <p className="text-base">
               Peso neto ingreso: <span className="font-semibold text-primary">{formatKg(totalIngreso)}</span>

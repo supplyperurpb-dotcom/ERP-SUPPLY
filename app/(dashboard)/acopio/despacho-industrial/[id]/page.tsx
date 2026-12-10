@@ -26,7 +26,6 @@ export default async function DespachoIndustrialDetallePage({ params }: { params
     ? await prisma.usuario.findUnique({ where: { id: despacho.creadoPorId }, select: { nombres: true, apellidos: true } })
     : null;
 
-  const totalBandejas = despacho.tarjas.reduce((acc, t) => acc + t.pallet.cantidadBandejas, 0);
   const pesoNetoIngresoTotalKg = despacho.tarjas.reduce((acc, t) => acc + Number(t.pallet.pesoNetoKg), 0);
   const pesoNetoVentaTotalKg = despacho.tarjas.reduce((acc, t) => acc + Number(t.pesoNetoVentaKg ?? 0), 0);
 
@@ -64,12 +63,13 @@ export default async function DespachoIndustrialDetallePage({ params }: { params
         tarjas={despacho.tarjas.map((t) => ({
           id: t.id,
           descripcion: descripcionPackingList(t.pallet.cantidadBandejas, variedadDePalletIndustrial(t.pallet), t.numero),
+          variedad: variedadDePalletIndustrial(t.pallet),
+          cantidadBandejasPallet: t.pallet.cantidadBandejas,
           pesoNetoIngresoKg: Number(t.pallet.pesoNetoKg),
           cantidadBandejasVenta: t.cantidadBandejasVenta,
           pesoBrutoVentaKg: t.pesoBrutoVentaKg !== null ? Number(t.pesoBrutoVentaKg) : null,
           pesoNetoVentaKg: t.pesoNetoVentaKg !== null ? Number(t.pesoNetoVentaKg) : null,
         }))}
-        totalBandejas={totalBandejas}
         pesoNetoIngresoTotalKg={pesoNetoIngresoTotalKg}
         pesoNetoVentaTotalKg={pesoNetoVentaTotalKg}
         pesoTaraBandejaBlancaKg={bandejaBlanca ? Number(bandejaBlanca.pesoTaraKg) : 0}
