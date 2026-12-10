@@ -5,7 +5,11 @@ import { prisma } from "@/lib/db/prisma";
 import { getUsuarioActual } from "@/lib/auth/session";
 import { siguienteNumero, horaLocalAhora } from "@/lib/utils";
 import { crearUrlSubidaFirmada } from "@/lib/storage";
-import { medidaCombustibleSchema, type MedidaCombustibleInput } from "@/lib/validations/medida-combustible";
+import {
+  medidaCombustibleSchema,
+  CODIGOS_COMBUSTIBLE_MEDIBLES,
+  type MedidaCombustibleInput,
+} from "@/lib/validations/medida-combustible";
 
 export type MedidaCombustibleActionState = { error?: string; success?: boolean } | undefined;
 
@@ -49,8 +53,8 @@ export async function crearMedidaCombustibleAction(data: MedidaCombustibleInput)
   if (!almacen || almacen.categoriaGeneral !== "COMBUSTIBLE") {
     return { error: "Selecciona un almacén de categoría Combustible." };
   }
-  if (!sku || sku.subfamilia !== "Combustibles") {
-    return { error: "Selecciona un producto de la subfamilia Combustibles." };
+  if (!sku || !(CODIGOS_COMBUSTIBLE_MEDIBLES as readonly string[]).includes(sku.codigo)) {
+    return { error: "Selecciona un combustible válido (Diesel o Gasohol)." };
   }
 
   try {

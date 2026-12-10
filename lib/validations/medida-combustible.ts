@@ -1,5 +1,11 @@
 import { z } from "zod";
 
+// Dentro de la subfamilia Combustibles hay también lubricantes y envases
+// (SERAPHIN, GALONERA) que no son combustible medible en el tanque —
+// pedido explícito, 2026-12-10: la lista de "Medida Combustible" se acota
+// solo a estos 2 códigos reales.
+export const CODIGOS_COMBUSTIBLE_MEDIBLES = ["SUCO0001", "SUCO0002"] as const;
+
 const sustentoMedidaCombustibleSchema = z.object({
   archivo: z.string().min(1),
   nombreArchivo: z.string().min(1),

@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { Gauge } from "lucide-react";
 import { prisma } from "@/lib/db/prisma";
 import { formatDate, formatDateTime } from "@/lib/utils";
+import { CODIGOS_COMBUSTIBLE_MEDIBLES } from "@/lib/validations/medida-combustible";
 import { AgregarMedidaDialog } from "./agregar-medida-dialog";
 
 export default async function ControlStockCombustiblePage() {
@@ -14,7 +15,7 @@ export default async function ControlStockCombustiblePage() {
       orderBy: { codigo: "asc" },
     }),
     prisma.sku.findMany({
-      where: { activo: true, subfamilia: "Combustibles" },
+      where: { activo: true, codigo: { in: [...CODIGOS_COMBUSTIBLE_MEDIBLES] } },
       orderBy: { codigo: "asc" },
     }),
     prisma.medidaCombustible.findMany({
