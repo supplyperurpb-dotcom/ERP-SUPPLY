@@ -997,7 +997,11 @@ export async function calcularMovimientosAlmacen(almacenId: string, db: Db = pri
 
   for (const ing of ingresos) {
     const cantidad = Number(ing.cantidad);
-    const ponderado = await ponderadoAFechaCache(almacenId, ing.skuId, ing.ingresoAlmacen.fecha);
+    // Si el mismo día del ingreso el stock terminó en 0 (p. ej. todo se
+    // consumió ese mismo día), el ponderado-al-día da null aunque el
+    // ingreso en sí tenga un precio perfectamente definido — en ese caso
+    // se usa el propio precio del ingreso en vez de dejarlo sin valorizar.
+    const ponderado = (await ponderadoAFechaCache(almacenId, ing.skuId, ing.ingresoAlmacen.fecha)) ?? Number(ing.precioUnitarioUsd);
     filas.push({
       id: ing.id,
       fecha: ing.ingresoAlmacen.fecha,
@@ -1014,13 +1018,14 @@ export async function calcularMovimientosAlmacen(almacenId: string, db: Db = pri
       cantidad,
       precioUnitario: Number(ing.precioUnitarioUsd),
       precioPonderado: ponderado,
-      valorizado: ponderado !== null ? Math.round(cantidad * ponderado * 100) / 100 : null,
+      valorizado: Math.round(cantidad * ponderado * 100) / 100,
     });
   }
 
   for (const t of trasladosEntrantes) {
     const cantidad = Number(t.cantidad);
-    const ponderado = await ponderadoAFechaCache(t.trasladoAlmacen.almacenOrigenId, t.skuId, t.trasladoAlmacen.fecha);
+    const ponderado =
+      (await ponderadoAFechaCache(t.trasladoAlmacen.almacenOrigenId, t.skuId, t.trasladoAlmacen.fecha)) ?? Number(t.costoUnitario);
     filas.push({
       id: t.id,
       fecha: t.trasladoAlmacen.fecha,
@@ -1037,13 +1042,14 @@ export async function calcularMovimientosAlmacen(almacenId: string, db: Db = pri
       cantidad,
       precioUnitario: Number(t.costoUnitario),
       precioPonderado: ponderado,
-      valorizado: ponderado !== null ? Math.round(cantidad * ponderado * 100) / 100 : null,
+      valorizado: Math.round(cantidad * ponderado * 100) / 100,
     });
   }
 
   for (const t of trasladosSalientes) {
     const cantidad = -Number(t.cantidad);
-    const ponderado = await ponderadoAFechaCache(t.trasladoAlmacen.almacenOrigenId, t.skuId, t.trasladoAlmacen.fecha);
+    const ponderado =
+      (await ponderadoAFechaCache(t.trasladoAlmacen.almacenOrigenId, t.skuId, t.trasladoAlmacen.fecha)) ?? Number(t.costoUnitario);
     filas.push({
       id: t.id,
       fecha: t.trasladoAlmacen.fecha,
@@ -1060,13 +1066,13 @@ export async function calcularMovimientosAlmacen(almacenId: string, db: Db = pri
       cantidad,
       precioUnitario: Number(t.costoUnitario),
       precioPonderado: ponderado,
-      valorizado: ponderado !== null ? Math.round(cantidad * ponderado * 100) / 100 : null,
+      valorizado: Math.round(cantidad * ponderado * 100) / 100,
     });
   }
 
   for (const c of consumos) {
     const cantidad = -Number(c.cantidad);
-    const ponderado = await ponderadoAFechaCache(c.almacenOrigenId, c.skuId, c.consumoAlmacen.fecha);
+    const ponderado = (await ponderadoAFechaCache(c.almacenOrigenId, c.skuId, c.consumoAlmacen.fecha)) ?? Number(c.precioUnitarioPonderado);
     filas.push({
       id: c.id,
       fecha: c.consumoAlmacen.fecha,
@@ -1083,13 +1089,13 @@ export async function calcularMovimientosAlmacen(almacenId: string, db: Db = pri
       cantidad,
       precioUnitario: Number(c.precioUnitarioPonderado),
       precioPonderado: ponderado,
-      valorizado: ponderado !== null ? Math.round(cantidad * ponderado * 100) / 100 : null,
+      valorizado: Math.round(cantidad * ponderado * 100) / 100,
     });
   }
 
   for (const d of devoluciones) {
     const cantidad = Number(d.cantidad);
-    const ponderado = await ponderadoAFechaCache(almacenId, d.skuId, d.devolucionAlmacen.fecha);
+    const ponderado = (await ponderadoAFechaCache(almacenId, d.skuId, d.devolucionAlmacen.fecha)) ?? Number(d.precioUnitario);
     filas.push({
       id: d.id,
       fecha: d.devolucionAlmacen.fecha,
@@ -1106,7 +1112,7 @@ export async function calcularMovimientosAlmacen(almacenId: string, db: Db = pri
       cantidad,
       precioUnitario: Number(d.precioUnitario),
       precioPonderado: ponderado,
-      valorizado: ponderado !== null ? Math.round(cantidad * ponderado * 100) / 100 : null,
+      valorizado: Math.round(cantidad * ponderado * 100) / 100,
     });
   }
 
