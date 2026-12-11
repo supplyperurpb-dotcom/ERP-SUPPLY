@@ -299,9 +299,20 @@ export async function calcularStockPorAlmacenParaSku(
   almacenesElegibles: { id: string; codigo: string; nombre: string; categoriaGeneral: string | null }[],
   db: Db = prisma
 ): Promise<StockPorAlmacen[]> {
+  // Antes solo se splitteaba por lote cuando la CATEGORÍA del almacén lo
+  // exigía (Pesticidas/Fertilizantes) — un sku con Sku.requiereLote=true en
+  // cualquier otro almacén (ej. Suministros) caía siempre al "else" y
+  // mostraba el stock TOTAL (lote + sin lote mezclados) como una sola fila
+  // sin lote, dejando elegir cualquier cantidad sin atarla a un lote real
+  // (bug real, 2026-12-11, mismo caso que calcularReporteStock). Ahora
+  // también splittea cuando el sku mismo lo exige, igual que ya hacía
+  // skuRequiereLote en consumo-almacen-form.tsx para pedir el campo Lote.
+  const sku = await db.sku.findUnique({ where: { id: skuId }, select: { requiereLote: true } });
+  const skuExigeLote = sku?.requiereLote ?? false;
+
   const resultado: StockPorAlmacen[] = [];
   for (const almacen of almacenesElegibles) {
-    const requiereLote = almacen.categoriaGeneral === "PESTICIDAS" || almacen.categoriaGeneral === "FERTILIZANTES";
+    const requiereLote = almacen.categoriaGeneral === "PESTICIDAS" || almacen.categoriaGeneral === "FERTILIZANTES" || skuExigeLote;
     if (requiereLote) {
       const lotes = await calcularStockPorLote(almacen.id, skuId, db);
       for (const l of lotes) {
@@ -315,6 +326,27 @@ export async function calcularStockPorAlmacenParaSku(
           fechaProduccion: l.fechaProduccion,
           fechaVencimiento: l.fechaVencimiento,
           cantidad: l.cantidad,
+        });
+      }
+
+      // Lo que no cae en ningún lote (stock cargado antes de que el sku
+      // exigiera lote, etc.) sigue siendo stock real disponible: se
+      // muestra aparte, nunca mezclado con las cantidades por lote de
+      // arriba.
+      const cantidadEnLotes = Math.round(lotes.reduce((acc, l) => acc + l.cantidad, 0) * 1000) / 1000;
+      const cantidadTotal = await stockDisponible(almacen.id, skuId, db);
+      const cantidadSinLote = Math.round((cantidadTotal - cantidadEnLotes) * 1000) / 1000;
+      if (cantidadSinLote > 0) {
+        resultado.push({
+          almacenId: almacen.id,
+          codigo: almacen.codigo,
+          nombre: almacen.nombre,
+          lote: null,
+          proveedorId: null,
+          proveedorNombre: null,
+          fechaProduccion: null,
+          fechaVencimiento: null,
+          cantidad: cantidadSinLote,
         });
       }
     } else {
@@ -789,27 +821,37 @@ export async function calcularReporteStock(almacenId?: string, db: Db = prisma):
         fila.precioUnitarioPonderado !== null ? Math.round(cantidad * fila.precioUnitarioPonderado * 100) / 100 : null;
       const lotes = lotesPorSku.get(fila.skuId) ?? [];
 
-      if (lotes.length > 0) {
-        for (const l of lotes) {
-          resultado.push({
-            almacenId: almacen.id,
-            almacenCodigo: almacen.codigo,
-            almacenNombre: almacen.nombre,
-            skuId: fila.skuId,
-            codigo: fila.codigo,
-            descripcion: fila.descripcion,
-            unidadMedida: l.unidadMedida,
-            lote: l.lote,
-            proveedorId: l.proveedorId,
-            proveedorNombre: l.proveedorNombre,
-            fechaProduccion: l.fechaProduccion,
-            fechaVencimiento: l.fechaVencimiento,
-            cantidad: l.cantidad,
-            precioUnitarioPonderado: fila.precioUnitarioPonderado,
-            valorizado: valorizado(l.cantidad),
-          });
-        }
-      } else {
+      for (const l of lotes) {
+        resultado.push({
+          almacenId: almacen.id,
+          almacenCodigo: almacen.codigo,
+          almacenNombre: almacen.nombre,
+          skuId: fila.skuId,
+          codigo: fila.codigo,
+          descripcion: fila.descripcion,
+          unidadMedida: l.unidadMedida,
+          lote: l.lote,
+          proveedorId: l.proveedorId,
+          proveedorNombre: l.proveedorNombre,
+          fechaProduccion: l.fechaProduccion,
+          fechaVencimiento: l.fechaVencimiento,
+          cantidad: l.cantidad,
+          precioUnitarioPonderado: fila.precioUnitarioPonderado,
+          valorizado: valorizado(l.cantidad),
+        });
+      }
+
+      // Lo que no cae en ningún lote (ej. stock cargado antes de que este
+      // sku exigiera lote, o un ingreso/traslado posterior sin lote) sigue
+      // siendo stock real: antes, en cuanto el sku tenía AL MENOS un lote
+      // en este almacén, solo se mostraban las filas de
+      // calcularStockPorLoteBatch y este remanente se perdía en silencio
+      // (bug real, 2026-12-11: con 1 lote de 5 y 5 más sin lote, "Stock
+      // actual" solo mostraba la fila del lote, como si los otros 5 no
+      // existieran). Ahora siempre se muestra aparte si queda algo.
+      const cantidadEnLotes = Math.round(lotes.reduce((acc, l) => acc + l.cantidad, 0) * 1000) / 1000;
+      const cantidadSinLote = Math.round((fila.cantidad - cantidadEnLotes) * 1000) / 1000;
+      if (cantidadSinLote > 0) {
         const { proveedorId, proveedorNombre } = proveedorSinLote(fila.skuId);
         resultado.push({
           almacenId: almacen.id,
@@ -824,9 +866,9 @@ export async function calcularReporteStock(almacenId?: string, db: Db = prisma):
           proveedorNombre,
           fechaProduccion: null,
           fechaVencimiento: null,
-          cantidad: fila.cantidad,
+          cantidad: cantidadSinLote,
           precioUnitarioPonderado: fila.precioUnitarioPonderado,
-          valorizado: valorizado(fila.cantidad),
+          valorizado: valorizado(cantidadSinLote),
         });
       }
     }
