@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Download, PackagePlus, Search } from "lucide-react";
+import { Download, FileText, PackagePlus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Input } from "@/components/ui/input";
@@ -29,12 +29,20 @@ export function AlmacenStockMovimientos({
       <section>
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-base font-semibold">Stock actual</h2>
-          <Button variant="outline" size="sm" asChild>
-            <Link href={`/api/excel/almacenes/${almacenId}/stock`}>
-              <Download className="mr-2 h-4 w-4" />
-              Exportar a Excel
-            </Link>
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" asChild>
+              <Link href={`/api/pdf/almacenes/${almacenId}/inventario-ht`} target="_blank" rel="noopener noreferrer">
+                <FileText className="mr-2 h-4 w-4" />
+                Exportar HT
+              </Link>
+            </Button>
+            <Button variant="outline" size="sm" asChild>
+              <Link href={`/api/excel/almacenes/${almacenId}/stock`}>
+                <Download className="mr-2 h-4 w-4" />
+                Exportar a Excel
+              </Link>
+            </Button>
+          </div>
         </div>
         <div className="space-y-3">
           <div className="relative max-w-sm">
