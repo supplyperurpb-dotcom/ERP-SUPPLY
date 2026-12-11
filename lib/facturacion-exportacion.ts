@@ -516,12 +516,22 @@ export function calcularKgPorSemanaYCampo(
 // Actualizar este mapa a mano cuando cambie el estimado; apenas el Excel
 // traiga despacho real de una de estas semanas, aplicarProyeccionCierre deja
 // de proyectarla (la fila real manda, nunca se mezcla con la proyección).
-const PROYECCION_CIERRE_SEMANAL: { semana: number; PREMIUM: number; CONVENCIONAL: number }[] = [
-  { semana: 48, PREMIUM: 10422.73, CONVENCIONAL: 24319.71 },
-  { semana: 49, PREMIUM: 10283.33, CONVENCIONAL: 23994.44 },
-  { semana: 50, PREMIUM: 4480, CONVENCIONAL: 22198.9394 },
-  { semana: 51, PREMIUM: 10847.92, CONVENCIONAL: 25311.81 },
-  { semana: 52, PREMIUM: 12748.59, CONVENCIONAL: 29746.72 },
+//
+// `orden` es el ÚNICO campo de orden cronológico: la campaña sigue después
+// de la semana 52 con las semanas 1/2/3 de la campaña siguiente (pedido
+// explícito, 2026-12-11) — esas se etiquetan "1"/"2"/"3" (su número real de
+// semana), pero deben dibujarse DESPUÉS de la 52, nunca antes, así que
+// `orden` las sigue numerando 53/54/55 mientras `semana` (la etiqueta
+// visible) se queda en 1/2/3.
+const PROYECCION_CIERRE_SEMANAL: { semana: number; orden: number; PREMIUM: number; CONVENCIONAL: number }[] = [
+  { semana: 48, orden: 48, PREMIUM: 10422.73, CONVENCIONAL: 24319.71 },
+  { semana: 49, orden: 49, PREMIUM: 10283.33, CONVENCIONAL: 23994.44 },
+  { semana: 50, orden: 50, PREMIUM: 4480, CONVENCIONAL: 22198.9394 },
+  { semana: 51, orden: 51, PREMIUM: 10847.92, CONVENCIONAL: 25311.81 },
+  { semana: 52, orden: 52, PREMIUM: 12748.59, CONVENCIONAL: 29746.72 },
+  { semana: 1, orden: 53, PREMIUM: 4480, CONVENCIONAL: 24317.486 },
+  { semana: 2, orden: 54, PREMIUM: 4480, CONVENCIONAL: 20251.4069 },
+  { semana: 3, orden: 55, PREMIUM: 0, CONVENCIONAL: 4892.37691 },
 ];
 
 // Agrega al resultado de calcularKgPorSemanaYCampo(filas, "type") las
@@ -531,11 +541,13 @@ const PROYECCION_CIERRE_SEMANAL: { semana: number; PREMIUM: number; CONVENCIONAL
 export function aplicarProyeccionCierre(puntos: PuntoApilado[], series: string[]): PuntoApilado[] {
   const semanasReales = new Set(puntos.map((p) => Number(p.categoria)));
   const proyectados = PROYECCION_CIERRE_SEMANAL.filter((p) => !semanasReales.has(p.semana)).map((p) => {
-    const punto: PuntoApilado = { categoria: String(p.semana), proyectado: 1 };
+    const punto: PuntoApilado = { categoria: String(p.semana), proyectado: 1, orden: p.orden };
     for (const s of series) punto[s] = s === "PREMIUM" ? p.PREMIUM : s === "CONVENCIONAL" ? p.CONVENCIONAL : 0;
     return punto;
   });
-  return [...puntos, ...proyectados].sort((a, b) => Number(a.categoria) - Number(b.categoria));
+  // Los puntos reales no traen `orden` (nunca cruzan el fin de año hoy):
+  // usan directamente su categoría como antes.
+  return [...puntos, ...proyectados].sort((a, b) => Number(a.orden ?? a.categoria) - Number(b.orden ?? b.categoria));
 }
 
 export type CierreProyectado = { premiumPct: number; convencionalPct: number };
