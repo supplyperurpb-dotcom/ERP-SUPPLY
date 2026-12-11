@@ -31,6 +31,35 @@ function envolverTexto(texto: string, font: PDFFont, size: number, anchoMax: num
   return lineas.length > 0 ? lineas : [""];
 }
 
+// Equivalentes WinAnsi de caracteres que aparecen en descripciones de SKU
+// (ej. "µS/cm" tipeado con la Mu griega en vez del signo micro) pero que la
+// fuente estándar de pdf-lib no puede codificar y hacen fallar el PDF entero.
+const MAPEO_CARACTERES_PDF: Record<string, string> = {
+  Μ: "µ", // Mu griega mayúscula
+  μ: "µ", // mu griega minúscula
+};
+
+// Reemplaza cualquier carácter no codificable en WinAnsi (no solo los del
+// mapeo de arriba) para que un dato inesperado nunca tumbe la generación
+// del PDF completo — se usa "?" como último recurso.
+function sanitizarTextoPdf(texto: string, font: PDFFont): string {
+  try {
+    font.widthOfTextAtSize(texto, 10);
+    return texto;
+  } catch {
+    let resultado = "";
+    for (const caracter of texto) {
+      try {
+        font.widthOfTextAtSize(caracter, 10);
+        resultado += caracter;
+      } catch {
+        resultado += MAPEO_CARACTERES_PDF[caracter] ?? "?";
+      }
+    }
+    return resultado;
+  }
+}
+
 const AZUL = rgb(0.11, 0.29, 0.63);
 const GRIS = rgb(0.4, 0.4, 0.4);
 const GRIS_LINEA = rgb(0.6, 0.6, 0.6);
@@ -139,7 +168,7 @@ export async function generarInventarioHtPdf({
   page.drawText(textoFecha, { x: MARGEN_X + anchoTabla - anchoFecha, y: y + 2, size: 10, font: bold, color: NEGRO });
 
   y -= 22;
-  page.drawText(`Almacén: ${almacenNombre}`, { x: MARGEN_X, y, size: 9, font: regular, color: GRIS });
+  page.drawText(`Almacén: ${sanitizarTextoPdf(almacenNombre, regular)}`, { x: MARGEN_X, y, size: 9, font: regular, color: GRIS });
   y -= 18;
 
   dibujarEncabezadoTabla();
@@ -152,14 +181,19 @@ export async function generarInventarioHtPdf({
   const colStockSist = columnasConX[6];
 
   for (const linea of lineas) {
-    const lineasDescripcion = envolverTexto(linea.descripcion, regular, 8, colDescripcion.ancho - 8);
+    const codigo = sanitizarTextoPdf(linea.codigo, regular);
+    const descripcion = sanitizarTextoPdf(linea.descripcion, regular);
+    const lote = linea.lote ? sanitizarTextoPdf(linea.lote, regular) : null;
+    const unidadMedida = sanitizarTextoPdf(linea.unidadMedida, regular);
+
+    const lineasDescripcion = envolverTexto(descripcion, regular, 8, colDescripcion.ancho - 8);
     const alturaFila = Math.max(ALTO_FILA_MIN, 10 * lineasDescripcion.length + 6);
     if (y - alturaFila < MARGEN_INFERIOR) nuevaPagina();
 
     const yTopeFila = y + 10;
     const yTextoInicial = y;
 
-    page.drawText(linea.codigo, { x: columnasConX[0].x + 4, y: yTextoInicial, size: 8, font: regular, color: NEGRO });
+    page.drawText(codigo, { x: columnasConX[0].x + 4, y: yTextoInicial, size: 8, font: regular, color: NEGRO });
     for (let i = 0; i < lineasDescripcion.length; i++) {
       page.drawText(lineasDescripcion[i], {
         x: colDescripcion.x + 4,
@@ -169,7 +203,7 @@ export async function generarInventarioHtPdf({
         color: NEGRO,
       });
     }
-    page.drawText(linea.lote ?? "—", { x: colLote.x + 4, y: yTextoInicial, size: 8, font: regular, color: NEGRO });
+    page.drawText(lote ?? "—", { x: colLote.x + 4, y: yTextoInicial, size: 8, font: regular, color: NEGRO });
     page.drawText(linea.fechaProduccion ? formatDate(linea.fechaProduccion) : "—", {
       x: colFProd.x + 4,
       y: yTextoInicial,
@@ -184,7 +218,7 @@ export async function generarInventarioHtPdf({
       font: regular,
       color: NEGRO,
     });
-    page.drawText(linea.unidadMedida, { x: colUm.x + 4, y: yTextoInicial, size: 8, font: regular, color: NEGRO });
+    page.drawText(unidadMedida, { x: colUm.x + 4, y: yTextoInicial, size: 8, font: regular, color: NEGRO });
     page.drawText(formatCantidad(linea.stockSistema), {
       x: colStockSist.x + 4,
       y: yTextoInicial,
