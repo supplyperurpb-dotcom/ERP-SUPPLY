@@ -65,6 +65,16 @@ function itemVacio(almacenOrigenId: string) {
 // más abajo, para "sin proveedor".
 const SIN_PROVEEDOR = "__sin_proveedor__";
 
+// Mismo criterio, para el <Select> de Lote: un sku puede tener stock CON
+// lote (calcularStockPorLote) y ADEMÁS stock SIN lote (cargado antes de
+// que el sku exigiera lote, etc.) al mismo tiempo — antes esa porción sin
+// lote ni siquiera aparecía como opción, así que no se podía consumir
+// (bug real, 2026-12-11, mismo caso ya corregido en
+// calcularStockPorAlmacenParaSku). item.lote guarda este sentinel
+// mientras se edita el formulario; se convierte a "" recién al enviar
+// (ver sanitizarItems), igual que value="" no es válido en un SelectItem.
+const SIN_LOTE = "__sin_lote__";
+
 // Una línea pendiente de atender, de alguna de las Solicitudes de Despacho
 // que se están atendiendo en este consumo — ver "Ver Productos" más abajo.
 type PendienteDespacho = {
@@ -269,11 +279,22 @@ export function ConsumoAlmacenForm({
     return mapa;
   }, [lotesPorAlmacen]);
 
+  // Lo que no cae en ningún lote (stock cargado antes de que el sku
+  // exigiera lote, etc.) — mismo cálculo que el remanente de
+  // calcularReporteStock/calcularStockPorAlmacenParaSku: total del
+  // almacén menos lo que ya está repartido en lotes.
+  function cantidadSinLotePara(almacenId: string, skuId: string): number {
+    const total = stockPorAlmacen[almacenId]?.find((f) => f.skuId === skuId)?.cantidad ?? 0;
+    const enLotes = lotesDe(almacenId, skuId).reduce((acc, l) => acc + l.cantidad, 0);
+    return Math.round((total - enLotes) * 1000) / 1000;
+  }
+
   function stockDisponibleEfectivo(almacenId: string, skuId: string, lote: string, proveedorId?: string | null) {
     const almacen = almacenPorId.get(almacenId);
     const requiereLote =
       almacen?.categoriaGeneral === "PESTICIDAS" || almacen?.categoriaGeneral === "FERTILIZANTES" || skuRequiereLote(almacenId, skuId);
     if (!requiereLote) return sinAlmacenGeneral ? Infinity : stockDisponibleManual(skuId);
+    if (lote === SIN_LOTE) return cantidadSinLotePara(almacenId, skuId);
     return (
       lotesDe(almacenId, skuId).find((l) => l.lote === lote && (l.proveedorId ?? "") === (proveedorId ?? ""))?.cantidad ?? 0
     );
@@ -503,7 +524,13 @@ export function ConsumoAlmacenForm({
         almacen?.categoriaGeneral === "PESTICIDAS" ||
         almacen?.categoriaGeneral === "FERTILIZANTES" ||
         skuRequiereLote(item.almacenOrigenId, item.skuId);
-      return requiereLote && (!item.lote?.trim() || !item.fechaProduccion || !item.fechaVencimiento);
+      if (!requiereLote) return false;
+      if (!item.lote?.trim()) return true;
+      // El stock SIN lote no tiene fecha de producción/vencimiento (por
+      // eso está sin lote) — solo se exigen esas fechas cuando sí se
+      // eligió un lote real.
+      if (item.lote === SIN_LOTE) return false;
+      return !item.fechaProduccion || !item.fechaVencimiento;
     });
     if (faltaLote) {
       toast.error("Selecciona el lote de cada producto que lo exige (lote, fecha de producción y vencimiento).");
@@ -536,11 +563,19 @@ export function ConsumoAlmacenForm({
       return;
     }
 
+    // SIN_LOTE es solo un sentinel de UI (Radix no admite value="" en un
+    // SelectItem) — lo que se guarda es "", igual que cualquier otro
+    // producto sin lote.
+    const payload: ConsumoAlmacenInput = {
+      ...data,
+      items: data.items.map((item) => (item.lote === SIN_LOTE ? { ...item, lote: "" } : item)),
+    };
+
     let resultado;
     try {
       resultado = edicion
-        ? await actualizarConsumoAlmacenAction(edicion.id, data)
-        : await crearConsumoAlmacenAction(data);
+        ? await actualizarConsumoAlmacenAction(edicion.id, payload)
+        : await crearConsumoAlmacenAction(payload);
     } catch (err) {
       console.error("Error al guardar el consumo:", err);
       const detalle = err instanceof Error ? err.message : String(err);
@@ -962,11 +997,21 @@ export function ConsumoAlmacenForm({
                                       };
                                     });
                                     const loteSeleccionado = lotesUnicos.find((l) => l.lote === loteField.value);
+                                    const sinLoteDisponible = cantidadSinLotePara(itemAlmacenId, skuId);
+                                    const esSinLoteSeleccionado = loteField.value === SIN_LOTE;
                                     return (
                                       <Select
                                         value={loteField.value || ""}
                                         onValueChange={(valor) => {
                                           loteField.onChange(valor);
+                                          if (valor === SIN_LOTE) {
+                                            // El stock sin lote no tiene proveedor/fechas propios —
+                                            // se limpian para no arrastrar los del lote elegido antes.
+                                            form.setValue(`items.${index}.proveedorId`, "");
+                                            form.setValue(`items.${index}.fechaProduccion`, undefined);
+                                            form.setValue(`items.${index}.fechaVencimiento`, undefined);
+                                            return;
+                                          }
                                           const entradasDelLote = lotesSku.filter((l) => l.lote === valor);
                                           const primero = entradasDelLote[0];
                                           // Si el lote tiene un solo proveedor se autoselecciona;
@@ -991,11 +1036,14 @@ export function ConsumoAlmacenForm({
                                           <SelectValue placeholder="Selecciona un lote">
                                             {loteSeleccionado
                                               ? `${loteSeleccionado.lote} — ${formatCantidad(loteSeleccionado.cantidadTotal)} ${loteSeleccionado.unidadMedida}`
-                                              : undefined}
+                                              : esSinLoteSeleccionado
+                                                ? "-"
+                                                : undefined}
                                           </SelectValue>
                                         </SelectTrigger>
                                         <SelectContent>
-                                          {lotesUnicos.length === 0 ? (
+                                          {sinLoteDisponible > 0 && <SelectItem value={SIN_LOTE}>-</SelectItem>}
+                                          {lotesUnicos.length === 0 && sinLoteDisponible <= 0 ? (
                                             <div className="px-2 py-1.5 text-sm text-muted-foreground">Sin lotes con stock</div>
                                           ) : (
                                             lotesUnicos.map((l) => (
