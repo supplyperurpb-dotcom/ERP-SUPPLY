@@ -44,7 +44,13 @@ export default async function ConsumoAlmacenDetallePage({ params }: { params: Pr
               </a>
             </Button>
             <Button asChild>
-              <Link href="/logistica/almacenes/consumos/nuevo">
+              <Link
+                href={
+                  almacenesUsados.length === 1
+                    ? `/logistica/almacenes/consumos/nuevo?almacenId=${almacenesUsados[0].id}`
+                    : "/logistica/almacenes/consumos/nuevo"
+                }
+              >
                 <PackageMinus className="mr-2 h-4 w-4" />
                 Nuevo Consumo
               </Link>
