@@ -1,7 +1,7 @@
 import { readFile } from "fs/promises";
 import path from "path";
-import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
-import { formatCantidad, formatDate } from "@/lib/utils";
+import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { formatDate } from "@/lib/utils";
 
 // Parte un texto en líneas que caben en `anchoMax` (misma lógica que
 // traslado-almacen-pdf.ts).
@@ -60,6 +60,14 @@ function sanitizarTextoPdf(texto: string, font: PDFFont): string {
   }
 }
 
+// Formato numérico con coma decimal (pedido explícito, 2026-12-11): "100,00"
+// en vez del "100.00"/"100" que usa formatCantidad en el resto de la app —
+// este es un formato de impresión específico de la Hoja de Toma, no el
+// criterio general del ERP.
+function formatNumeroHt(n: number): string {
+  return n.toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
 const AZUL = rgb(0.11, 0.29, 0.63);
 const GRIS = rgb(0.4, 0.4, 0.4);
 const GRIS_LINEA = rgb(0.6, 0.6, 0.6);
@@ -69,8 +77,15 @@ const BLANCO = rgb(1, 1, 1);
 const ANCHO_PAGINA = 841.89; // A4 apaisado (más columnas que un acta normal)
 const ALTO_PAGINA = 595.28;
 const MARGEN_X = 36;
-const MARGEN_INFERIOR = 50;
+const MARGEN_INFERIOR = 56;
 const ALTO_FILA_MIN = 16;
+const ALTO_ENCABEZADO_TABLA = 18;
+const INTERLINEA_DESCRIPCION = 10;
+
+// Columnas cuyo encabezado y dato van centrados horizontalmente (pedido
+// explícito, 2026-12-11); Código/Descripción quedan a la izquierda y
+// Stock Sist a la derecha por ser un número (pedido aparte).
+const COLUMNAS_CENTRADAS = new Set(["Lote", "F. Prod", "F. Venc", "U.M"]);
 
 export type LineaInventarioHtPdf = {
   codigo: string;
@@ -101,7 +116,7 @@ export async function generarInventarioHtPdf({
 
   const logoBytes = await readFile(path.join(process.cwd(), "public", "logo-rpb.jpg"));
   const logo = await pdfDoc.embedJpg(logoBytes);
-  const logoAltura = 28;
+  const logoAltura = 26;
   const logoAncho = (logo.width / logo.height) * logoAltura;
 
   const anchoTabla = ANCHO_PAGINA - MARGEN_X * 2;
@@ -111,17 +126,27 @@ export async function generarInventarioHtPdf({
   const anchos = [...anchosColumnas, anchoObservaciones];
 
   let xAcumulado = MARGEN_X;
-  const columnasConX = titulosColumnas.map((titulo, i) => {
-    const col = { titulo, ancho: anchos[i], x: xAcumulado };
+  const columnas = titulosColumnas.map((titulo, i) => {
+    const col = { titulo, ancho: anchos[i], x: xAcumulado, centrada: COLUMNAS_CENTRADAS.has(titulo) };
     xAcumulado += anchos[i];
     return col;
   });
+  const [colCodigo, colDescripcion, colLote, colFProd, colFVenc, colUm, colStockSist] = columnas;
 
-  let page = pdfDoc.addPage([ANCHO_PAGINA, ALTO_PAGINA]);
-  let y = ALTO_PAGINA - 40;
+  const almacenNombreSano = sanitizarTextoPdf(almacenNombre, regular);
+  const textoFecha = `Fecha: ${formatDate(fecha, { timeZone: "America/Lima" })}`;
+
+  let page!: PDFPage;
+  let y = 0;
+
+  // Dibuja el texto centrado horizontalmente dentro de una columna.
+  function textoCentrado(texto: string, col: (typeof columnas)[number], yBase: number, size: number, font: PDFFont, color: ReturnType<typeof rgb>) {
+    const ancho = font.widthOfTextAtSize(texto, size);
+    page.drawText(texto, { x: col.x + (col.ancho - ancho) / 2, y: yBase, size, font, color });
+  }
 
   function dibujarLineasVerticales(yTope: number, yFondo: number) {
-    for (const col of columnasConX) {
+    for (const col of columnas) {
       page.drawLine({ start: { x: col.x, y: yTope }, end: { x: col.x, y: yFondo }, thickness: 0.5, color: GRIS_LINEA });
     }
     page.drawLine({
@@ -132,106 +157,102 @@ export async function generarInventarioHtPdf({
     });
   }
 
-  function dibujarEncabezadoTabla() {
-    const yTope = y + 14;
-    page.drawRectangle({ x: MARGEN_X, y: y - 4, width: anchoTabla, height: 18, color: AZUL });
-    for (const col of columnasConX) {
-      page.drawText(col.titulo, { x: col.x + 4, y, size: 8, font: bold, color: BLANCO });
+  // Encabezado completo (logo, título, fecha, almacén) + encabezado de
+  // columnas de la tabla: se repite igual en todas las páginas (pedido
+  // explícito, 2026-12-11). Devuelve el y donde empieza la primera fila.
+  function dibujarEncabezadoPagina(): number {
+    let yActual = ALTO_PAGINA - 40;
+
+    page.drawImage(logo, { x: MARGEN_X, y: yActual - logoAltura, width: logoAncho, height: logoAltura });
+
+    const tituloSize = 14;
+    const titulo = "INVENTARIO MENSUAL";
+    const anchoTitulo = bold.widthOfTextAtSize(titulo, tituloSize);
+    page.drawText(titulo, { x: MARGEN_X + (anchoTabla - anchoTitulo) / 2, y: yActual, size: tituloSize, font: bold, color: NEGRO });
+
+    const anchoFecha = bold.widthOfTextAtSize(textoFecha, 10);
+    page.drawText(textoFecha, { x: MARGEN_X + anchoTabla - anchoFecha, y: yActual + 2, size: 10, font: bold, color: NEGRO });
+
+    // Más espacio que el logo (antes quedaba pegado al texto de abajo).
+    yActual -= logoAltura + 14;
+    page.drawText(`Almacén: ${almacenNombreSano}`, { x: MARGEN_X, y: yActual, size: 9, font: regular, color: NEGRO });
+    yActual -= 18;
+
+    const yTopeEncabezado = yActual;
+    const yFondoEncabezado = yActual - ALTO_ENCABEZADO_TABLA;
+    page.drawRectangle({ x: MARGEN_X, y: yFondoEncabezado, width: anchoTabla, height: ALTO_ENCABEZADO_TABLA, color: AZUL });
+    const yTextoEncabezado = yFondoEncabezado + ALTO_ENCABEZADO_TABLA / 2 - 3;
+    for (const col of columnas) {
+      if (col.centrada) {
+        textoCentrado(col.titulo, col, yTextoEncabezado, 8, bold, BLANCO);
+      } else if (col.titulo === "Stock Sist") {
+        const anchoTitulo = bold.widthOfTextAtSize(col.titulo, 8);
+        page.drawText(col.titulo, { x: col.x + col.ancho - anchoTitulo - 6, y: yTextoEncabezado, size: 8, font: bold, color: BLANCO });
+      } else {
+        page.drawText(col.titulo, { x: col.x + 4, y: yTextoEncabezado, size: 8, font: bold, color: BLANCO });
+      }
     }
-    y -= 4;
-    dibujarLineasVerticales(yTope, y);
-    page.drawLine({ start: { x: MARGEN_X, y }, end: { x: MARGEN_X + anchoTabla, y }, thickness: 0.5, color: GRIS_LINEA });
-    y -= 16;
+    dibujarLineasVerticales(yTopeEncabezado, yFondoEncabezado);
+    page.drawLine({ start: { x: MARGEN_X, y: yTopeEncabezado }, end: { x: MARGEN_X + anchoTabla, y: yTopeEncabezado }, thickness: 0.5, color: GRIS_LINEA });
+    page.drawLine({ start: { x: MARGEN_X, y: yFondoEncabezado }, end: { x: MARGEN_X + anchoTabla, y: yFondoEncabezado }, thickness: 0.5, color: GRIS_LINEA });
+
+    return yFondoEncabezado;
   }
 
   function nuevaPagina() {
     page = pdfDoc.addPage([ANCHO_PAGINA, ALTO_PAGINA]);
-    y = ALTO_PAGINA - 40;
-    dibujarEncabezadoTabla();
+    y = dibujarEncabezadoPagina();
   }
 
-  page.drawImage(logo, { x: MARGEN_X, y: y - logoAltura + 10, width: logoAncho, height: logoAltura });
-
-  const tituloSize = 14;
-  const titulo = "INVENTARIO MENSUAL";
-  const anchoTitulo = bold.widthOfTextAtSize(titulo, tituloSize);
-  page.drawText(titulo, {
-    x: MARGEN_X + (anchoTabla - anchoTitulo) / 2,
-    y,
-    size: tituloSize,
-    font: bold,
-    color: NEGRO,
-  });
-
-  const textoFecha = `Fecha: ${formatDate(fecha, { timeZone: "America/Lima" })}`;
-  const anchoFecha = bold.widthOfTextAtSize(textoFecha, 10);
-  page.drawText(textoFecha, { x: MARGEN_X + anchoTabla - anchoFecha, y: y + 2, size: 10, font: bold, color: NEGRO });
-
-  y -= 22;
-  page.drawText(`Almacén: ${sanitizarTextoPdf(almacenNombre, regular)}`, { x: MARGEN_X, y, size: 9, font: regular, color: GRIS });
-  y -= 18;
-
-  dibujarEncabezadoTabla();
-
-  const colDescripcion = columnasConX[1];
-  const colLote = columnasConX[2];
-  const colFProd = columnasConX[3];
-  const colFVenc = columnasConX[4];
-  const colUm = columnasConX[5];
-  const colStockSist = columnasConX[6];
+  nuevaPagina();
 
   for (const linea of lineas) {
     const codigo = sanitizarTextoPdf(linea.codigo, regular);
     const descripcion = sanitizarTextoPdf(linea.descripcion, regular);
     const lote = linea.lote ? sanitizarTextoPdf(linea.lote, regular) : null;
     const unidadMedida = sanitizarTextoPdf(linea.unidadMedida, regular);
+    const textoFProd = linea.fechaProduccion ? formatDate(linea.fechaProduccion) : "—";
+    const textoFVenc = linea.fechaVencimiento ? formatDate(linea.fechaVencimiento) : "—";
+    const textoStock = formatNumeroHt(linea.stockSistema);
 
     const lineasDescripcion = envolverTexto(descripcion, regular, 8, colDescripcion.ancho - 8);
-    const alturaFila = Math.max(ALTO_FILA_MIN, 10 * lineasDescripcion.length + 6);
+    const alturaFila = Math.max(ALTO_FILA_MIN, lineasDescripcion.length * INTERLINEA_DESCRIPCION + 6);
+
     if (y - alturaFila < MARGEN_INFERIOR) nuevaPagina();
 
-    const yTopeFila = y + 10;
-    const yTextoInicial = y;
+    const yTopeFila = y;
+    const yFondoFila = y - alturaFila;
+    const yCentro = (yTopeFila + yFondoFila) / 2;
+    const baseCentrada = (size: number) => yCentro - size * 0.32;
 
-    page.drawText(codigo, { x: columnasConX[0].x + 4, y: yTextoInicial, size: 8, font: regular, color: NEGRO });
-    for (let i = 0; i < lineasDescripcion.length; i++) {
-      page.drawText(lineasDescripcion[i], {
-        x: colDescripcion.x + 4,
-        y: yTextoInicial - i * 10,
-        size: 8,
-        font: regular,
-        color: NEGRO,
-      });
+    page.drawText(codigo, { x: colCodigo.x + 4, y: baseCentrada(8), size: 8, font: regular, color: NEGRO });
+
+    const n = lineasDescripcion.length;
+    for (let i = 0; i < n; i++) {
+      const yLinea = yCentro + ((n - 1) / 2 - i) * INTERLINEA_DESCRIPCION - 8 * 0.32;
+      page.drawText(lineasDescripcion[i], { x: colDescripcion.x + 4, y: yLinea, size: 8, font: regular, color: NEGRO });
     }
-    page.drawText(lote ?? "—", { x: colLote.x + 4, y: yTextoInicial, size: 8, font: regular, color: NEGRO });
-    page.drawText(linea.fechaProduccion ? formatDate(linea.fechaProduccion) : "—", {
-      x: colFProd.x + 4,
-      y: yTextoInicial,
-      size: 7.5,
-      font: regular,
-      color: NEGRO,
-    });
-    page.drawText(linea.fechaVencimiento ? formatDate(linea.fechaVencimiento) : "—", {
-      x: colFVenc.x + 4,
-      y: yTextoInicial,
-      size: 7.5,
-      font: regular,
-      color: NEGRO,
-    });
-    page.drawText(unidadMedida, { x: colUm.x + 4, y: yTextoInicial, size: 8, font: regular, color: NEGRO });
-    page.drawText(formatCantidad(linea.stockSistema), {
-      x: colStockSist.x + 4,
-      y: yTextoInicial,
-      size: 8,
-      font: bold,
-      color: NEGRO,
-    });
+
+    textoCentrado(lote ?? "—", colLote, baseCentrada(8), 8, regular, NEGRO);
+    textoCentrado(textoFProd, colFProd, baseCentrada(7.5), 7.5, regular, NEGRO);
+    textoCentrado(textoFVenc, colFVenc, baseCentrada(7.5), 7.5, regular, NEGRO);
+    textoCentrado(unidadMedida, colUm, baseCentrada(8), 8, regular, NEGRO);
+    const anchoStock = bold.widthOfTextAtSize(textoStock, 8);
+    page.drawText(textoStock, { x: colStockSist.x + colStockSist.ancho - anchoStock - 6, y: baseCentrada(8), size: 8, font: bold, color: NEGRO });
     // "Stock FIS" y "Observaciones" quedan en blanco: se llenan a mano en el conteo físico.
 
-    y -= alturaFila;
-    dibujarLineasVerticales(yTopeFila, y);
-    page.drawLine({ start: { x: MARGEN_X, y }, end: { x: MARGEN_X + anchoTabla, y }, thickness: 0.5, color: GRIS_LINEA });
+    dibujarLineasVerticales(yTopeFila, yFondoFila);
+    page.drawLine({ start: { x: MARGEN_X, y: yFondoFila }, end: { x: MARGEN_X + anchoTabla, y: yFondoFila }, thickness: 0.5, color: GRIS_LINEA });
+
+    y = yFondoFila;
   }
+
+  const paginas = pdfDoc.getPages();
+  paginas.forEach((pg, i) => {
+    const texto = `Página ${i + 1} de ${paginas.length}`;
+    const ancho = regular.widthOfTextAtSize(texto, 8);
+    pg.drawText(texto, { x: ANCHO_PAGINA - MARGEN_X - ancho, y: 24, size: 8, font: regular, color: GRIS });
+  });
 
   return pdfDoc.save();
 }
