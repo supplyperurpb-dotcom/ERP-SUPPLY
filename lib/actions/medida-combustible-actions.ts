@@ -10,6 +10,7 @@ import {
   CODIGOS_COMBUSTIBLE_MEDIBLES,
   type MedidaCombustibleInput,
 } from "@/lib/validations/medida-combustible";
+import { calcularGalonesPorMedida, medidaMaximaCm } from "@/lib/calculo-medida-combustible";
 
 export type MedidaCombustibleActionState = { error?: string; success?: boolean } | undefined;
 
@@ -57,6 +58,14 @@ export async function crearMedidaCombustibleAction(data: MedidaCombustibleInput)
     return { error: "Selecciona un combustible válido (Diesel o Gasohol)." };
   }
 
+  const medidaMaxima = medidaMaximaCm(sku.codigo);
+  if (medidaMaxima !== null && medidaCm > medidaMaxima) {
+    return { error: `La medida no puede superar la capacidad del tanque (${medidaMaxima} cm).` };
+  }
+  // El stock en galones se calcula siempre acá, nunca se confía en un
+  // valor enviado desde el navegador (pedido explícito, 2026-12-11).
+  const stockGalones = calcularGalonesPorMedida(sku.codigo, medidaCm);
+
   try {
     await prisma.$transaction(async (tx) => {
       const existentes = await tx.medidaCombustible.findMany({ select: { numero: true } });
@@ -70,6 +79,7 @@ export async function crearMedidaCombustibleAction(data: MedidaCombustibleInput)
           hora: horaLocalAhora(),
           fechaContabilizacion,
           medidaCm,
+          stockGalones,
           creadoPorId: usuario.id,
         },
       });

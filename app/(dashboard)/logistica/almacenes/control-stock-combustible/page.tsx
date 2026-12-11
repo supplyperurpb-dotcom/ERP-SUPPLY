@@ -59,6 +59,7 @@ export default async function ControlStockCombustiblePage() {
                 <TableHead>Hora</TableHead>
                 <TableHead>Fecha de contabilización</TableHead>
                 <TableHead className="text-right">Medida (cm)</TableHead>
+                <TableHead className="text-right">Stock (Gal)</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -75,6 +76,14 @@ export default async function ControlStockCombustiblePage() {
                   <TableCell>{m.hora}</TableCell>
                   <TableCell>{formatDate(m.fechaContabilizacion)}</TableCell>
                   <TableCell className="text-right">{Number(m.medidaCm).toLocaleString("es-PE")}</TableCell>
+                  <TableCell className="text-right">
+                    {m.stockGalones !== null
+                      ? Number(m.stockGalones).toLocaleString("es-PE", {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })
+                      : "—"}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

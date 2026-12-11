@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { fechaLocalHoy, horaLocalAhora } from "@/lib/utils";
 import { crearMedidaCombustibleAction } from "@/lib/actions/medida-combustible-actions";
 import { SustentosMedidaCombustibleField, type SustentoMedidaCombustible } from "./sustentos-medida-combustible-field";
+import { calcularGalonesPorMedida, medidaMaximaCm, nombreCortoCombustible } from "@/lib/calculo-medida-combustible";
 
 type AlmacenOpcion = { id: string; codigo: string; nombre: string };
 type SkuOpcion = { id: string; codigo: string; descripcion: string };
@@ -24,6 +25,15 @@ export function AgregarMedidaDialog({ almacenes, skus }: { almacenes: AlmacenOpc
   const [fechaContabilizacion, setFechaContabilizacion] = useState(fechaLocalHoy());
   const [medidaCm, setMedidaCm] = useState("");
   const [sustentos, setSustentos] = useState<SustentoMedidaCombustible[]>([]);
+
+  const skuSeleccionado = skus.find((s) => s.id === skuId);
+  const medidaMaxima = skuSeleccionado ? medidaMaximaCm(skuSeleccionado.codigo) : null;
+  const galonesCalculados =
+    skuSeleccionado && medidaCm !== "" ? calcularGalonesPorMedida(skuSeleccionado.codigo, Number(medidaCm)) : null;
+  const stockCalculadoTexto =
+    skuSeleccionado && galonesCalculados !== null
+      ? `${galonesCalculados.toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Gln ${nombreCortoCombustible(skuSeleccionado.codigo)}`
+      : "—";
 
   function limpiarYCerrar() {
     setAlmacenId("");
@@ -122,16 +132,28 @@ export function AgregarMedidaDialog({ almacenes, skus }: { almacenes: AlmacenOpc
             />
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="medidaCm">Medida (cm)</Label>
-            <Input
-              id="medidaCm"
-              type="number"
-              step="0.01"
-              min="0"
-              value={medidaCm}
-              onChange={(e) => setMedidaCm(e.target.value)}
-            />
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="medidaCm">Medida (cm)</Label>
+              <Input
+                id="medidaCm"
+                type="number"
+                step="0.01"
+                min="0"
+                max={medidaMaxima ?? undefined}
+                value={medidaCm}
+                onChange={(e) => setMedidaCm(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="stockGalones">Stock calculado (galones)</Label>
+              <div
+                id="stockGalones"
+                className="flex h-10 items-center rounded-md border border-input bg-primary/10 px-3 text-sm font-semibold text-primary"
+              >
+                {stockCalculadoTexto}
+              </div>
+            </div>
           </div>
 
           <SustentosMedidaCombustibleField value={sustentos} onChange={setSustentos} />

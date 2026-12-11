@@ -492,6 +492,11 @@ model MedidaCombustible {
   hora                 String
   fechaContabilizacion DateTime
   medidaCm             Decimal  @db.Decimal(8, 2)
+  // Stock calculado en galones a partir de medidaCm y la geometría del
+  // tanque del combustible (ver lib/calculo-medida-combustible.ts) —
+  // pedido explícito, 2026-12-11. Nullable porque medidas registradas
+  // antes de este cambio no tienen este cálculo.
+  stockGalones         Decimal? @db.Decimal(12, 2)
   creadoPorId          String?
   createdAt            DateTime @default(now())
 
