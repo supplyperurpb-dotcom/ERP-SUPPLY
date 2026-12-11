@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { FileDown, Pencil } from "lucide-react";
+import { FileDown, Pencil, PackageMinus } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -42,6 +42,12 @@ export default async function ConsumoAlmacenDetallePage({ params }: { params: Pr
                 <FileDown className="mr-2 h-4 w-4" />
                 Descargar PDF
               </a>
+            </Button>
+            <Button asChild>
+              <Link href="/logistica/almacenes/consumos/nuevo">
+                <PackageMinus className="mr-2 h-4 w-4" />
+                Nuevo Consumo
+              </Link>
             </Button>
             <Button variant="outline" size="sm" asChild>
               <Link href={`/logistica/almacenes/consumos/${consumo.id}/editar`}>
