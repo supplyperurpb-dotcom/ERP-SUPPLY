@@ -519,7 +519,7 @@ export function calcularKgPorSemanaYCampo(
 const PROYECCION_CIERRE_SEMANAL: { semana: number; PREMIUM: number; CONVENCIONAL: number }[] = [
   { semana: 48, PREMIUM: 10422.73, CONVENCIONAL: 24319.71 },
   { semana: 49, PREMIUM: 10283.33, CONVENCIONAL: 23994.44 },
-  { semana: 50, PREMIUM: 10566.59, CONVENCIONAL: 24655.37 },
+  { semana: 50, PREMIUM: 4480, CONVENCIONAL: 22198.9394 },
   { semana: 51, PREMIUM: 10847.92, CONVENCIONAL: 25311.81 },
   { semana: 52, PREMIUM: 12748.59, CONVENCIONAL: 29746.72 },
 ];
