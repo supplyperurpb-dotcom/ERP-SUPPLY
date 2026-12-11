@@ -89,8 +89,8 @@ export default async function ControlStockCombustiblePage() {
                 <TableHead>Fecha de contabilización</TableHead>
                 <TableHead className="text-right">Medida (cm)</TableHead>
                 <TableHead className="text-right">Stock Regla (Gln)</TableHead>
-                <TableHead className="text-right">Stock Sistema</TableHead>
-                <TableHead className="text-right">Diferencia (Gal)</TableHead>
+                <TableHead className="text-right">Stock Sistema (Gln)</TableHead>
+                <TableHead className="text-right">Dif (Gln)</TableHead>
                 <TableHead className="text-right">Dif %</TableHead>
                 <TableHead>Registrado por</TableHead>
               </TableRow>
