@@ -4,7 +4,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { EmptyState } from "@/components/shared/empty-state";
 import { Gauge } from "lucide-react";
 import { prisma } from "@/lib/db/prisma";
-import { formatDate, formatDateTime } from "@/lib/utils";
+import { formatDate, formatDateTime, nombreAbreviadoUsuario } from "@/lib/utils";
 import { CODIGOS_COMBUSTIBLE_MEDIBLES } from "@/lib/validations/medida-combustible";
 import { AgregarMedidaDialog } from "./agregar-medida-dialog";
 
@@ -24,6 +24,13 @@ export default async function ControlStockCombustiblePage() {
       include: { almacen: true, sku: true },
     }),
   ]);
+
+  // No hay relación directa a Usuario en el modelo (mismo criterio que
+  // compradorCodigo en Órdenes de Compra) — se resuelve aparte, en un solo
+  // query por los ids distintos.
+  const idsCreadores = [...new Set(medidas.map((m) => m.creadoPorId).filter((id): id is string => !!id))];
+  const creadores = idsCreadores.length > 0 ? await prisma.usuario.findMany({ where: { id: { in: idsCreadores } } }) : [];
+  const creadorPorId = new Map(creadores.map((u) => [u.id, nombreAbreviadoUsuario(u)]));
 
   return (
     <div>
@@ -60,6 +67,7 @@ export default async function ControlStockCombustiblePage() {
                 <TableHead>Fecha de contabilización</TableHead>
                 <TableHead className="text-right">Medida (cm)</TableHead>
                 <TableHead className="text-right">Stock (Gal)</TableHead>
+                <TableHead>Registrado por</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -84,6 +92,7 @@ export default async function ControlStockCombustiblePage() {
                         })
                       : "—"}
                   </TableCell>
+                  <TableCell>{m.creadoPorId ? (creadorPorId.get(m.creadoPorId) ?? "—") : "—"}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

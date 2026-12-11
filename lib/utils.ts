@@ -39,6 +39,16 @@ export function nombreAbreviadoRetirador(r: { nombres: string; apellidoPaterno: 
   return `${primerNombre} ${primerApellido}`.trim();
 }
 
+// Mismo criterio que nombreAbreviadoRetirador, pero para un Usuario del
+// sistema: nombres/apellidos vienen cada uno como un solo campo que puede
+// traer varias palabras (ej. "Juan Carlos" / "Pérez García") — se toma
+// solo la primera de cada uno.
+export function nombreAbreviadoUsuario(u: { nombres: string; apellidos: string }): string {
+  const primerNombre = u.nombres.trim().split(/\s+/)[0] ?? "";
+  const primerApellido = u.apellidos.trim().split(/\s+/)[0] ?? "";
+  return `${primerNombre} ${primerApellido}`.trim();
+}
+
 // Calcula el siguiente número de una serie tipo "IF-0001" a partir del
 // MÁXIMO correlativo ya usado (no de `count()` de filas). Usar `count()+1`
 // para numerar es frágil: si alguna fila se borra (o el conteo no coincide
