@@ -16,6 +16,13 @@ export const medidaCombustibleSchema = z.object({
   skuId: z.string().min(1, "Selecciona el producto"),
   fechaContabilizacion: z.coerce.date({ required_error: "La fecha de contabilización es obligatoria" }),
   medidaCm: z.coerce.number().positive("La medida debe ser mayor a 0"),
+  // Hora de registro ("HH:MM"), capturada y bloqueada en el formulario —
+  // igual que ConsumoAlmacen.horaRetiro. Nunca se recalcula en el servidor:
+  // Vercel corre en UTC, así que horaLocalAhora() ahí daría la hora UTC en
+  // vez de la de Perú (bug real, 2026-12-11: la "Hora" guardada quedaba 5
+  // horas adelantada de "Fecha de registro", que sí se formatea en
+  // America/Lima).
+  hora: z.string().min(1, "La hora es obligatoria"),
   sustentos: z.array(sustentoMedidaCombustibleSchema).default([]),
 });
 

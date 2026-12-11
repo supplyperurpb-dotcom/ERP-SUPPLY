@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db/prisma";
 import { getUsuarioActual } from "@/lib/auth/session";
-import { siguienteNumero, horaLocalAhora } from "@/lib/utils";
+import { siguienteNumero } from "@/lib/utils";
 import { crearUrlSubidaFirmada } from "@/lib/storage";
 import {
   medidaCombustibleSchema,
@@ -42,7 +42,7 @@ export async function crearMedidaCombustibleAction(data: MedidaCombustibleInput)
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
   }
-  const { almacenId, skuId, fechaContabilizacion, medidaCm, sustentos } = parsed.data;
+  const { almacenId, skuId, fechaContabilizacion, medidaCm, hora, sustentos } = parsed.data;
 
   const usuario = await getUsuarioActual();
   if (!usuario) return { error: "Debes iniciar sesión para registrar una medida." };
@@ -76,7 +76,7 @@ export async function crearMedidaCombustibleAction(data: MedidaCombustibleInput)
           numero,
           almacenId,
           skuId,
-          hora: horaLocalAhora(),
+          hora,
           fechaContabilizacion,
           medidaCm,
           stockGalones,

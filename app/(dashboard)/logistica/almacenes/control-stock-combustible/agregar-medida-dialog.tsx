@@ -54,6 +54,7 @@ export function AgregarMedidaDialog({ almacenes, skus }: { almacenes: AlmacenOpc
         skuId,
         fechaContabilizacion: fechaContabilizacion as unknown as Date,
         medidaCm: Number(medidaCm),
+        hora: horaLocalAhora(),
         sustentos,
       });
       if (resultado?.error) {
