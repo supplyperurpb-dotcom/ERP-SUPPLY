@@ -113,7 +113,11 @@ export async function crearSolicitudPedidoAction(data: SolicitudPedidoInput): Pr
       const ponderados = await mapaPrecioPonderadoGlobal(tx);
       for (const item of items) {
         const precioPonderadoOriginal = ponderados.get(item.skuId) ?? null;
-        const precioReferencial = item.precioReferencial ?? precioPonderadoOriginal;
+        // Si el sistema ya tiene un ponderado para este SKU, manda ese
+        // valor siempre -- el campo solo es editable a mano cuando el
+        // sistema no tiene nada (pedido explícito: nunca confiar en lo que
+        // mande el cliente para "pisar" un precio que sí existe).
+        const precioReferencial = precioPonderadoOriginal ?? item.precioReferencial ?? null;
         await tx.solicitudPedidoItem.create({
           data: {
             solicitudPedidoId: solicitud.id,
@@ -242,7 +246,11 @@ export async function editarSolicitudPedidoAction(
             ? Number(existente.precioPonderadoOriginal)
             : null
           : (ponderados.get(item.skuId) ?? null);
-        const precioReferencial = item.precioReferencial ?? precioPonderadoOriginal;
+        // Mismo criterio que al crear: si hay un ponderado del sistema
+        // (el original ya guardado, o el actual para una línea nueva), ese
+        // manda siempre -- el valor del cliente solo se usa cuando no hay
+        // ninguno.
+        const precioReferencial = precioPonderadoOriginal ?? item.precioReferencial ?? null;
         const datosItem = {
           skuId: item.skuId,
           cantidad: item.cantidad,

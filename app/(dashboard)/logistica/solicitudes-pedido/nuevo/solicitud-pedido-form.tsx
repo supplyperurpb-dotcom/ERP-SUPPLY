@@ -50,6 +50,8 @@ type ItemInicial = {
   campo: string;
   /** Valorización referencial (ver SolicitudPedidoItem.precioReferencial) -- nunca se envía a la OC. */
   precioReferencial?: number | null;
+  /** Ponderado del sistema congelado al crear la línea -- si no es null, el precio referencial queda bloqueado (ver editarSolicitudPedidoAction). */
+  precioPonderadoOriginal?: number | null;
 };
 
 function itemVacio(centroCostoInicial: string, campoInicial: string) {
@@ -150,6 +152,17 @@ export function SolicitudPedidoForm({
   });
 
   const { fields, append, remove } = useFieldArray({ control: form.control, name: "items" });
+
+  // Ponderado original YA CONGELADO de cada línea existente (ver
+  // precioPonderadoOriginal en el schema) -- si no es null, el precio
+  // referencial de esa línea queda bloqueado sin importar si el ponderado
+  // GLOBAL vigente (prop precioPonderado) cambió después, porque el server
+  // tampoco lo recalcula (trazabilidad). Una línea nueva (sin id todavía)
+  // no tiene entrada acá, así que se evalúa contra el ponderado vigente.
+  const ponderadoOriginalPorItemId = useMemo(
+    () => new Map(valoresIniciales?.items.filter((i) => i.id).map((i) => [i.id as string, i.precioPonderadoOriginal ?? null])),
+    [valoresIniciales]
+  );
 
   // La fecha estimada de necesidad sale precargada a una semana vista, pero
   // no se puede guardar hasta que el usuario haga clic en el campo y
@@ -473,13 +486,30 @@ export function SolicitudPedidoForm({
                         <Controller
                           control={form.control}
                           name={`items.${index}.precioReferencial`}
-                          render={({ field: precioField }) => (
-                            <NumberInput
-                              value={precioField.value === null || precioField.value === undefined ? "" : String(precioField.value)}
-                              onChange={(v) => precioField.onChange(v === "" ? null : v)}
-                              placeholder="Sin precio ref."
-                            />
-                          )}
+                          render={({ field: precioField }) => {
+                            // Bloqueado en cuanto el sistema tiene un
+                            // ponderado para este SKU (pedido explícito):
+                            // solo se puede escribir a mano cuando no hay
+                            // ninguno registrado. Una línea existente usa su
+                            // propio original ya congelado (no el ponderado
+                            // vigente, que puede haber cambiado desde que se
+                            // creó); una línea nueva usa el vigente.
+                            const originalCongelado = itemIdActual ? ponderadoOriginalPorItemId.get(itemIdActual) : undefined;
+                            const bloqueado =
+                              originalCongelado !== undefined
+                                ? originalCongelado !== null
+                                : precioPonderado[skuIdActual ?? ""] !== undefined;
+                            return (
+                              <NumberInput
+                                value={precioField.value === null || precioField.value === undefined ? "" : String(precioField.value)}
+                                onChange={(v) => precioField.onChange(v === "" ? null : v)}
+                                placeholder="Sin precio ref."
+                                disabled={bloqueado}
+                                title={bloqueado ? "Ya hay un precio ponderado del sistema para este producto: no se puede editar." : undefined}
+                                className={bloqueado ? "cursor-not-allowed bg-muted opacity-70" : undefined}
+                              />
+                            );
+                          }}
                         />
                         {form.formState.errors.items?.[index]?.precioReferencial && (
                           <p className="mt-1 text-xs font-medium text-destructive">

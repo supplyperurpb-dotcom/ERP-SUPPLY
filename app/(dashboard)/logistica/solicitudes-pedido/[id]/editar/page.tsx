@@ -95,6 +95,7 @@ export default async function EditarSolicitudPedidoPage({ params }: { params: Pr
             descripcion: item.descripcion ?? "",
             campo: item.campo ?? "",
             precioReferencial: item.precioReferencial !== null ? Number(item.precioReferencial) : null,
+            precioPonderadoOriginal: item.precioPonderadoOriginal !== null ? Number(item.precioPonderadoOriginal) : null,
           })),
         }}
       />
