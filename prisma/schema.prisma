@@ -985,6 +985,21 @@ model SolicitudPedidoItem {
   motivoCierre      String?
   cerradoPorId      String?
   fechaCierre       DateTime?
+  // Valorización referencial (pedido explícito): puramente informativa,
+  // nunca se traslada a la Orden de Compra. precioPonderadoOriginal es el
+  // ponderado GLOBAL del sistema (ver mapaPrecioPonderadoGlobal en
+  // lib/stock-almacen.ts, siempre en USD) tal como estaba al momento de
+  // crear la línea -- se congela ahí: una edición posterior de la
+  // solicitud NUNCA lo recalcula, aunque el ponderado real haya cambiado
+  // desde entonces (trazabilidad). precioReferencial es el precio
+  // efectivamente usado para valorizar (= el original, o el que el
+  // usuario haya editado a mano); null en ambos si el SKU no tiene
+  // ponderado y el usuario no ingresó uno manualmente. valorizadoReferencial
+  // = cantidad * precioReferencial, guardado (no recalculado al leer) por
+  // la misma razón de trazabilidad.
+  precioPonderadoOriginal Decimal? @db.Decimal(14, 4)
+  precioReferencial       Decimal? @db.Decimal(14, 4)
+  valorizadoReferencial   Decimal? @db.Decimal(14, 2)
 
   solicitudPedido  SolicitudPedido   @relation(fields: [solicitudPedidoId], references: [id], onDelete: Cascade)
   sku              Sku               @relation(fields: [skuId], references: [id])

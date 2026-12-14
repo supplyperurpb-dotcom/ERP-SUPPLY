@@ -12,6 +12,7 @@ import {
   type GerenciaSolpedCodigo,
 } from "@/lib/constants/compras";
 import { esComprador, obtenerAprobadoresArea, puedeAprobarSolicitud } from "@/lib/compras";
+import { mapaPrecioPonderadoGlobal } from "@/lib/stock-almacen";
 import {
   solicitudPedidoSchema,
   aprobadoresAreaSchema,
@@ -106,7 +107,13 @@ export async function crearSolicitudPedidoAction(data: SolicitudPedidoInput): Pr
         },
       });
 
+      // Ponderado GLOBAL del sistema (ver mapaPrecioPonderadoGlobal), nunca
+      // confiado del cliente -- se recalcula siempre server-side para que
+      // no se pueda falsificar el "original" de la trazabilidad.
+      const ponderados = await mapaPrecioPonderadoGlobal(tx);
       for (const item of items) {
+        const precioPonderadoOriginal = ponderados.get(item.skuId) ?? null;
+        const precioReferencial = item.precioReferencial ?? precioPonderadoOriginal;
         await tx.solicitudPedidoItem.create({
           data: {
             solicitudPedidoId: solicitud.id,
@@ -116,6 +123,9 @@ export async function crearSolicitudPedidoAction(data: SolicitudPedidoInput): Pr
             centroCosto: item.centroCosto,
             descripcion: item.descripcion || null,
             campo: item.campo || null,
+            precioPonderadoOriginal,
+            precioReferencial,
+            valorizadoReferencial: precioReferencial !== null ? item.cantidad * precioReferencial : null,
           },
         });
       }
@@ -218,8 +228,21 @@ export async function editarSolicitudPedidoAction(
         },
       });
 
-      const idsExistentes = new Set(solicitud.items.map((item) => item.id));
+      const itemExistentePorId = new Map(solicitud.items.map((item) => [item.id, item]));
+      // Ponderado GLOBAL actual: solo se usa para líneas NUEVAS agregadas en
+      // esta edición. Una línea que ya existía conserva su
+      // precioPonderadoOriginal guardado -- no se recalcula, ni siquiera si
+      // el ponderado real del sistema cambió desde que se creó (pedido
+      // explícito: trazabilidad, no recalcular solicitudes históricas).
+      const ponderados = await mapaPrecioPonderadoGlobal(tx);
       for (const item of items) {
+        const existente = item.id ? itemExistentePorId.get(item.id) : undefined;
+        const precioPonderadoOriginal = existente
+          ? existente.precioPonderadoOriginal !== null
+            ? Number(existente.precioPonderadoOriginal)
+            : null
+          : (ponderados.get(item.skuId) ?? null);
+        const precioReferencial = item.precioReferencial ?? precioPonderadoOriginal;
         const datosItem = {
           skuId: item.skuId,
           cantidad: item.cantidad,
@@ -228,9 +251,12 @@ export async function editarSolicitudPedidoAction(
           descripcion: item.descripcion || null,
           campo: item.campo || null,
           estado: "PENDIENTE" as const,
+          precioPonderadoOriginal,
+          precioReferencial,
+          valorizadoReferencial: precioReferencial !== null ? item.cantidad * precioReferencial : null,
         };
-        if (item.id && idsExistentes.has(item.id)) {
-          await tx.solicitudPedidoItem.update({ where: { id: item.id }, data: datosItem });
+        if (existente) {
+          await tx.solicitudPedidoItem.update({ where: { id: existente.id }, data: datosItem });
         } else {
           await tx.solicitudPedidoItem.create({ data: { solicitudPedidoId: id, ...datosItem } });
         }

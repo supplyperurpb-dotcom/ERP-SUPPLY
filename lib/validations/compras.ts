@@ -57,6 +57,11 @@ const itemSolicitudPedidoSchema = z.object({
   // Orden de Compra/Servicio debe traer el campo definido, igual que
   // centroCosto.
   campo: z.string().trim().min(1, "Selecciona el campo"),
+  // Valorización referencial (pedido explícito): puramente informativo,
+  // nunca se traslada a la Orden de Compra (ver precioReferencial en
+  // SolicitudPedidoItem). Vacío/undefined = "sin precio referencial",
+  // nunca se interpreta como 0.
+  precioReferencial: z.coerce.number().positive("El precio no puede ser negativo ni cero").optional().nullable(),
 });
 
 export const solicitudPedidoSchema = z

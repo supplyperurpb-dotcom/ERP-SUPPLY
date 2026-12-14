@@ -54,6 +54,10 @@ const ESTADO_ITEM_VARIANT: Record<string, "success" | "destructive" | "secondary
   RECHAZADO: "destructive",
 };
 
+function formatUsd(n: number): string {
+  return `US$ ${n.toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
 function nombreArea(valor: string) {
   return GERENCIAS_SOLPED.find((a) => a.valor === valor)?.nombre ?? valor;
 }
@@ -310,6 +314,8 @@ export default async function SolicitudPedidoDetallePage({ params }: { params: P
                   <TableHead className="text-right">Pendiente</TableHead>
                   <TableHead>Centro de costo</TableHead>
                   <TableHead>Campo</TableHead>
+                  <TableHead className="text-right">Precio referencial</TableHead>
+                  <TableHead className="text-right">Valorizado</TableHead>
                   <TableHead>Orden de Compra</TableHead>
                   <TableHead>Decisión</TableHead>
                   <TableHead>Posición</TableHead>
@@ -345,6 +351,16 @@ export default async function SolicitudPedidoDetallePage({ params }: { params: P
                       </TableCell>
                       <TableCell>{nombreArea(item.centroCosto)}</TableCell>
                       <TableCell>{item.campo || "—"}</TableCell>
+                      <TableCell className="text-right">
+                        {item.precioReferencial !== null ? (
+                          formatUsd(Number(item.precioReferencial))
+                        ) : (
+                          <span className="text-muted-foreground">Sin precio referencial</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right font-medium">
+                        {item.valorizadoReferencial !== null ? formatUsd(Number(item.valorizadoReferencial)) : "—"}
+                      </TableCell>
                       <TableCell>
                         {ocsActivas.length === 0 ? (
                           <span className="text-muted-foreground">—</span>
@@ -389,6 +405,33 @@ export default async function SolicitudPedidoDetallePage({ params }: { params: P
               </TableBody>
             </Table>
           </div>
+          {(() => {
+            const conPrecio = solicitud.items.filter((item) => item.precioReferencial !== null);
+            const sinPrecio = solicitud.items.length - conPrecio.length;
+            const valorizadoTotal = conPrecio.reduce((acc, item) => acc + Number(item.valorizadoReferencial ?? 0), 0);
+            return (
+              <div className="mt-4 rounded-md border bg-muted/40 p-4 text-sm">
+                <p className="mb-2 font-medium">Resumen de solicitud</p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <p>
+                    Productos solicitados: <span className="font-medium">{solicitud.items.length}</span>
+                  </p>
+                  <p>
+                    Con precio referencial: <span className="font-medium">{conPrecio.length}</span>
+                  </p>
+                  <p>
+                    Sin precio referencial: <span className="font-medium">{sinPrecio}</span>
+                  </p>
+                  <p>
+                    Valorizado referencial: <span className="font-medium">{formatUsd(valorizadoTotal)}</span>
+                  </p>
+                </div>
+                <p className="mt-3 text-xs font-semibold tracking-wide text-amber-700">
+                  VALORIZACIÓN REFERENCIAL — NO REPRESENTA EL VALOR DE COMPRA
+                </p>
+              </div>
+            );
+          })()}
         </CardContent>
       </Card>
     </div>

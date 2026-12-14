@@ -48,6 +48,8 @@ type ItemInicial = {
   centroCosto: string;
   descripcion: string;
   campo: string;
+  /** Valorización referencial (ver SolicitudPedidoItem.precioReferencial) -- nunca se envía a la OC. */
+  precioReferencial?: number | null;
 };
 
 function itemVacio(centroCostoInicial: string, campoInicial: string) {
@@ -58,7 +60,12 @@ function itemVacio(centroCostoInicial: string, campoInicial: string) {
     centroCosto: centroCostoInicial,
     descripcion: "",
     campo: campoInicial,
+    precioReferencial: undefined as number | null | undefined,
   };
+}
+
+function formatUsd(n: number): string {
+  return `US$ ${n.toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 export function SolicitudPedidoForm({
@@ -69,6 +76,7 @@ export function SolicitudPedidoForm({
   areaEditable = true,
   centrosCosto,
   camposCostos,
+  precioPonderado,
   // Modo edición: solicitudId + valoresIniciales precargan el formulario y
   // el submit llama a editarSolicitudPedidoAction en vez de crear una
   // nueva. itemsNoEliminables son líneas con historial de OC/OS (aunque
@@ -88,6 +96,8 @@ export function SolicitudPedidoForm({
   areaEditable?: boolean;
   centrosCosto: string[];
   camposCostos: CampoCostos[];
+  /** Ponderado GLOBAL (USD) por skuId, ver mapaPrecioPonderadoGlobal en lib/stock-almacen.ts -- solo referencial. */
+  precioPonderado: Record<string, number>;
   solicitudId?: string;
   valoresIniciales?: {
     fecha: string;
@@ -388,6 +398,8 @@ export function SolicitudPedidoForm({
                   )}
                   <TableHead className="w-28">Cantidad</TableHead>
                   <TableHead className="w-20">U.M.</TableHead>
+                  <TableHead className="w-32">Precio ponderado (ref.)</TableHead>
+                  <TableHead className="w-32">Valorizado (ref.)</TableHead>
                   <TableHead className="w-44">Centro de costo</TableHead>
                   <TableHead className="w-40">Campo</TableHead>
                   <TableHead className="w-10" />
@@ -415,6 +427,7 @@ export function SolicitudPedidoForm({
                               onSelect={(sku) => {
                                 selectField.onChange(sku.id);
                                 form.setValue(`items.${index}.unidadMedida`, sku.unidadMedida);
+                                form.setValue(`items.${index}.precioReferencial`, precioPonderado[sku.id] ?? undefined);
                               }}
                             />
                           )}
@@ -455,6 +468,35 @@ export function SolicitudPedidoForm({
                       </TableCell>
                       <TableCell className="align-top">
                         <Input disabled {...form.register(`items.${index}.unidadMedida`)} />
+                      </TableCell>
+                      <TableCell className="align-top">
+                        <Controller
+                          control={form.control}
+                          name={`items.${index}.precioReferencial`}
+                          render={({ field: precioField }) => (
+                            <NumberInput
+                              value={precioField.value === null || precioField.value === undefined ? "" : String(precioField.value)}
+                              onChange={(v) => precioField.onChange(v === "" ? null : v)}
+                              placeholder="Sin precio ref."
+                            />
+                          )}
+                        />
+                        {form.formState.errors.items?.[index]?.precioReferencial && (
+                          <p className="mt-1 text-xs font-medium text-destructive">
+                            {form.formState.errors.items[index]?.precioReferencial?.message}
+                          </p>
+                        )}
+                      </TableCell>
+                      <TableCell className="align-top pt-2 text-sm">
+                        {(() => {
+                          const precio = form.watch(`items.${index}.precioReferencial`);
+                          const cantidad = form.watch(`items.${index}.cantidad`);
+                          if (precio === null || precio === undefined || precio === ("" as unknown)) {
+                            return <span className="text-muted-foreground">Sin precio referencial</span>;
+                          }
+                          const valorizado = (Number(cantidad) || 0) * Number(precio);
+                          return formatUsd(valorizado);
+                        })()}
                       </TableCell>
                       <TableCell className="align-top">
                         <Controller
@@ -507,6 +549,36 @@ export function SolicitudPedidoForm({
               </TableBody>
             </Table>
           </div>
+          {(() => {
+            const itemsActuales = form.watch("items") ?? [];
+            const conPrecio = itemsActuales.filter(
+              (i) => i.precioReferencial !== null && i.precioReferencial !== undefined && i.precioReferencial !== ("" as unknown)
+            );
+            const sinPrecio = itemsActuales.length - conPrecio.length;
+            const valorizadoTotal = conPrecio.reduce((acc, i) => acc + (Number(i.cantidad) || 0) * Number(i.precioReferencial), 0);
+            return (
+              <div className="rounded-md border bg-muted/40 p-4 text-sm">
+                <p className="mb-2 font-medium">Resumen de solicitud</p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <p>
+                    Productos solicitados: <span className="font-medium">{itemsActuales.length}</span>
+                  </p>
+                  <p>
+                    Con precio referencial: <span className="font-medium">{conPrecio.length}</span>
+                  </p>
+                  <p>
+                    Sin precio referencial: <span className="font-medium">{sinPrecio}</span>
+                  </p>
+                  <p>
+                    Valorizado referencial: <span className="font-medium">{formatUsd(valorizadoTotal)}</span>
+                  </p>
+                </div>
+                <p className="mt-3 text-xs font-semibold tracking-wide text-amber-700">
+                  VALORIZACIÓN REFERENCIAL — NO REPRESENTA EL VALOR DE COMPRA
+                </p>
+              </div>
+            );
+          })()}
         </CardContent>
       </Card>
 

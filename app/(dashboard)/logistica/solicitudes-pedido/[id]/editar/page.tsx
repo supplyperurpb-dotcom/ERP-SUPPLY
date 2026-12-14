@@ -3,6 +3,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { prisma } from "@/lib/db/prisma";
 import { getUsuarioActual } from "@/lib/auth/session";
 import { obtenerValoresActivos, obtenerCamposCostosAgrupados } from "@/lib/listas";
+import { mapaPrecioPonderadoGlobal } from "@/lib/stock-almacen";
 import { fechaInputValue } from "@/lib/utils";
 import { NOMBRE_SOLICITUD, type CategoriaCompraCodigo, type GerenciaSolpedCodigo, type AreaSolpedCodigo } from "@/lib/constants/compras";
 import { SolicitudPedidoForm } from "../../nuevo/solicitud-pedido-form";
@@ -36,14 +37,16 @@ export default async function EditarSolicitudPedidoPage({ params }: { params: Pr
   const categoria = solicitud.categoria as CategoriaCompraCodigo;
   const areaEditable = !usuario.area || usuario.area === "SUPPLY_CHAIN" || usuario.roles.includes("ADMIN");
 
-  const [skus, centrosCosto, camposCostos] = await Promise.all([
+  const [skus, centrosCosto, camposCostos, ponderados] = await Promise.all([
     prisma.sku.findMany({
       where: { activo: true, categoria: categoria === "SERVICIO" ? "Servicios" : { not: "Servicios" } },
       orderBy: { codigo: "asc" },
     }),
     obtenerValoresActivos("CENTRO_COSTO"),
     obtenerCamposCostosAgrupados(),
+    mapaPrecioPonderadoGlobal(),
   ]);
+  const precioPonderado = Object.fromEntries(ponderados);
   const skusOpciones = skus.map((s) => ({
     id: s.id,
     codigo: s.codigo,
@@ -73,6 +76,7 @@ export default async function EditarSolicitudPedidoPage({ params }: { params: Pr
         areaEditable={areaEditable}
         centrosCosto={centrosCosto}
         camposCostos={camposCostos}
+        precioPonderado={precioPonderado}
         solicitudId={solicitud.id}
         itemsNoEliminables={itemsNoEliminables}
         advertenciaReinicioAprobacion={solicitud.estado === "APROBADO"}
@@ -90,6 +94,7 @@ export default async function EditarSolicitudPedidoPage({ params }: { params: Pr
             centroCosto: item.centroCosto,
             descripcion: item.descripcion ?? "",
             campo: item.campo ?? "",
+            precioReferencial: item.precioReferencial !== null ? Number(item.precioReferencial) : null,
           })),
         }}
       />

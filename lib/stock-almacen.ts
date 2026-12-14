@@ -218,6 +218,40 @@ export async function precioUnitarioPonderado(almacenId: string, skuId: string, 
   return mapa.get(skuId)?.precioUnitarioPonderado ?? null;
 }
 
+// Ponderado GLOBAL por SKU, sumando cantidad y valor de TODOS los
+// almacenes activos — usado solo por la valorización referencial de
+// Solicitud de Pedido (ver precioPonderadoOriginal en
+// SolicitudPedidoItem), que no se ata a un almacén puntual como sí lo
+// hace Traslado/Consumo/Devolución. A diferencia de calcularStockTotal
+// (que solo suma cantidades y se queda con el primer precio que
+// encuentra), acá se reconstruye el valor neto de cada almacén
+// (precioUnitarioPonderado * cantidad) antes de sumar, para volver a
+// ponderar el precio de verdad entre todos los almacenes.
+export async function mapaPrecioPonderadoGlobal(db: Db = prisma): Promise<Map<string, number>> {
+  const almacenes = await db.almacen.findMany({ where: { activo: true }, select: { id: true } });
+  const costosPorAlmacen = await Promise.all(almacenes.map((a) => mapaCostosAlmacen(a.id, db)));
+
+  const cantidadPorSku = new Map<string, number>();
+  const valorPorSku = new Map<string, number>();
+  for (const costos of costosPorAlmacen) {
+    for (const [skuId, costo] of costos) {
+      cantidadPorSku.set(skuId, (cantidadPorSku.get(skuId) ?? 0) + costo.cantidad);
+      if (costo.precioUnitarioPonderado !== null) {
+        valorPorSku.set(skuId, (valorPorSku.get(skuId) ?? 0) + costo.precioUnitarioPonderado * costo.cantidad);
+      }
+    }
+  }
+
+  const mapa = new Map<string, number>();
+  for (const [skuId, cantidad] of cantidadPorSku) {
+    if (cantidad <= 0) continue;
+    const valor = valorPorSku.get(skuId);
+    if (valor === undefined) continue;
+    mapa.set(skuId, valor / cantidad);
+  }
+  return mapa;
+}
+
 // Costo ponderado + cantidad tal como eran en `fecha` (ver el comentario de
 // mapaCostosAlmacen) — usado para COSTEAR traslados, consumos y
 // devoluciones con el ponderado del día de la operación, nunca el de hoy.
