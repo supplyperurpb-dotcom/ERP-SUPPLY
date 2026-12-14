@@ -65,7 +65,28 @@ export async function obtenerEntregasProgramadas(filtros: FiltrosProgramaEntrega
     take: 500,
   });
 
-  return entregas.map((entrega) => {
+  // Un ítem ya recibido por completo en almacén (o cerrado a mano, ver
+  // OrdenCompraItem.cerrado) deja de estar pendiente de entrega — pedido
+  // explícito: sus entregas no deben seguir apareciendo en el Programa.
+  // Mismo criterio que cantidadPendienteIngresoOC en lib/stock-almacen.ts.
+  const itemIds = [...new Set(entregas.map((e) => e.ordenCompraItemId))];
+  const recibidoPorItem = itemIds.length
+    ? await prisma.ingresoAlmacenItem.groupBy({
+        by: ["ordenCompraItemId"],
+        where: { ordenCompraItemId: { in: itemIds } },
+        _sum: { cantidad: true },
+      })
+    : [];
+  const recibidoMap = new Map(recibidoPorItem.map((r) => [r.ordenCompraItemId as string, Number(r._sum.cantidad ?? 0)]));
+
+  const entregasPendientes = entregas.filter((entrega) => {
+    const item = entrega.ordenCompraItem;
+    if (item.cerrado) return false;
+    const recibido = recibidoMap.get(item.id) ?? 0;
+    return recibido < Number(item.cantidad);
+  });
+
+  return entregasPendientes.map((entrega) => {
     const item = entrega.ordenCompraItem;
     const orden = item.ordenCompra;
     const cantidad = Number(entrega.cantidad);
