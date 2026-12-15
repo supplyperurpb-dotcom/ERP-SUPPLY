@@ -158,16 +158,8 @@ export type FiltrosEstatusSolpeds = {
   fechaHasta?: string;
   numeroSolped?: string;
   tipo?: "COMPRA" | "SERVICIO";
-  areaDetalle?: string;
-  solicitante?: string;
-  estadoAprobacion?: EstadoAprobacionSolped;
-  estadoCompra?: EstadoCompraSolped;
-  estadoAtencion?: EstadoAtencionSolped;
   producto?: string;
   numeroOC?: string;
-  proveedor?: string;
-  /** Búsqueda general: código, descripción o N° de SOLPED. */
-  busqueda?: string;
 };
 
 export async function obtenerEstatusSolpeds(
@@ -180,7 +172,6 @@ export async function obtenerEstatusSolpeds(
     ...(rango ? { fecha: rango } : {}),
     ...(filtros.numeroSolped ? { numero: { contains: filtros.numeroSolped, mode: "insensitive" } } : {}),
     ...(filtros.tipo ? { categoria: filtros.tipo } : {}),
-    ...(filtros.areaDetalle ? { areaDetalle: filtros.areaDetalle } : {}),
   };
 
   const itemWhere: Prisma.SolicitudPedidoItemWhereInput = filtros.producto
@@ -374,33 +365,10 @@ export async function obtenerEstatusSolpeds(
 
       const usuarioGeneradorNombre = nombreDe(solicitud.creadoPorId);
 
-      // Filtros que dependen de datos ya resueltos/calculados en esta
-      // fila (estados derivados, nombres de usuario, lista de OC) -- se
-      // evalúan acá, igual criterio que el filtro por OC/proveedor en
-      // lib/trazabilidad.ts.
-      if (filtros.estadoAprobacion && estadoAprobacion !== filtros.estadoAprobacion) continue;
-      if (filtros.estadoCompra && estadoCompra !== filtros.estadoCompra) continue;
-      if (filtros.estadoAtencion && estadoAtencion !== filtros.estadoAtencion) continue;
+      // Filtro por N° de OC: depende de la lista de OC ya armada, igual
+      // criterio que el filtro por OC/proveedor en lib/trazabilidad.ts.
       if (filtros.numeroOC && !ordenesTodas.some((o) => o.ocNumero.toLowerCase().includes(filtros.numeroOC!.toLowerCase()))) {
         continue;
-      }
-      if (
-        filtros.proveedor &&
-        !ordenesTodas.some((o) => o.proveedorNombre.toLowerCase().includes(filtros.proveedor!.toLowerCase()))
-      ) {
-        continue;
-      }
-      if (filtros.solicitante && !(usuarioGeneradorNombre ?? "").toLowerCase().includes(filtros.solicitante.toLowerCase())) {
-        continue;
-      }
-      if (filtros.busqueda) {
-        const q = filtros.busqueda.toLowerCase();
-        const descripcion = item.descripcion || item.sku.descripcion;
-        const coincide =
-          item.sku.codigo.toLowerCase().includes(q) ||
-          descripcion.toLowerCase().includes(q) ||
-          solicitud.numero.toLowerCase().includes(q);
-        if (!coincide) continue;
       }
 
       filas.push({

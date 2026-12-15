@@ -1,12 +1,6 @@
 import { PageHeader } from "@/components/shared/page-header";
 import { PaginationControls, calcularPagina, REGISTROS_POR_PAGINA } from "@/components/shared/pagination-controls";
-import {
-  obtenerEstatusSolpeds,
-  type EstadoAprobacionSolped,
-  type EstadoAtencionSolped,
-  type EstadoCompraSolped,
-  type FiltrosEstatusSolpeds,
-} from "@/lib/estatus-solpeds";
+import { obtenerEstatusSolpeds, type FiltrosEstatusSolpeds } from "@/lib/estatus-solpeds";
 import { FiltrosEstatusSolpedsBar } from "./filtros-estatus-solpeds";
 import { TablaEstatusSolpeds } from "./tabla-estatus-solpeds";
 
@@ -22,15 +16,8 @@ export default async function EstatusSolpedsPage({
     fechaHasta: sp.fechaHasta,
     numeroSolped: sp.numeroSolped,
     tipo: sp.tipo as FiltrosEstatusSolpeds["tipo"],
-    areaDetalle: sp.areaDetalle,
-    solicitante: sp.solicitante,
-    estadoAprobacion: sp.estadoAprobacion as EstadoAprobacionSolped | undefined,
-    estadoCompra: sp.estadoCompra as EstadoCompraSolped | undefined,
-    estadoAtencion: sp.estadoAtencion as EstadoAtencionSolped | undefined,
     producto: sp.producto,
     numeroOC: sp.numeroOC,
-    proveedor: sp.proveedor,
-    busqueda: sp.busqueda,
   };
 
   const { filas } = await obtenerEstatusSolpeds(filtros);

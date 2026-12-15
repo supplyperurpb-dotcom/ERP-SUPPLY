@@ -6,9 +6,6 @@ import {
   ESTADO_ATENCION_SOLPED_LABEL,
   ESTADO_COMPRA_LABEL,
   ESTADO_GENERAL_LABEL,
-  type EstadoAprobacionSolped,
-  type EstadoAtencionSolped,
-  type EstadoCompraSolped,
 } from "@/lib/estatus-solpeds";
 import { fechaLocalHoy, formatDate } from "@/lib/utils";
 
@@ -24,15 +21,8 @@ export async function GET(request: Request) {
     fechaHasta: searchParams.get("fechaHasta") ?? undefined,
     numeroSolped: searchParams.get("numeroSolped") ?? undefined,
     tipo: (searchParams.get("tipo") as "COMPRA" | "SERVICIO" | null) ?? undefined,
-    areaDetalle: searchParams.get("areaDetalle") ?? undefined,
-    solicitante: searchParams.get("solicitante") ?? undefined,
-    estadoAprobacion: (searchParams.get("estadoAprobacion") as EstadoAprobacionSolped | null) ?? undefined,
-    estadoCompra: (searchParams.get("estadoCompra") as EstadoCompraSolped | null) ?? undefined,
-    estadoAtencion: (searchParams.get("estadoAtencion") as EstadoAtencionSolped | null) ?? undefined,
     producto: searchParams.get("producto") ?? undefined,
     numeroOC: searchParams.get("numeroOC") ?? undefined,
-    proveedor: searchParams.get("proveedor") ?? undefined,
-    busqueda: searchParams.get("busqueda") ?? undefined,
   });
 
   const filasResumen = filas.map((f) => ({

@@ -8,21 +8,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FiltroRangoFecha } from "@/components/shared/filtro-rango-fecha";
-import { CATEGORIAS_COMPRA, AREAS_SOLPED } from "@/lib/constants/compras";
-import {
-  ESTADO_APROBACION_LABEL,
-  ESTADO_COMPRA_LABEL,
-  ESTADO_ATENCION_SOLPED_LABEL,
-  type EstadoAprobacionSolped,
-  type EstadoCompraSolped,
-  type EstadoAtencionSolped,
-  type FiltrosEstatusSolpeds,
-} from "@/lib/estatus-solpeds";
+import { CATEGORIAS_COMPRA } from "@/lib/constants/compras";
+import type { FiltrosEstatusSolpeds } from "@/lib/estatus-solpeds";
 
 // Mismo patrón que FiltrosTrazabilidadBar (app/(dashboard)/logistica/
 // reportes-trazabilidad/filtros-trazabilidad.tsx): arma la URL a mano y
 // navega en vez de un <form> GET nativo, porque los Select de shadcn no
-// funcionan dentro de un form GET plano.
+// funcionan dentro de un form GET plano. Pedido explícito: solo estos 5
+// filtros (fecha, N° SOLPED, N° OC, producto, tipo) -- nada más.
 export function FiltrosEstatusSolpedsBar({ valores }: { valores: FiltrosEstatusSolpeds }) {
   const router = useRouter();
   const [form, setForm] = useState<FiltrosEstatusSolpeds>(valores);
@@ -59,15 +52,6 @@ export function FiltrosEstatusSolpedsBar({ valores }: { valores: FiltrosEstatusS
           />
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor="producto">Producto o servicio</Label>
-          <Input
-            id="producto"
-            placeholder="Código o descripción"
-            value={form.producto ?? ""}
-            onChange={(e) => actualizar("producto", e.target.value)}
-          />
-        </div>
-        <div className="grid gap-1.5">
           <Label htmlFor="numeroOC">N.º de OC/OS</Label>
           <Input
             id="numeroOC"
@@ -77,22 +61,12 @@ export function FiltrosEstatusSolpedsBar({ valores }: { valores: FiltrosEstatusS
           />
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor="proveedor">Proveedor</Label>
+          <Label htmlFor="producto">Código o nombre del producto</Label>
           <Input
-            id="proveedor"
-            placeholder="Razón social"
-            value={form.proveedor ?? ""}
-            onChange={(e) => actualizar("proveedor", e.target.value)}
-          />
-        </div>
-
-        <div className="grid gap-1.5">
-          <Label htmlFor="solicitante">Solicitante</Label>
-          <Input
-            id="solicitante"
-            placeholder="Usuario que generó la SOLPED"
-            value={form.solicitante ?? ""}
-            onChange={(e) => actualizar("solicitante", e.target.value)}
+            id="producto"
+            placeholder="Código o descripción"
+            value={form.producto ?? ""}
+            onChange={(e) => actualizar("producto", e.target.value)}
           />
         </div>
         <div className="grid gap-1.5">
@@ -110,82 +84,7 @@ export function FiltrosEstatusSolpedsBar({ valores }: { valores: FiltrosEstatusS
             </SelectContent>
           </Select>
         </div>
-        <div className="grid gap-1.5">
-          <Label>Área</Label>
-          <Select value={form.areaDetalle ?? ""} onValueChange={(v) => actualizar("areaDetalle", v)}>
-            <SelectTrigger>
-              <SelectValue placeholder="Todas" />
-            </SelectTrigger>
-            <SelectContent>
-              {AREAS_SOLPED.map((a) => (
-                <SelectItem key={a.valor} value={a.valor}>
-                  {a.nombre}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="busqueda">Búsqueda general</Label>
-          <Input
-            id="busqueda"
-            placeholder="Código, descripción o N.º SOLPED"
-            value={form.busqueda ?? ""}
-            onChange={(e) => actualizar("busqueda", e.target.value)}
-          />
-        </div>
 
-        <div className="grid gap-1.5">
-          <Label>Estado de aprobación</Label>
-          <Select
-            value={form.estadoAprobacion ?? ""}
-            onValueChange={(v) => actualizar("estadoAprobacion", v as EstadoAprobacionSolped)}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Todos" />
-            </SelectTrigger>
-            <SelectContent>
-              {(Object.keys(ESTADO_APROBACION_LABEL) as EstadoAprobacionSolped[]).map((e) => (
-                <SelectItem key={e} value={e}>
-                  {ESTADO_APROBACION_LABEL[e]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="grid gap-1.5">
-          <Label>Estado de compra</Label>
-          <Select value={form.estadoCompra ?? ""} onValueChange={(v) => actualizar("estadoCompra", v as EstadoCompraSolped)}>
-            <SelectTrigger>
-              <SelectValue placeholder="Todos" />
-            </SelectTrigger>
-            <SelectContent>
-              {(Object.keys(ESTADO_COMPRA_LABEL) as EstadoCompraSolped[]).map((e) => (
-                <SelectItem key={e} value={e}>
-                  {ESTADO_COMPRA_LABEL[e]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="grid gap-1.5">
-          <Label>Estado de atención</Label>
-          <Select
-            value={form.estadoAtencion ?? ""}
-            onValueChange={(v) => actualizar("estadoAtencion", v as EstadoAtencionSolped)}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Todos" />
-            </SelectTrigger>
-            <SelectContent>
-              {(Object.keys(ESTADO_ATENCION_SOLPED_LABEL) as EstadoAtencionSolped[]).map((e) => (
-                <SelectItem key={e} value={e}>
-                  {ESTADO_ATENCION_SOLPED_LABEL[e]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
         <FiltroRangoFecha
           desde={form.fechaDesde ?? ""}
           hasta={form.fechaHasta ?? ""}
