@@ -42,20 +42,15 @@ export default async function SepararTarjaPage({ params }: { params: Promise<{ i
     );
   }
 
-  const [tiposBandejaDb, tiposPalletDb, palletsAbiertosDb] = await Promise.all([
+  const [tiposBandejaDb, tiposPalletDb] = await Promise.all([
     prisma.tipoBandeja.findMany({ where: { activo: true }, orderBy: { nombre: "asc" } }),
     prisma.tipoPallet.findMany({ where: { activo: true }, orderBy: { nombre: "asc" } }),
-    prisma.palletIndustrial.findMany({
-      where: { estado: "ABIERTO", origen: { in: ["DESCARTE_PLANTA", "SEPARACION"] }, id: { not: id } },
-      orderBy: { numero: "asc" },
-    }),
   ]);
 
   // Se mapea explícitamente a objetos planos: el campo Decimal de Prisma no
   // se puede pasar tal cual a un Client Component (ver lib/utils.ts).
   const tiposBandeja = tiposBandejaDb.map((t) => ({ id: t.id, nombre: t.nombre, pesoTaraKg: t.pesoTaraKg.toString() }));
   const tiposPallet = tiposPalletDb.map((t) => ({ id: t.id, nombre: t.nombre, pesoTaraKg: t.pesoTaraKg.toString() }));
-  const palletsAbiertos = palletsAbiertosDb.map((p) => ({ id: p.id, numero: p.numero, cantidadBandejas: p.cantidadBandejas }));
 
   const variedadOrigen = pallet.lineas[0]?.variedad ?? pallet.lineasSeparacion[0]?.variedad ?? pallet.lineasFruta[0]?.variedad ?? "";
   const tipoProductoOrigen =
@@ -93,7 +88,6 @@ export default async function SepararTarjaPage({ params }: { params: Promise<{ i
         }}
         tiposBandeja={tiposBandeja}
         tiposPallet={tiposPallet}
-        palletsAbiertos={palletsAbiertos}
       />
     </div>
   );

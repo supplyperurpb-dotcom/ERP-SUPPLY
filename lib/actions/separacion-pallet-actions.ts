@@ -37,15 +37,12 @@ type LineaCalculada = {
   pesoBrutoTotalKg: number;
   pesoTaraTotalKg: number;
   pesoNetoKg: number;
-  pesoNetoGrKg: number | null;
   palletAsignado: string;
 };
 
 // Tolerancia solo para errores de coma flotante (ver fórmula en
-// lib/pallets-industrial.ts) — nunca una tolerancia real de negocio: el
-// pedido explícito es que el peso neto distribuido sea EXACTO al original,
-// redondeado a 3 decimales (misma precisión que la base, ver
-// SeparacionPalletLinea.pesoNetoKg en prisma/schema.prisma).
+// lib/pallets-industrial.ts), redondeado a 3 decimales (misma precisión
+// que la base, ver SeparacionPalletLinea.pesoNetoKg en prisma/schema.prisma).
 const EPSILON_KG = 0.0005;
 
 function datosLineaSeparacion(linea: LineaCalculada, separacionId: string, palletId: string) {
@@ -61,7 +58,10 @@ function datosLineaSeparacion(linea: LineaCalculada, separacionId: string, palle
     pesoBrutoTotalKg: linea.pesoBrutoTotalKg,
     pesoTaraTotalKg: linea.pesoTaraTotalKg,
     pesoNetoKg: linea.pesoNetoKg,
-    pesoNetoGrKg: linea.pesoNetoGrKg,
+    // Ya no se pide en este formulario (pedido explícito, 2026-12-15) --
+    // Ingreso Industrial sigue teniendo su propio campo, sin relación con
+    // este.
+    pesoNetoGrKg: null,
   };
 }
 
@@ -118,21 +118,19 @@ export async function separarPalletIndustrialAction(
         pesoBrutoTotalKg: linea.pesoBrutoTotalKg,
         pesoTaraTotalKg,
         pesoNetoKg,
-        pesoNetoGrKg: linea.pesoNetoGrKg ? linea.pesoNetoGrKg : null,
         palletAsignado: linea.palletAsignado,
       };
     });
 
-    // Control obligatorio (pedido explícito, 2026-12-02): el peso neto
-    // distribuido debe ser EXACTO al peso neto original.
+    // Control obligatorio: el peso neto distribuido no puede EXCEDER al
+    // peso neto original (pedido explícito, 2026-12-15: ya no hace falta
+    // que sea exacto -- la diferencia que queda sin distribuir es
+    // deshidratado, ver cálculo de "Deshidratado" en el formulario).
     const sumaNeto = Math.round(lineasCalculadas.reduce((acc, l) => acc + l.pesoNetoKg, 0) * 1000) / 1000;
     const netoOriginal = Math.round(Number(palletOrigen.pesoNetoKg) * 1000) / 1000;
     const diferencia = Math.round((sumaNeto - netoOriginal) * 1000) / 1000;
-    if (Math.abs(diferencia) > EPSILON_KG) {
-      if (diferencia > 0) {
-        return { error: `La suma de los pesos netos excede al original en ${diferencia.toFixed(3)} kg.` };
-      }
-      return { error: `Falta distribuir ${Math.abs(diferencia).toFixed(3)} kg de peso neto para igualar el original.` };
+    if (diferencia > EPSILON_KG) {
+      return { error: `La suma de los pesos netos excede al original en ${diferencia.toFixed(3)} kg.` };
     }
 
     const { gruposNuevo, gruposExistente } = agruparPorDestino(lineasCalculadas);

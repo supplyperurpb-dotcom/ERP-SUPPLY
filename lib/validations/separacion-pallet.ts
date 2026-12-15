@@ -17,8 +17,14 @@ export const separacionLineaFormSchema = z.object({
   pesoBrutoTotalKg: z.coerce
     .number({ invalid_type_error: "Ingresa el peso bruto" })
     .positive("Debe ser mayor a 0"),
-  pesoNetoGrKg: z.coerce.number().nonnegative("No puede ser negativo").optional(),
-  palletAsignado: z.string().min(1, "Asigna esta línea a un pallet (nuevo o existente)"),
+  // Pedido explícito, 2026-12-15: una separación de tarja ya no puede
+  // añadir a un pallet existente, solo crear uno nuevo -- a diferencia de
+  // Ingreso Industrial, que sigue permitiendo ambos (ver
+  // lib/validations/ingreso-industrial.ts).
+  palletAsignado: z
+    .string()
+    .min(1, "Crea un pallet nuevo para esta línea")
+    .refine((v) => v.startsWith("nuevo:"), "Esta línea debe crear un pallet nuevo"),
 });
 
 export type SeparacionLineaFormInput = z.infer<typeof separacionLineaFormSchema>;
