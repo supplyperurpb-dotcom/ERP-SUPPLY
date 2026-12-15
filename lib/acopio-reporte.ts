@@ -24,14 +24,23 @@ function etiquetaDesdeFormato(formato: string): string {
   return partes.length > 1 ? partes.slice(1).join(" ") : formato;
 }
 
-// Stock en Cámara (pedido explícito, 2026-11-28; ajustado el mismo día):
-// todas las tarjas generadas dentro del rango de fecha del reporte (mismo
-// `fechaCosecha` que ya filtra el resto del reporte, por `Tarja.createdAt`),
-// se hayan despachado o no — a diferencia de la versión original, un pallet
-// ya despachado el mismo día sigue apareciendo acá.
-export async function obtenerStockCamara(fechaCreacion?: { gte?: Date; lte?: Date }): Promise<FilaStockCamara[]> {
+export type EstadoDespachoStockCamara = "EN_CAMARA" | "DESPACHADO";
+
+// Stock en Cámara (pedido explícito, 2026-11-28) / Despachado (pedido
+// explícito, 2026-12-15): mismo rango de fecha del reporte (`fechaCosecha`,
+// por `Tarja.createdAt`) para ambos, pero separados por si la tarja ya
+// quedó ligada a un Despacho (Tarja.despachoId) o no -- antes del
+// 2026-12-15 las dos cosas se mostraban juntas en una sola lista.
+export async function obtenerStockCamara(
+  fechaCreacion?: { gte?: Date; lte?: Date },
+  estadoDespacho: EstadoDespachoStockCamara = "EN_CAMARA"
+): Promise<FilaStockCamara[]> {
   const tarjas = await prisma.tarja.findMany({
-    where: { pallet: { estado: "CERRADO" }, ...(fechaCreacion ? { createdAt: fechaCreacion } : {}) },
+    where: {
+      pallet: { estado: "CERRADO" },
+      ...(fechaCreacion ? { createdAt: fechaCreacion } : {}),
+      despachoId: estadoDespacho === "DESPACHADO" ? { not: null } : null,
+    },
     include: { pallet: { include: { lineas: true } } },
     orderBy: { numero: "asc" },
   });

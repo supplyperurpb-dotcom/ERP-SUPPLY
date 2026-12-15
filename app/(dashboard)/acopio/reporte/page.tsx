@@ -29,6 +29,7 @@ export default async function ReporteAcopioPage({
     campania?: string;
     modulo?: string;
     variedad?: string;
+    estadoDespacho?: string;
   }>;
 }) {
   const {
@@ -39,7 +40,9 @@ export default async function ReporteAcopioPage({
     campania: campaniaParam,
     modulo: moduloParam,
     variedad: variedadParam,
+    estadoDespacho: estadoDespachoParam,
   } = await searchParams;
+  const estadoDespacho = estadoDespachoParam === "DESPACHADO" ? "DESPACHADO" : "EN_CAMARA";
   const tipoOperacion = TIPOS_OPERACION.includes(tipoParam as (typeof TIPOS_OPERACION)[number])
     ? (tipoParam as (typeof TIPOS_OPERACION)[number])
     : null;
@@ -83,7 +86,7 @@ export default async function ReporteAcopioPage({
     // con datos, no solo las del filtro ya aplicado.
     prisma.ingresoFruta.findMany({ select: { fechaCosecha: true }, distinct: ["fechaCosecha"] }),
     prisma.ingresoIndustrialPallet.findMany({ select: { fechaCosecha: true }, distinct: ["fechaCosecha"] }),
-    obtenerStockCamara(fechaCosecha),
+    obtenerStockCamara(fechaCosecha, estadoDespacho),
   ]);
 
   const semanasDisponiblesMap = new Map<string, { anio: number; semana: number }>();
@@ -110,7 +113,9 @@ export default async function ReporteAcopioPage({
   const totalIndustrialKg = filasIndustrial.reduce((acc, f) => acc + f.kg, 0);
   const totalIndustrialJabas = filasIndustrial.reduce((acc, f) => acc + f.jabas, 0);
 
-  const hayFiltro = Boolean(desde || hasta || semanaParam || tipoOperacion || campaniaParam || modulo || variedad);
+  const hayFiltro = Boolean(
+    desde || hasta || semanaParam || tipoOperacion || campaniaParam || modulo || variedad || estadoDespachoParam === "DESPACHADO"
+  );
   const semanaSeleccionada = semanaParam ? semanasDisponibles.find((s) => s.valor === semanaParam) ?? null : null;
   const sinDatos = datosRecepcion.detalle.length === 0 && lineasIndustrial.length === 0;
   const campaniaTexto = campaniaParam && Number.isFinite(campania) ? `Campaña ${campania}` : null;
@@ -214,6 +219,21 @@ export default async function ReporteAcopioPage({
             ))}
           </select>
         </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="estadoDespacho">Stock en Cámara</Label>
+          <select
+            id="estadoDespacho"
+            name="estadoDespacho"
+            defaultValue={estadoDespacho}
+            className={cn(
+              "flex h-10 w-[160px] rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            )}
+          >
+            <option value="EN_CAMARA">Stock en Cámara</option>
+            <option value="DESPACHADO">Despachado</option>
+          </select>
+        </div>
         <FiltroRangoFecha desde={desdeEfectivo ?? ""} hasta={hastaEfectivo ?? ""} label="Fecha de cosecha" />
         <Button type="submit">
           <Search className="mr-2 h-4 w-4" />
@@ -241,6 +261,7 @@ export default async function ReporteAcopioPage({
           cantidadIngresos={datosRecepcion.cantidadIngresos}
           materiaPrima={datosRecepcion}
           stockCamara={stockCamara}
+          estadoDespacho={estadoDespacho}
           industrial={{ filas: filasIndustrial, totalKg: totalIndustrialKg, totalJabas: totalIndustrialJabas }}
         />
       )}

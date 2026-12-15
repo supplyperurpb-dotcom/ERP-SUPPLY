@@ -38,6 +38,7 @@ export async function generarReporteRecepcionPdf({
   pctNacionalCampo,
   resumen,
   stockCamara,
+  tituloStockCamara = "Stock en Cámara",
 }: {
   generadoEn: string;
   rangoFechasTexto: string;
@@ -52,6 +53,8 @@ export async function generarReporteRecepcionPdf({
   pctNacionalCampo: number;
   resumen: FilaResumenPdf[];
   stockCamara: FilaStockCamaraPdf[];
+  /** "Stock en Cámara" (pendiente) o "Despachado" -- pedido explícito, 2026-12-15. */
+  tituloStockCamara?: string;
 }): Promise<Uint8Array> {
   const pdfDoc = await PDFDocument.create();
   let page = pdfDoc.addPage([ANCHO, ALTO]);
@@ -223,7 +226,7 @@ export async function generarReporteRecepcionPdf({
   const colPesoDerX = ANCHO - MARGEN;
 
   function encabezadoStockCamara() {
-    page.drawText("Stock en Cámara", { x: MARGEN, y, size: 11, font: bold, color: NEGRO });
+    page.drawText(tituloStockCamara, { x: MARGEN, y, size: 11, font: bold, color: NEGRO });
     y -= 18;
     page.drawRectangle({ x: MARGEN, y: y - 4, width: ANCHO - MARGEN * 2, height: 16, color: GRIS_CLARO });
     page.drawText("N.º Tarja", { x: colTarjaX + 4, y, size: 8, font: bold, color: NEGRO });
@@ -245,7 +248,9 @@ export async function generarReporteRecepcionPdf({
 
   encabezadoStockCamara();
   if (stockCamara.length === 0) {
-    page.drawText("No hay tarjas pendientes de despacho.", { x: MARGEN, y, size: 9, font: regular, color: GRIS });
+    const textoVacio =
+      tituloStockCamara === "Despachado" ? "No hay tarjas despachadas en el periodo." : "No hay tarjas pendientes de despacho.";
+    page.drawText(textoVacio, { x: MARGEN, y, size: 9, font: regular, color: GRIS });
     y -= 16;
   } else {
     let totalBandejas = 0;

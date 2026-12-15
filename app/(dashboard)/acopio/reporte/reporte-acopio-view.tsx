@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatModuloCompacto } from "@/lib/constants/modulos";
 import { cn } from "@/lib/utils";
-import type { FilaResumenRecepcion, DatosReporteRecepcion, FilaStockCamara } from "@/lib/acopio-reporte";
+import type { FilaResumenRecepcion, DatosReporteRecepcion, FilaStockCamara, EstadoDespachoStockCamara } from "@/lib/acopio-reporte";
 
 // Verde = Aprovechable, turquesa = Nacional — pedido explícito del usuario
 // (texto + foto de referencia del dashboard "Reporte de Recepción"). Verde
@@ -40,6 +40,7 @@ export function ReporteAcopioView({
   cantidadIngresos,
   materiaPrima,
   stockCamara,
+  estadoDespacho,
   industrial,
 }: {
   generadoEn: string;
@@ -49,6 +50,7 @@ export function ReporteAcopioView({
   cantidadIngresos: number;
   materiaPrima: DatosReporteRecepcion;
   stockCamara: FilaStockCamara[];
+  estadoDespacho: EstadoDespachoStockCamara;
   industrial: Industrial;
 }) {
   const refMateriaPrima = useRef<HTMLDivElement>(null);
@@ -184,8 +186,8 @@ export function ReporteAcopioView({
               <ResumenVariedadModuloTabla resumen={materiaPrima.resumen} materiaPrima={materiaPrima} />
             </div>
             <div>
-              <SeccionTitulo numero={3}>Stock en Cámara</SeccionTitulo>
-              <StockCamaraTabla filas={stockCamara} />
+              <SeccionTitulo numero={3}>{estadoDespacho === "DESPACHADO" ? "Despachado" : "Stock en Cámara"}</SeccionTitulo>
+              <StockCamaraTabla filas={stockCamara} estadoDespacho={estadoDespacho} />
             </div>
           </div>
         </div>
@@ -439,9 +441,13 @@ function ResumenVariedadModuloTabla({
   );
 }
 
-function StockCamaraTabla({ filas }: { filas: FilaStockCamara[] }) {
+function StockCamaraTabla({ filas, estadoDespacho }: { filas: FilaStockCamara[]; estadoDespacho: EstadoDespachoStockCamara }) {
   if (filas.length === 0) {
-    return <p className="text-sm text-muted-foreground">No hay tarjas pendientes de despacho.</p>;
+    return (
+      <p className="text-sm text-muted-foreground">
+        {estadoDespacho === "DESPACHADO" ? "No hay tarjas despachadas en el periodo." : "No hay tarjas pendientes de despacho."}
+      </p>
+    );
   }
   const totalBandejas = filas.reduce((acc, f) => acc + f.bandejas, 0);
   const totalKg = filas.reduce((acc, f) => acc + f.pesoNetoKg, 0);

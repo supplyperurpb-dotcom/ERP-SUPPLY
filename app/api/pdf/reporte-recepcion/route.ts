@@ -17,6 +17,7 @@ export async function GET(request: Request) {
   const campania = searchParams.get("campania") ?? undefined;
   const modulo = searchParams.get("modulo") ?? undefined;
   const variedad = searchParams.get("variedad") ?? undefined;
+  const estadoDespacho = searchParams.get("estadoDespacho") === "DESPACHADO" ? "DESPACHADO" : "EN_CAMARA";
 
   const tipoOperacion = TIPOS_OPERACION.includes(tipoParam as (typeof TIPOS_OPERACION)[number])
     ? (tipoParam as (typeof TIPOS_OPERACION)[number])
@@ -30,7 +31,7 @@ export async function GET(request: Request) {
       modulo: modulo ?? null,
       variedad: variedad ?? null,
     }),
-    obtenerStockCamara(fechaCosecha),
+    obtenerStockCamara(fechaCosecha, estadoDespacho),
   ]);
 
   const rangoFechasTexto = desde || hasta ? `${desde ?? "…"} – ${hasta ?? "…"}` : "Todas";
@@ -58,6 +59,7 @@ export async function GET(request: Request) {
     kgNacionalCampo: datos.kgNacionalCampo,
     pctNacionalCampo: datos.pctNacionalCampo,
     resumen: datos.resumen,
+    tituloStockCamara: estadoDespacho === "DESPACHADO" ? "Despachado" : "Stock en Cámara",
     stockCamara: stockCamara.map((f) => ({
       numeroTarja: f.numeroTarja,
       numeroPallet: f.numeroPallet,
