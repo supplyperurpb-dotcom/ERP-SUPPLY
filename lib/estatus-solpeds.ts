@@ -156,10 +156,9 @@ export type ResumenEstatusSolpeds = {
 export type FiltrosEstatusSolpeds = {
   fechaDesde?: string;
   fechaHasta?: string;
-  numeroSolped?: string;
   tipo?: "COMPRA" | "SERVICIO";
-  producto?: string;
-  numeroOC?: string;
+  /** Búsqueda general por coincidencia: N° de SOLPED, N° de OC/OS, código o nombre del producto -- un solo campo. */
+  busqueda?: string;
 };
 
 export async function obtenerEstatusSolpeds(
@@ -170,25 +169,13 @@ export async function obtenerEstatusSolpeds(
 
   const solicitudWhere: Prisma.SolicitudPedidoWhereInput = {
     ...(rango ? { fecha: rango } : {}),
-    ...(filtros.numeroSolped ? { numero: { contains: filtros.numeroSolped, mode: "insensitive" } } : {}),
     ...(filtros.tipo ? { categoria: filtros.tipo } : {}),
   };
-
-  const itemWhere: Prisma.SolicitudPedidoItemWhereInput = filtros.producto
-    ? {
-        OR: [
-          { sku: { codigo: { contains: filtros.producto, mode: "insensitive" } } },
-          { sku: { descripcion: { contains: filtros.producto, mode: "insensitive" } } },
-          { descripcion: { contains: filtros.producto, mode: "insensitive" } },
-        ],
-      }
-    : {};
 
   const solicitudes = await db.solicitudPedido.findMany({
     where: solicitudWhere,
     include: {
       items: {
-        where: itemWhere,
         include: {
           sku: true,
           ordenCompraItems: {
@@ -365,10 +352,20 @@ export async function obtenerEstatusSolpeds(
 
       const usuarioGeneradorNombre = nombreDe(solicitud.creadoPorId);
 
-      // Filtro por N° de OC: depende de la lista de OC ya armada, igual
-      // criterio que el filtro por OC/proveedor en lib/trazabilidad.ts.
-      if (filtros.numeroOC && !ordenesTodas.some((o) => o.ocNumero.toLowerCase().includes(filtros.numeroOC!.toLowerCase()))) {
-        continue;
+      // Búsqueda general por coincidencia (un solo campo, pedido
+      // explícito): N° de SOLPED, N° de cualquier OC/OS vinculada, código
+      // o descripción del producto -- se evalúa acá porque depende de la
+      // lista de OC ya armada (igual criterio que el filtro por OC/
+      // proveedor en lib/trazabilidad.ts).
+      if (filtros.busqueda) {
+        const q = filtros.busqueda.toLowerCase();
+        const descripcion = (item.descripcion || item.sku.descripcion).toLowerCase();
+        const coincide =
+          solicitud.numero.toLowerCase().includes(q) ||
+          item.sku.codigo.toLowerCase().includes(q) ||
+          descripcion.includes(q) ||
+          ordenesTodas.some((o) => o.ocNumero.toLowerCase().includes(q));
+        if (!coincide) continue;
       }
 
       filas.push({

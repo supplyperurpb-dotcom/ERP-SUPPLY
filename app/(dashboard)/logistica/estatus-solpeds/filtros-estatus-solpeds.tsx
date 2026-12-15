@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,25 +11,44 @@ import { FiltroRangoFecha } from "@/components/shared/filtro-rango-fecha";
 import { CATEGORIAS_COMPRA } from "@/lib/constants/compras";
 import type { FiltrosEstatusSolpeds } from "@/lib/estatus-solpeds";
 
-// Mismo patrón que FiltrosTrazabilidadBar (app/(dashboard)/logistica/
-// reportes-trazabilidad/filtros-trazabilidad.tsx): arma la URL a mano y
-// navega en vez de un <form> GET nativo, porque los Select de shadcn no
-// funcionan dentro de un form GET plano. Pedido explícito: solo estos 5
-// filtros (fecha, N° SOLPED, N° OC, producto, tipo) -- nada más.
+function paramsDe(filtros: FiltrosEstatusSolpeds): string {
+  const params = new URLSearchParams();
+  for (const [clave, valor] of Object.entries(filtros)) {
+    if (valor) params.set(clave, valor);
+  }
+  return params.toString();
+}
+
+// Pedido explícito: filtra por coincidencia sin necesidad de un botón
+// "Filtrar" -- Tipo y Fecha navegan de inmediato al cambiar; la búsqueda
+// de texto libre espera una pausa corta al escribir (debounce) para no
+// navegar en cada tecla. Un solo campo de búsqueda cubre N° de SOLPED,
+// N° de OC/OS, código y nombre del producto (ver busqueda en
+// lib/estatus-solpeds.ts).
 export function FiltrosEstatusSolpedsBar({ valores }: { valores: FiltrosEstatusSolpeds }) {
   const router = useRouter();
   const [form, setForm] = useState<FiltrosEstatusSolpeds>(valores);
+  const esPrimerRender = useRef(true);
 
-  function actualizar<K extends keyof FiltrosEstatusSolpeds>(campo: K, valor: FiltrosEstatusSolpeds[K]) {
-    setForm((actual) => ({ ...actual, [campo]: valor || undefined }));
+  function navegarA(filtros: FiltrosEstatusSolpeds) {
+    const qs = paramsDe(filtros);
+    router.push(`/logistica/estatus-solpeds${qs ? `?${qs}` : ""}`);
   }
 
-  function aplicar() {
-    const params = new URLSearchParams();
-    for (const [clave, valor] of Object.entries(form)) {
-      if (valor) params.set(clave, valor);
+  useEffect(() => {
+    if (esPrimerRender.current) {
+      esPrimerRender.current = false;
+      return;
     }
-    router.push(`/logistica/estatus-solpeds${params.toString() ? `?${params.toString()}` : ""}`);
+    const id = setTimeout(() => navegarA(form), 400);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo debe reaccionar a la búsqueda de texto, no a cada cambio de `form`
+  }, [form.busqueda]);
+
+  function actualizarYNavegar<K extends keyof FiltrosEstatusSolpeds>(campo: K, valor: FiltrosEstatusSolpeds[K]) {
+    const nuevo = { ...form, [campo]: valor || undefined };
+    setForm(nuevo);
+    navegarA(nuevo);
   }
 
   function limpiar() {
@@ -41,37 +60,22 @@ export function FiltrosEstatusSolpedsBar({ valores }: { valores: FiltrosEstatusS
 
   return (
     <div className="mb-6 space-y-3 rounded-lg border bg-card p-4">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="grid gap-1.5">
-          <Label htmlFor="numeroSolped">N.º de SOLPED</Label>
+          <Label htmlFor="busqueda">Buscar por N.º de SOLPED, N.º de OC/OS, código o producto</Label>
           <Input
-            id="numeroSolped"
-            placeholder="Ej. SP-000000001"
-            value={form.numeroSolped ?? ""}
-            onChange={(e) => actualizar("numeroSolped", e.target.value)}
-          />
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="numeroOC">N.º de OC/OS</Label>
-          <Input
-            id="numeroOC"
-            placeholder="Ej. OC-000004660"
-            value={form.numeroOC ?? ""}
-            onChange={(e) => actualizar("numeroOC", e.target.value)}
-          />
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="producto">Código o nombre del producto</Label>
-          <Input
-            id="producto"
-            placeholder="Código o descripción"
-            value={form.producto ?? ""}
-            onChange={(e) => actualizar("producto", e.target.value)}
+            id="busqueda"
+            placeholder="Ej. SP-000000001, OC-000004660, NIXPRO..."
+            value={form.busqueda ?? ""}
+            onChange={(e) => setForm((actual) => ({ ...actual, busqueda: e.target.value || undefined }))}
           />
         </div>
         <div className="grid gap-1.5">
           <Label>Tipo</Label>
-          <Select value={form.tipo ?? ""} onValueChange={(v) => actualizar("tipo", v as FiltrosEstatusSolpeds["tipo"])}>
+          <Select
+            value={form.tipo ?? ""}
+            onValueChange={(v) => actualizarYNavegar("tipo", v as FiltrosEstatusSolpeds["tipo"])}
+          >
             <SelectTrigger>
               <SelectValue placeholder="Todos" />
             </SelectTrigger>
@@ -84,30 +88,28 @@ export function FiltrosEstatusSolpedsBar({ valores }: { valores: FiltrosEstatusS
             </SelectContent>
           </Select>
         </div>
-
         <FiltroRangoFecha
           desde={form.fechaDesde ?? ""}
           hasta={form.fechaHasta ?? ""}
           label="Fecha de creación"
           nombreDesde="fechaDesde"
           nombreHasta="fechaHasta"
-          onChange={({ desde, hasta }) =>
-            setForm((actual) => ({ ...actual, fechaDesde: desde || undefined, fechaHasta: hasta || undefined }))
-          }
+          onChange={({ desde, hasta }) => {
+            const nuevo = { ...form, fechaDesde: desde || undefined, fechaHasta: hasta || undefined };
+            setForm(nuevo);
+            navegarA(nuevo);
+          }}
         />
       </div>
 
       <div className="flex flex-wrap items-center gap-2 pt-1">
-        <Button type="button" variant="secondary" onClick={aplicar}>
-          Filtrar
-        </Button>
         {hayFiltro && (
           <Button type="button" variant="ghost" onClick={limpiar}>
             Limpiar filtro
           </Button>
         )}
         <Button type="button" variant="outline" className="ml-auto" asChild>
-          <a href={`/api/excel/estatus-solpeds?${new URLSearchParams(valores as Record<string, string>).toString()}`}>
+          <a href={`/api/excel/estatus-solpeds?${paramsDe(valores)}`}>
             <Download className="mr-2 h-4 w-4" />
             Exportar a Excel
           </a>

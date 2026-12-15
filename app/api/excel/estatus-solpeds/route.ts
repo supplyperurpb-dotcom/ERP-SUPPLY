@@ -19,10 +19,8 @@ export async function GET(request: Request) {
   const { filas } = await obtenerEstatusSolpeds({
     fechaDesde: searchParams.get("fechaDesde") ?? undefined,
     fechaHasta: searchParams.get("fechaHasta") ?? undefined,
-    numeroSolped: searchParams.get("numeroSolped") ?? undefined,
     tipo: (searchParams.get("tipo") as "COMPRA" | "SERVICIO" | null) ?? undefined,
-    producto: searchParams.get("producto") ?? undefined,
-    numeroOC: searchParams.get("numeroOC") ?? undefined,
+    busqueda: searchParams.get("busqueda") ?? undefined,
   });
 
   const filasResumen = filas.map((f) => ({

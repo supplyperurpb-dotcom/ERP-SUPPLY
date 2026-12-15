@@ -14,10 +14,8 @@ export default async function EstatusSolpedsPage({
   const filtros: FiltrosEstatusSolpeds = {
     fechaDesde: sp.fechaDesde,
     fechaHasta: sp.fechaHasta,
-    numeroSolped: sp.numeroSolped,
     tipo: sp.tipo as FiltrosEstatusSolpeds["tipo"],
-    producto: sp.producto,
-    numeroOC: sp.numeroOC,
+    busqueda: sp.busqueda,
   };
 
   const { filas } = await obtenerEstatusSolpeds(filtros);
