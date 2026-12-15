@@ -252,3 +252,74 @@ export async function separarPalletIndustrialAction(
     return { error: e instanceof Error ? `Error inesperado: ${e.message}` : "Error inesperado al guardar la separación." };
   }
 }
+
+export type AnularSeparacionActionState = { error?: string } | undefined;
+
+// Deshace una separación (pedido explícito, 2026-12-15): borra las tarjas
+// nuevas que resultaron y el registro de la separación, dejando el pallet
+// origen otra vez disponible (ABIERTO/CERRADO según cuántas bandejas ya
+// tenía -- esos campos nunca se tocaron al separar). Bloqueada si CUALQUIER
+// tarja resultante ya se despachó, ya se volvió a separar, o ya recibió
+// contenido de otro origen (otro Ingreso Industrial o otra separación) --
+// en esos casos borrarla se llevaría datos que no son de esta separación.
+export async function anularSeparacionPalletIndustrialAction(palletOrigenId: string): Promise<AnularSeparacionActionState> {
+  const usuario = await getUsuarioActual();
+  if (!usuario) return { error: "Debes iniciar sesión." };
+
+  const pallet = await prisma.palletIndustrial.findUnique({
+    where: { id: palletOrigenId },
+    include: {
+      separacionComoOrigen: {
+        include: {
+          palletsResultantes: {
+            include: { tarja: true, separacionComoOrigen: { select: { id: true } } },
+          },
+        },
+      },
+    },
+  });
+  if (!pallet) return { error: "El pallet ya no existe. Actualiza la página e intenta de nuevo." };
+
+  const separacion = pallet.separacionComoOrigen;
+  if (!separacion) return { error: "Esta tarja no tiene ninguna separación para anular." };
+
+  for (const resultante of separacion.palletsResultantes) {
+    if (resultante.tarja?.despachoId) {
+      return { error: `La tarja ${resultante.numero} ya fue despachada, no se puede anular la separación.` };
+    }
+    if (resultante.separacionComoOrigen) {
+      return { error: `La tarja ${resultante.numero} ya fue separada a su vez, no se puede anular.` };
+    }
+  }
+
+  const idsResultantes = separacion.palletsResultantes.map((p) => p.id);
+  const [ingresosExtra, lineasExtra] = await Promise.all([
+    prisma.ingresoIndustrialPallet.count({ where: { palletId: { in: idsResultantes } } }),
+    prisma.separacionPalletLinea.count({ where: { palletId: { in: idsResultantes }, separacionId: { not: separacion.id } } }),
+  ]);
+  if (ingresosExtra > 0 || lineasExtra > 0) {
+    return {
+      error: "Una de las tarjas resultantes ya recibió más contenido después de la separación, no se puede anular.",
+    };
+  }
+
+  await prisma.$transaction(async (tx) => {
+    // El orden importa: SeparacionPalletLinea.palletId NO tiene onDelete
+    // Cascade (solo separacionId lo tiene) -- hay que vaciarlo a mano antes
+    // de poder borrar los pallets hijos, si no la FK lo rechaza.
+    await tx.separacionPalletLinea.deleteMany({ where: { separacionId: separacion.id } });
+    await tx.tarjaIndustrial.deleteMany({ where: { palletId: { in: idsResultantes } } });
+    await tx.palletIndustrial.deleteMany({ where: { id: { in: idsResultantes } } });
+    await tx.separacionPalletIndustrial.delete({ where: { id: separacion.id } });
+    await tx.palletIndustrial.update({
+      where: { id: palletOrigenId },
+      data: { estado: pallet.cantidadBandejas >= CAPACIDAD_MAXIMA_BANDEJAS_POR_PALLET ? "CERRADO" : "ABIERTO" },
+    });
+  });
+
+  revalidatePath("/acopio/tarjas-industrial");
+  revalidatePath(`/acopio/tarjas-industrial/${palletOrigenId}`);
+  for (const id of idsResultantes) revalidatePath(`/acopio/tarjas-industrial/${id}`);
+
+  return undefined;
+}

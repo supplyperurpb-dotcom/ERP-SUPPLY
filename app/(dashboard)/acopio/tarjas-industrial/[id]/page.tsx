@@ -13,6 +13,7 @@ import { CAPACIDAD_MAXIMA_BANDEJAS_POR_PALLET } from "@/lib/constants/pallet";
 import { CerrarPalletBoton } from "@/components/shared/cerrar-pallet-boton";
 import { cerrarPalletIndustrialAction } from "@/lib/actions/pallet-actions";
 import { TarjaIndustrialBoton } from "../tarja-industrial-boton";
+import { AnularSeparacionBoton } from "../anular-separacion-boton";
 import type { EstadoPallet, OrigenPalletIndustrial } from "@prisma/client";
 
 const ORIGEN_LABEL: Record<OrigenPalletIndustrial, string> = {
@@ -79,6 +80,7 @@ export default async function DetallePalletIndustrialPage({ params }: { params: 
             <Badge variant={ESTADO_VARIANT[pallet.estado]}>{ESTADO_LABEL[pallet.estado]}</Badge>
             <CerrarPalletBoton palletId={pallet.id} estado={pallet.estado} accion={cerrarPalletIndustrialAction} />
             <TarjaIndustrialBoton palletId={pallet.id} tarjaNumero={pallet.tarja?.numero ?? null} />
+            <AnularSeparacionBoton palletId={pallet.id} estado={pallet.estado} />
             {pallet.estado !== "SEPARADO" && (
               <Button size="sm" asChild>
                 <Link href={`/acopio/tarjas-industrial/${pallet.id}/separar`}>
