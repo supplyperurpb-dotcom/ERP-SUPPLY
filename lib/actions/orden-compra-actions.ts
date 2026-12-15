@@ -607,19 +607,29 @@ export async function firmarOrdenCompraAction(
   }
 }
 
-// Deshace UNA firma ya aprobada — exclusivo de quien firmó, SIN excepción
-// de ADMIN (pedido explícito, 2026-12-01: ningún Comprador puede anular
-// aprobaciones ajenas, solo el propio aprobador la suya) — "desliberación"
-// firma por firma, no un botón que tumbe todas de una. Mientras quede al
-// menos otra firma en APROBADO, la orden vuelve
-// a PENDIENTE (sigue el proceso normal de firmas). Recién cuando la
-// última también se deshace (ej. las 3 firmas requeridas se anulan), la
-// orden regresa a BORRADOR y se puede editar — y, pedido explícito, en
-// ese punto se BORRAN todas sus firmas (no quedan "pendientes" en el
-// aire): deja de aparecer para los aprobadores y, para volver a
-// necesitar su visto bueno, alguien tiene que enviarla a aprobación de
-// nuevo (ver enviarAprobacionOrdenCompraAction), exactamente como una
-// orden recién creada.
+// Deshace UNA firma ya resuelta (aprobada O rechazada) — exclusivo de
+// quien firmó, SIN excepción de ADMIN (pedido explícito, 2026-12-01:
+// ningún Comprador puede anular aprobaciones ajenas, solo el propio
+// aprobador la suya) — "desliberación" firma por firma, no un botón que
+// tumbe todas de una.
+//
+// Caso APROBADO: mientras quede al menos otra firma en APROBADO, la
+// orden vuelve a PENDIENTE (sigue el proceso normal de firmas). Recién
+// cuando la última también se deshace (ej. las 3 firmas requeridas se
+// anulan), la orden regresa a BORRADOR y se puede editar — y, pedido
+// explícito, en ese punto se BORRAN todas sus firmas (no quedan
+// "pendientes" en el aire): deja de aparecer para los aprobadores y,
+// para volver a necesitar su visto bueno, alguien tiene que enviarla a
+// aprobación de nuevo (ver enviarAprobacionOrdenCompraAction), exactamente
+// como una orden recién creada.
+//
+// Caso RECHAZADO (pedido explícito, 2026-12-15, simétrico al de arriba):
+// un rechazo tumba la orden entera de una sola vez (ver
+// firmarOrdenCompraAction), sin tocar el estado de las demás firmas — así
+// que deshacerlo siempre vuelve la orden a PENDIENTE (nunca a BORRADOR:
+// las demás firmas nunca se borraron, solo quedaron "congeladas" con la
+// orden en RECHAZADO) y deja esta firma de nuevo PENDIENTE para que la
+// vuelvan a resolver.
 export async function anularFirmaOrdenCompraAction(
   id: string,
   firmaId: string,
@@ -631,19 +641,39 @@ export async function anularFirmaOrdenCompraAction(
 
     const orden = await prisma.ordenCompra.findUnique({ where: { id }, include: { firmas: true } });
     if (!orden) return { error: "La orden ya no existe." };
-    if (orden.estado === "RECHAZADO" || orden.estado === "ANULADO") {
+    if (orden.estado === "ANULADO") {
       return { error: "Esta orden ya no está activa." };
     }
 
     const firma = orden.firmas.find((f) => f.id === firmaId);
     if (!firma) return { error: "Esa firma ya no existe." };
-    if (firma.estado !== "APROBADO") return { error: "Esta firma no está aprobada." };
+    if (firma.estado === "PENDIENTE") return { error: "Esta firma no está aprobada ni rechazada." };
+    if (firma.estado === "APROBADO" && orden.estado === "RECHAZADO") {
+      return { error: "Esta orden ya no está activa." };
+    }
 
     if (firma.usuarioId !== usuario.id) {
-      return { error: "Solo quien firmó puede anular su propia aprobación." };
+      return {
+        error:
+          firma.estado === "APROBADO"
+            ? "Solo quien firmó puede anular su propia aprobación."
+            : "Solo quien rechazó puede anular su propio rechazo.",
+      };
     }
 
     await prisma.$transaction(async (tx) => {
+      if (firma.estado === "RECHAZADO") {
+        await tx.ordenCompraFirma.update({
+          where: { id: firmaId },
+          data: { estado: "PENDIENTE", usuarioId: null, fecha: null, comentario: comentario || null },
+        });
+        await tx.ordenCompra.update({
+          where: { id },
+          data: { estado: "PENDIENTE", aprobadoPorId: null, fechaAprobacion: null, comentarioRechazo: null },
+        });
+        return;
+      }
+
       const quedaAlgunaAprobada = orden.firmas.some((f) => (f.id === firmaId ? false : f.estado === "APROBADO"));
 
       if (quedaAlgunaAprobada) {

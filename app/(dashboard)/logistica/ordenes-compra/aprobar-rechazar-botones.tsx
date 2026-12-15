@@ -114,27 +114,43 @@ export function FirmarOrdenBotones({ id, numero, rolLabel }: { id: string; numer
   );
 }
 
-// Deshace la propia firma ya aprobada (o cualquiera, si es ADMIN) — pedido
-// explícito: "desliberación" firma por firma, para poder volver a editar
-// la orden. Solo aparece en el detalle junto a una firma en APROBADO que
-// le pertenece a quien la ve (ver anularFirmaOrdenCompraAction).
-export function AnularFirmaBoton({ id, firmaId, numero, rolLabel }: { id: string; firmaId: string; numero: string; rolLabel: string }) {
+// Deshace la propia firma ya resuelta — aprobada o rechazada (pedido
+// explícito, 2026-12-15, simétrico al caso de aprobación) — para poder
+// volver a editar la orden o, en el caso de un rechazo, darle otra
+// oportunidad a que se vuelva a evaluar. Solo aparece en el detalle junto
+// a una firma en APROBADO o RECHAZADO que le pertenece a quien la ve (ver
+// anularFirmaOrdenCompraAction).
+export function AnularFirmaBoton({
+  id,
+  firmaId,
+  numero,
+  rolLabel,
+  estadoFirma,
+}: {
+  id: string;
+  firmaId: string;
+  numero: string;
+  rolLabel: string;
+  estadoFirma: "APROBADO" | "RECHAZADO";
+}) {
   const [pending, startTransition] = useTransition();
   const router = useRouter();
   const confirmar = useConfirm();
   const pedir = usePrompt();
+  const esRechazo = estadoFirma === "RECHAZADO";
+  const accion = esRechazo ? "rechazo" : "aprobación";
 
   async function handleAnularFirma() {
-    const comentario = await pedir(`Motivo para anular tu aprobación (${rolLabel}) de ${numero} (opcional):`);
+    const comentario = await pedir(`Motivo para anular tu ${accion} (${rolLabel}) de ${numero} (opcional):`);
     if (comentario === null) return;
-    if (!(await confirmar(`¿Anular tu aprobación (${rolLabel}) de ${numero}?`))) return;
+    if (!(await confirmar(`¿Anular tu ${accion} (${rolLabel}) de ${numero}?`))) return;
     startTransition(async () => {
       const resultado = await anularFirmaOrdenCompraAction(id, firmaId, comentario);
       if (resultado?.error) {
         toast.error(resultado.error);
         return;
       }
-      toast.success(`Aprobación anulada en ${numero}`);
+      toast.success(`${esRechazo ? "Rechazo anulado" : "Aprobación anulada"} en ${numero}`);
       router.refresh();
     });
   }
@@ -142,7 +158,7 @@ export function AnularFirmaBoton({ id, firmaId, numero, rolLabel }: { id: string
   return (
     <Button variant="ghost" size="sm" disabled={pending} onClick={handleAnularFirma} className="text-destructive hover:text-destructive">
       <Undo2 className="mr-1 h-4 w-4" />
-      Anular Aprobación
+      {esRechazo ? "Anular Rechazo" : "Anular Aprobación"}
     </Button>
   );
 }
