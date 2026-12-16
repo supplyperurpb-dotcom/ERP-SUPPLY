@@ -56,6 +56,16 @@ export function esComprador(usuario: { roles: RolNombre[] }): boolean {
   return usuario.roles.includes(ROLES.ADMIN) || usuario.roles.includes(ROLES.COMPRADORES);
 }
 
+// Una orden Directa (sin Solped de origen) solo la puede crear un Comprador
+// de Supply Chain, o ADMIN — pedido explícito, 2026-12-16: un Comprador de
+// otra área (RRHH, Producción, etc.) solo gestiona lo que viene de Solped,
+// nunca compras sueltas fuera de ese flujo. Ver también
+// obtenerOrdenesCompraVisibles, mismo criterio de "Comprador de Supply
+// Chain, o ADMIN" para la visibilidad de las OC/OS de otras áreas.
+export function puedeCrearOrdenDirecta(usuario: { roles: RolNombre[]; area: string | null }): boolean {
+  return esComprador(usuario) && (usuario.roles.includes(ROLES.ADMIN) || usuario.area === "SUPPLY_CHAIN");
+}
+
 // Valor "Packing" de la lista de Campo (ver lib/listas.ts, CAMPO): solo lo
 // deben poder ver/elegir los compradores y Carlos Gozzer (aprobador de
 // Supply Chain) — pedido explícito del cliente, 2026-11-12. Usa el mismo
@@ -478,7 +488,7 @@ export async function obtenerOrdenesCompraVisibles<T extends Prisma.OrdenCompraI
   // resuelve aparte porque OrdenCompra.creadoPorId no tiene relación
   // Prisma declarada (mismo patrón que el resto de ids sin FK en este
   // módulo).
-  const esCompradorAcotadoASuArea = esCompradorUsuario && !usuario?.roles.includes(ROLES.ADMIN) && usuario?.area !== "SUPPLY_CHAIN";
+  const esCompradorAcotadoASuArea = esCompradorUsuario && !puedeCrearOrdenDirecta(usuario!);
   const idsCreadoresDeSuArea =
     esCompradorAcotadoASuArea && usuario?.area
       ? (await prisma.usuario.findMany({ where: { area: usuario.area as AreaEmpresa }, select: { id: true } })).map((u) => u.id)

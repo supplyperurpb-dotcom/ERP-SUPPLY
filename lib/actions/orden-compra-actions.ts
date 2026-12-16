@@ -14,6 +14,7 @@ import {
   obtenerAprobadoresEspeciales,
   programaEntregaCompleto,
   puedeAnularOrden,
+  puedeCrearOrdenDirecta,
   resolverAprobadorEfectivo,
   rolesFirmaRequeridos,
   rolQueDebeFirmarAntes,
@@ -342,7 +343,9 @@ export async function crearOrdenCompraDirectaAction(data: OrdenCompraDirectaInpu
 
   const usuario = await getUsuarioActual();
   if (!usuario) return { error: "Debes iniciar sesión para crear una orden." };
-  if (!esComprador(usuario)) return { error: "Solo un Comprador puede crear órdenes de compra/servicio." };
+  if (!puedeCrearOrdenDirecta(usuario)) {
+    return { error: "Solo un Comprador de Supply Chain puede crear una orden directa." };
+  }
 
   const proveedor = await prisma.proveedor.findUnique({ where: { id: proveedorId } });
   if (!proveedor) {

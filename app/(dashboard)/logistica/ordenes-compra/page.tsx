@@ -12,6 +12,7 @@ import {
   firmaBloqueadaPorOrdenSecuencial,
   obtenerOrdenesCompraVisibles,
   puedeAnularOrden,
+  puedeCrearOrdenDirecta,
   resolverAprobadorEfectivo,
 } from "@/lib/compras";
 import { OrdenesCompraTable, type FilaOrdenCompra } from "./ordenes-compra-table";
@@ -94,7 +95,9 @@ export default async function OrdenesCompraPage() {
               {esCompradorUsuario && (
                 <>
                   <NuevaOrdenDialog etiqueta="Con Solped" basePath="/logistica/ordenes-compra/nuevo" variant="default" />
-                  <NuevaOrdenDialog etiqueta="Directa" basePath="/logistica/ordenes-compra/nueva-directa" />
+                  {usuario && puedeCrearOrdenDirecta(usuario) && (
+                    <NuevaOrdenDialog etiqueta="Directa" basePath="/logistica/ordenes-compra/nueva-directa" />
+                  )}
                 </>
               )}
             </div>

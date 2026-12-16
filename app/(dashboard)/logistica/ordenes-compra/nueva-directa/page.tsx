@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/shared/page-header";
 import { prisma } from "@/lib/db/prisma";
 import { getUsuarioActual } from "@/lib/auth/session";
-import { esComprador, siguienteNumeroOrden } from "@/lib/compras";
+import { puedeCrearOrdenDirecta, siguienteNumeroOrden } from "@/lib/compras";
 import { obtenerValoresActivos, obtenerCamposCostosAgrupados } from "@/lib/listas";
 import { NOMBRE_ORDEN, type CategoriaCompraCodigo, type TipoOrdenCodigo } from "@/lib/constants/compras";
 import { OrdenCompraDirectaForm } from "./orden-compra-directa-form";
@@ -13,7 +13,7 @@ export default async function NuevaOrdenCompraDirectaPage({
   searchParams: Promise<{ categoria?: string; tipo?: string }>;
 }) {
   const usuario = await getUsuarioActual();
-  if (!usuario || !esComprador(usuario)) redirect("/logistica/ordenes-compra");
+  if (!usuario || !puedeCrearOrdenDirecta(usuario)) redirect("/logistica/ordenes-compra");
 
   const { categoria, tipo } = await searchParams;
   const categoriaSeleccionada: CategoriaCompraCodigo = categoria === "SERVICIO" ? "SERVICIO" : "COMPRA";
