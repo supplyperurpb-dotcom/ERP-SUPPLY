@@ -148,6 +148,27 @@ export function puedeAnularOrden(usuario: { roles: RolNombre[]; email: string })
   return esComprador(usuario);
 }
 
+// Si al menos una firma de la orden ya está resuelta (APROBADO o
+// RECHAZADO), sin deshacer — pedido explícito, 2026-12-16: editar o
+// anular una orden PENDIENTE ya no basta con que el estado sea PENDIENTE;
+// hace falta que TODAS sus firmas sigan sin resolver (o que ya no tenga
+// ninguna, es decir Borrador limpio). Antes bastaba con deshacer UNA sola
+// firma (una aprobación o, desde el 2026-12-15, un rechazo) para que la
+// orden volviera a ser editable/anulable aunque otras firmas siguieran
+// resueltas sin deshacer — ver anularFirmaOrdenCompraAction.
+export function tieneAlgunaFirmaResuelta(firmas: { estado: string }[]): boolean {
+  return firmas.some((f) => f.estado !== "PENDIENTE");
+}
+
+// Una OC/OS se puede editar o anular en Borrador siempre, y en PENDIENTE
+// solo mientras ninguna de sus firmas esté ya resuelta (ver
+// tieneAlgunaFirmaResuelta) — en APROBADO/RECHAZADO/ANULADO, nunca.
+export function ordenEditableOAnulable(orden: { estado: string; firmas: { estado: string }[] }): boolean {
+  if (orden.estado === "BORRADOR") return true;
+  if (orden.estado === "PENDIENTE") return !tieneAlgunaFirmaResuelta(orden.firmas);
+  return false;
+}
+
 export type ItemPendiente = {
   id: string; // SolicitudPedidoItem.id
   skuId: string;

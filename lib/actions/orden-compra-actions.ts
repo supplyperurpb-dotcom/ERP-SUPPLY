@@ -12,6 +12,7 @@ import {
   esComprador,
   montoEnUsd,
   obtenerAprobadoresEspeciales,
+  ordenEditableOAnulable,
   programaEntregaCompleto,
   puedeAnularOrden,
   puedeCrearOrdenAbierta,
@@ -80,11 +81,11 @@ export async function agregarSustentoOrdenCompraAction(
   const usuario = await getUsuarioActual();
   if (!usuario) return { error: "Debes iniciar sesión." };
 
-  const orden = await prisma.ordenCompra.findUnique({ where: { id: ordenCompraId } });
+  const orden = await prisma.ordenCompra.findUnique({ where: { id: ordenCompraId }, include: { firmas: true } });
   if (!orden) return { error: "La orden ya no existe." };
   if (!puedeEditarOrden(usuario, orden)) return { error: "No tienes permiso para editar esta orden." };
-  if (orden.estado !== "BORRADOR" && orden.estado !== "PENDIENTE") {
-    return { error: "Esta orden ya no se puede editar (está aprobada, rechazada o anulada)." };
+  if (!ordenEditableOAnulable(orden)) {
+    return { error: "Esta orden ya no se puede editar (está aprobada, rechazada, anulada, o ya tiene alguna firma resuelta)." };
   }
 
   const ultimo = await prisma.ordenCompraSustento.findFirst({ where: { ordenCompraId }, orderBy: { numero: "desc" } });
@@ -106,12 +107,12 @@ export async function eliminarSustentoOrdenCompraAction(sustentoId: string): Pro
 
   const sustento = await prisma.ordenCompraSustento.findUnique({
     where: { id: sustentoId },
-    include: { ordenCompra: true },
+    include: { ordenCompra: { include: { firmas: true } } },
   });
   if (!sustento) return { error: "Este sustento ya no existe." };
   if (!puedeEditarOrden(usuario, sustento.ordenCompra)) return { error: "No tienes permiso para editar esta orden." };
-  if (sustento.ordenCompra.estado !== "BORRADOR" && sustento.ordenCompra.estado !== "PENDIENTE") {
-    return { error: "Esta orden ya no se puede editar (está aprobada, rechazada o anulada)." };
+  if (!ordenEditableOAnulable(sustento.ordenCompra)) {
+    return { error: "Esta orden ya no se puede editar (está aprobada, rechazada, anulada, o ya tiene alguna firma resuelta)." };
   }
 
   await prisma.$transaction(async (tx) => {
@@ -140,11 +141,11 @@ export async function eliminarSustentoLegadoOrdenCompraAction(ordenCompraId: str
   const usuario = await getUsuarioActual();
   if (!usuario) return { error: "Debes iniciar sesión." };
 
-  const orden = await prisma.ordenCompra.findUnique({ where: { id: ordenCompraId } });
+  const orden = await prisma.ordenCompra.findUnique({ where: { id: ordenCompraId }, include: { firmas: true } });
   if (!orden) return { error: "La orden ya no existe." };
   if (!puedeEditarOrden(usuario, orden)) return { error: "No tienes permiso para editar esta orden." };
-  if (orden.estado !== "BORRADOR" && orden.estado !== "PENDIENTE") {
-    return { error: "Esta orden ya no se puede editar (está aprobada, rechazada o anulada)." };
+  if (!ordenEditableOAnulable(orden)) {
+    return { error: "Esta orden ya no se puede editar (está aprobada, rechazada, anulada, o ya tiene alguna firma resuelta)." };
   }
 
   await prisma.ordenCompra.update({ where: { id: ordenCompraId }, data: { archivo: null, nombreArchivo: null } });
@@ -747,13 +748,13 @@ export async function editarOrdenCompraAction(id: string, data: EditarOrdenCompr
     const usuario = await getUsuarioActual();
     if (!usuario) return { error: "Debes iniciar sesión para editar una orden." };
 
-    const orden = await prisma.ordenCompra.findUnique({ where: { id }, include: { items: true } });
+    const orden = await prisma.ordenCompra.findUnique({ where: { id }, include: { items: true, firmas: true } });
     if (!orden) return { error: "La orden ya no existe." };
     if (!puedeEditarOrden(usuario, orden)) {
       return { error: "No tienes permiso para editar esta orden." };
     }
-    if (orden.estado !== "BORRADOR" && orden.estado !== "PENDIENTE") {
-      return { error: "Esta orden ya no se puede editar (está aprobada, rechazada o anulada)." };
+    if (!ordenEditableOAnulable(orden)) {
+      return { error: "Esta orden ya no se puede editar (está aprobada, rechazada, anulada, o ya tiene alguna firma resuelta)." };
     }
     // Programa de Entregas obligatorio (pedido explícito, 2026-12-10), y no
     // aplica a Servicio (pedido explícito, 2026-12-11) — acá sí se conoce la
@@ -1028,7 +1029,7 @@ export async function anularOrdenCompraAction(id: string, comentario?: string): 
       return { error: "Solo un Comprador puede anular órdenes de compra." };
     }
 
-    const orden = await prisma.ordenCompra.findUnique({ where: { id } });
+    const orden = await prisma.ordenCompra.findUnique({ where: { id }, include: { firmas: true } });
     if (!orden) return { error: "La orden ya no existe." };
     // Cada comprador solo puede anular las órdenes que él mismo generó
     // (pedido explícito, 2026-12-02) — si la generó un compañero, no puede.
@@ -1038,13 +1039,19 @@ export async function anularOrdenCompraAction(id: string, comentario?: string): 
     if (orden.estado === "RECHAZADO" || orden.estado === "ANULADO") {
       return { error: "Esta orden ya no está activa." };
     }
-    // Pedido explícito: una orden ya aprobada no se puede anular
-    // directamente — primero hay que deshacer su(s) firma(s) de
-    // aprobación (ver anularFirmaOrdenCompraAction), que la regresa a
-    // BORRADOR o PENDIENTE según queden o no otras firmas vigentes.
     if (orden.estado === "APROBADO") {
       return {
         error: "Esta orden ya está aprobada. Para anularla, primero anula su(s) firma(s) de aprobación.",
+      };
+    }
+    // Pedido explícito, 2026-12-16: en PENDIENTE, con alguna firma ya
+    // resuelta (aprobada o rechazada) sin deshacer, tampoco se puede
+    // anular directamente — primero hay que deshacer esa(s) firma(s) (ver
+    // anularFirmaOrdenCompraAction), que la regresa a BORRADOR o PENDIENTE
+    // según queden o no otras firmas vigentes.
+    if (!ordenEditableOAnulable(orden)) {
+      return {
+        error: "Esta orden tiene alguna firma ya resuelta. Para anularla, primero anula esa(s) firma(s).",
       };
     }
 

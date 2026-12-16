@@ -34,6 +34,7 @@ import {
   estadoOrdenParaUsuario,
   firmaBloqueadaPorOrdenSecuencial,
   obtenerAprobadoresEspeciales,
+  ordenEditableOAnulable,
   puedeAnularOrden,
   resolverAprobadorEfectivo,
   rolQueDebeFirmarAntes,
@@ -133,15 +134,15 @@ export default async function OrdenCompraDetallePage({ params }: { params: Promi
   const estadoVisible = estadoOrdenParaUsuario(orden, usuario?.id, aprobadoresEspeciales);
 
   // Editar: quien la creó, o Comprador/ADMIN (mismo criterio que al
-  // crear) — en cualquier estado que no sea APROBADO/RECHAZADO/ANULADO
-  // (pedido explícito, 2026-11-25): incluso ya enviada a aprobación
-  // (PENDIENTE), no solo en BORRADOR — editarOrdenCompraAction borra sus
-  // firmas y la devuelve a BORRADOR, para que se vuelva a enviar a
-  // propósito.
+  // crear) — en Borrador siempre, y en PENDIENTE (pedido explícito,
+  // 2026-11-25: incluso ya enviada a aprobación, no solo en Borrador) solo
+  // mientras NINGUNA de sus firmas esté ya resuelta (pedido explícito,
+  // 2026-12-16: antes bastaba con deshacer una sola firma para reabrir la
+  // edición, aunque otras siguieran aprobadas/rechazadas sin deshacer —
+  // ver ordenEditableOAnulable) — editarOrdenCompraAction borra sus firmas
+  // y la devuelve a BORRADOR, para que se vuelva a enviar a propósito.
   const puedeEditar =
-    !!usuario &&
-    (orden.estado === "BORRADOR" || orden.estado === "PENDIENTE") &&
-    (esComprador(usuario) || orden.creadoPorId === usuario.id);
+    !!usuario && ordenEditableOAnulable(orden) && (esComprador(usuario) || orden.creadoPorId === usuario.id);
 
   // "Editar plan de entrega" (pedido explícito, 2026-12-10): mismo permiso
   // que editar la orden completa, pero SIN la restricción de estado — a
@@ -173,17 +174,13 @@ export default async function OrdenCompraDetallePage({ params }: { params: Promi
   // Anular una OC/OS es solo para Compradores — ya no hay excepción para
   // el Gerente de Supply Chain (pedido explícito, 2026-12-02) — salvo
   // Juan Rioja, que no debe tener esta opción aunque sea Comprador (ver
-  // puedeAnularOrden). Solo si no está ya aprobada — si lo está, primero
-  // hay que deshacer su(s) firma(s) de aprobación (ver mismo criterio en
-  // anularOrdenCompraAction) — y solo quien generó la orden puede
-  // anularla, ni siquiera otro Comprador puede anular la de un compañero.
+  // puedeAnularOrden). Mismo criterio de estado que editar (ver
+  // ordenEditableOAnulable): si ya tiene alguna firma resuelta, primero
+  // hay que deshacerla(s) (ver anularFirmaOrdenCompraAction) — y solo
+  // quien generó la orden puede anularla, ni siquiera otro Comprador puede
+  // anular la de un compañero.
   const puedeAnular =
-    !!usuario &&
-    puedeAnularOrden(usuario) &&
-    orden.creadoPorId === usuario.id &&
-    orden.estado !== "RECHAZADO" &&
-    orden.estado !== "ANULADO" &&
-    orden.estado !== "APROBADO";
+    !!usuario && puedeAnularOrden(usuario) && orden.creadoPorId === usuario.id && ordenEditableOAnulable(orden);
   const esServicio = orden.categoria === "SERVICIO";
 
   // Firma(s) que el usuario actual puede resolver ahora mismo: la de su

@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/shared/page-header";
 import { prisma } from "@/lib/db/prisma";
 import { getUsuarioActual } from "@/lib/auth/session";
-import { areaRestringidaParaJalarSolped, calcularSolicitudesConPendientes, esComprador } from "@/lib/compras";
+import { areaRestringidaParaJalarSolped, calcularSolicitudesConPendientes, esComprador, ordenEditableOAnulable } from "@/lib/compras";
 import { obtenerValoresActivos, obtenerCamposCostosAgrupados } from "@/lib/listas";
 import { fechaInputValue } from "@/lib/utils";
 import { NOMBRE_ORDEN, type CategoriaCompraCodigo } from "@/lib/constants/compras";
@@ -13,19 +13,17 @@ export default async function EditarOrdenCompraPage({ params }: { params: Promis
 
   const orden = await prisma.ordenCompra.findUnique({
     where: { id },
-    include: { items: { include: { sku: true, entregas: true } }, sustentos: { orderBy: { numero: "asc" } } },
+    include: { items: { include: { sku: true, entregas: true } }, sustentos: { orderBy: { numero: "asc" } }, firmas: true },
   });
   if (!orden) notFound();
 
   const usuario = await getUsuarioActual();
   // Mismo criterio que editarOrdenCompraAction: quien la creó, o
-  // Comprador/ADMIN — en cualquier estado que no sea APROBADO/RECHAZADO/
-  // ANULADO (pedido explícito, 2026-11-25): incluso ya enviada a
-  // aprobación (PENDIENTE), no solo en BORRADOR.
-  const puedeEditar =
-    !!usuario &&
-    (orden.estado === "BORRADOR" || orden.estado === "PENDIENTE") &&
-    (esComprador(usuario) || orden.creadoPorId === usuario.id);
+  // Comprador/ADMIN — en Borrador siempre, y en PENDIENTE (pedido
+  // explícito, 2026-11-25: incluso ya enviada a aprobación, no solo en
+  // Borrador) solo mientras ninguna de sus firmas esté ya resuelta (ver
+  // ordenEditableOAnulable).
+  const puedeEditar = !!usuario && ordenEditableOAnulable(orden) && (esComprador(usuario) || orden.creadoPorId === usuario.id);
   if (!puedeEditar) notFound();
 
   const categoria = orden.categoria as CategoriaCompraCodigo;

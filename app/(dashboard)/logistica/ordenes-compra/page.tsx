@@ -11,6 +11,7 @@ import {
   estadoOrdenParaUsuario,
   firmaBloqueadaPorOrdenSecuencial,
   obtenerOrdenesCompraVisibles,
+  ordenEditableOAnulable,
   puedeAnularOrden,
   puedeCrearOrdenAbierta,
   puedeCrearOrdenDirecta,
@@ -47,12 +48,7 @@ export default async function OrdenesCompraPage() {
   const creadorPorId = new Map(creadores.map((u) => [u.id, codigoAprobador(u.nombres, u.apellidos)]));
 
   const filas: FilaOrdenCompra[] = ordenes.map((orden) => {
-    const puedeAnular =
-      puedeAnularGlobal &&
-      orden.creadoPorId === usuario?.id &&
-      orden.estado !== "RECHAZADO" &&
-      orden.estado !== "ANULADO" &&
-      orden.estado !== "APROBADO";
+    const puedeAnular = puedeAnularGlobal && orden.creadoPorId === usuario?.id && ordenEditableOAnulable(orden);
     const firmaPendientePropia =
       usuario && (orden.estado === "BORRADOR" || orden.estado === "PENDIENTE")
         ? orden.firmas.find(
