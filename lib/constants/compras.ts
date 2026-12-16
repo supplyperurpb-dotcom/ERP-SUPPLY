@@ -199,7 +199,7 @@ export const ROLES_APROBADOR_ESPECIAL = [
   { valor: "GERENTE_SUPPLY", nombre: "Gerente de Supply Chain" },
   { valor: "DISTRICT_CONTROLLER", nombre: "District Controller" },
   { valor: "GERENTE_GENERAL", nombre: "Gerente General" },
-  { valor: "GERENTE_RRHH", nombre: "Gerente de RRHH" },
+  { valor: "GERENTE_RRHH", nombre: "Gerente de Recursos Humanos" },
 ] as const;
 
 export type RolAprobadorEspecialCodigo = (typeof ROLES_APROBADOR_ESPECIAL)[number]["valor"];
