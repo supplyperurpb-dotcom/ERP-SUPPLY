@@ -20,6 +20,7 @@ import {
   rolesFirmaRequeridos,
   rolQueDebeFirmarAntes,
   siguienteNumeroOrden,
+  validarAreaItemsSolped,
 } from "@/lib/compras";
 import {
   ordenCompraSchema,
@@ -190,6 +191,9 @@ export async function crearOrdenCompraAction(data: OrdenCompraInput): Promise<Or
   for (const item of items) {
     cantidadPorItem.set(item.solicitudPedidoItemId, (cantidadPorItem.get(item.solicitudPedidoItemId) ?? 0) + item.cantidad);
   }
+
+  const errorArea = await validarAreaItemsSolped(prisma, [...cantidadPorItem.keys()], usuario);
+  if (errorArea) return { error: errorArea };
 
   const subtotales = items.map((item) => Math.round(item.cantidad * item.precioUnitario * 100) / 100);
   const subtotal = subtotales.reduce((a, b) => a + b, 0);
@@ -786,6 +790,9 @@ export async function editarOrdenCompraAction(id: string, data: EditarOrdenCompr
         (cantidadNuevaPorItemSolped.get(item.solicitudPedidoItemId) ?? 0) + item.cantidad
       );
     }
+
+    const errorArea = await validarAreaItemsSolped(prisma, [...cantidadNuevaPorItemSolped.keys()], usuario);
+    if (errorArea) return { error: errorArea };
 
     const subtotalesExistentes = itemsExistentes.map((item) => Math.round(item.cantidad * item.precioUnitario * 100) / 100);
     const subtotalesNuevos = itemsNuevos.map((item) => Math.round(item.cantidad * item.precioUnitario * 100) / 100);

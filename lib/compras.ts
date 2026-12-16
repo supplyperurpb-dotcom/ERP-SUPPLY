@@ -78,6 +78,39 @@ export function puedeCrearOrdenAbierta(usuario: { roles: RolNombre[]; area: stri
   return esComprador(usuario) && esCompradorDeSupplyChain(usuario);
 }
 
+// Qué área usar como filtro al jalar ítems pendientes de Solped hacia una
+// OC/OS (ver calcularSolicitudesConPendientes): null = sin restricción (ve
+// Solpeds de cualquier área), para ADMIN y Compradores de Supply Chain —
+// un Comprador de otra área solo debe ver (y poder jalar) ítems de Solpeds
+// de su propia área, pedido explícito, 2026-12-16.
+export function areaRestringidaParaJalarSolped(usuario: { roles: RolNombre[]; area: string | null }): AreaEmpresaCodigo | null {
+  if (esCompradorDeSupplyChain(usuario)) return null;
+  return (usuario.area as AreaEmpresaCodigo) ?? null;
+}
+
+// Verificación del lado del servidor (no solo ocultar la opción en la UI,
+// pedido explícito, 2026-12-16) de que ningún ítem de Solped que se está
+// jalando hacia una OC/OS pertenezca a una Solped fuera del área permitida
+// del Comprador (ver areaRestringidaParaJalarSolped). Null = sin problema.
+export async function validarAreaItemsSolped(
+  db: Db,
+  idsItems: string[],
+  usuario: { roles: RolNombre[]; area: string | null }
+): Promise<string | null> {
+  const areaRestringida = areaRestringidaParaJalarSolped(usuario);
+  if (!areaRestringida || idsItems.length === 0) return null;
+
+  const items = await db.solicitudPedidoItem.findMany({
+    where: { id: { in: idsItems } },
+    include: { solicitudPedido: { select: { area: true, numero: true } } },
+  });
+  const fueraDeArea = items.find((i) => i.solicitudPedido.area !== areaRestringida);
+  if (fueraDeArea) {
+    return `No tienes permiso para jalar ítems de la solicitud ${fueraDeArea.solicitudPedido.numero}: es de otra área.`;
+  }
+  return null;
+}
+
 // Valor "Packing" de la lista de Campo (ver lib/listas.ts, CAMPO): solo lo
 // deben poder ver/elegir los compradores y Carlos Gozzer (aprobador de
 // Supply Chain) — pedido explícito del cliente, 2026-11-12. Usa el mismo
@@ -135,14 +168,25 @@ export type SolicitudConPendientes = {
 // `categoria`, si se pasa, restringe a solicitudes COMPRA o SERVICIO: una OC
 // solo puede jalar de solicitudes COMPRA, una OS solo de SERVICIO, nunca
 // mezcladas en un mismo documento.
+//
+// `areaRestringida`, si se pasa (pedido explícito, 2026-12-16: un Comprador
+// que no es de Supply Chain, ver puedeCrearOrdenDirecta/puedeCrearOrdenAbierta,
+// solo debe poder jalar ítems de Solpeds de su propia área al armar una OC/OS
+// "Con Solped" — no de cualquier área), restringe a solicitudes de esa
+// Gerencia (SolicitudPedido.area) exclusivamente.
 export async function calcularSolicitudesConPendientes(
   db: Db = prisma,
-  categoria?: CategoriaCompraCodigo
+  categoria?: CategoriaCompraCodigo,
+  areaRestringida?: AreaEmpresaCodigo | null
 ): Promise<SolicitudConPendientes[]> {
   // Solo las solicitudes APROBADAS pueden jalarse hacia una OC: las que
   // están en borrador/pendiente de aprobación o fueron rechazadas, no.
   const solicitudes = await db.solicitudPedido.findMany({
-    where: { estado: "APROBADO", ...(categoria ? { categoria } : {}) },
+    where: {
+      estado: "APROBADO",
+      ...(categoria ? { categoria } : {}),
+      ...(areaRestringida ? { area: areaRestringida as AreaEmpresa } : {}),
+    },
     include: { items: { include: { sku: true } } },
     orderBy: { fecha: "asc" },
   });

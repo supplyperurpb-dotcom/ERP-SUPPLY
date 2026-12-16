@@ -2,7 +2,13 @@ import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/shared/page-header";
 import { prisma } from "@/lib/db/prisma";
 import { getUsuarioActual } from "@/lib/auth/session";
-import { calcularSolicitudesConPendientes, esComprador, puedeCrearOrdenAbierta, siguienteNumeroOrden } from "@/lib/compras";
+import {
+  areaRestringidaParaJalarSolped,
+  calcularSolicitudesConPendientes,
+  esComprador,
+  puedeCrearOrdenAbierta,
+  siguienteNumeroOrden,
+} from "@/lib/compras";
 import { obtenerValoresActivos } from "@/lib/listas";
 import { NOMBRE_ORDEN, type CategoriaCompraCodigo, type TipoOrdenCodigo } from "@/lib/constants/compras";
 import { OrdenCompraForm } from "./orden-compra-form";
@@ -21,7 +27,7 @@ export default async function NuevaOrdenCompraPage({
   if (tipoOrden === "ABIERTA" && !puedeCrearOrdenAbierta(usuario)) redirect("/logistica/ordenes-compra");
 
   const [solicitudes, proveedores, existentes, centrosCosto, condicionesPago] = await Promise.all([
-    calcularSolicitudesConPendientes(prisma, categoriaSeleccionada),
+    calcularSolicitudesConPendientes(prisma, categoriaSeleccionada, areaRestringidaParaJalarSolped(usuario)),
     prisma.proveedor.findMany({ where: { activo: true }, orderBy: { razonSocial: "asc" } }),
     // Correlativo COMPARTIDO entre OC y OS (pedido explícito, 2026-11-27):
     // ya no se filtra por categoría.

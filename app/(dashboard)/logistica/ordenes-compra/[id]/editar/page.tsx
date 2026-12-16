@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/shared/page-header";
 import { prisma } from "@/lib/db/prisma";
 import { getUsuarioActual } from "@/lib/auth/session";
-import { calcularSolicitudesConPendientes, esComprador } from "@/lib/compras";
+import { areaRestringidaParaJalarSolped, calcularSolicitudesConPendientes, esComprador } from "@/lib/compras";
 import { obtenerValoresActivos, obtenerCamposCostosAgrupados } from "@/lib/listas";
 import { fechaInputValue } from "@/lib/utils";
 import { NOMBRE_ORDEN, type CategoriaCompraCodigo } from "@/lib/constants/compras";
@@ -38,7 +38,7 @@ export default async function EditarOrdenCompraPage({ params }: { params: Promis
   const [proveedores, skus, solicitudesPendientes, centrosCosto, camposCostos, condicionesPago] = await Promise.all([
     prisma.proveedor.findMany({ where: { activo: true }, orderBy: { razonSocial: "asc" } }),
     esDirecta ? prisma.sku.findMany({ where: { activo: true }, orderBy: { codigo: "asc" } }) : Promise.resolve([]),
-    esDirecta ? Promise.resolve([]) : calcularSolicitudesConPendientes(prisma, categoria),
+    esDirecta ? Promise.resolve([]) : calcularSolicitudesConPendientes(prisma, categoria, areaRestringidaParaJalarSolped(usuario!)),
     esDirecta ? obtenerValoresActivos("CENTRO_COSTO") : Promise.resolve([]),
     esDirecta ? obtenerCamposCostosAgrupados() : Promise.resolve([]),
     obtenerValoresActivos("CONDICION_PAGO"),
