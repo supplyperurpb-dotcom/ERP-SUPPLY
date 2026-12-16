@@ -44,7 +44,10 @@ export const UNIDADES_MEDIDA_AGROQUIMICO = [
 //     sea un filtro o cartucho (no tienen subfamilia propia, se
 //     reconocen por la descripción) -> esos van a Suministros
 //   - Suministros (SU/NVSU)                        -> Suministros, salvo
-//     subfamilia Combustibles -> Combustible, subfamilia Embalaje (ver
+//     subfamilia Combustibles Y sea el combustible en sí (Gasohol/Diesel,
+//     ver esCombustibleReal) -> Combustible (otros códigos de esa
+//     subfamilia, como galoneras o aceite, van a Suministros igual que
+//     cualquier otro SU), subfamilia Embalaje (ver
 //     SUBFAMILIA_MATERIALES_EMPAQUE_SKU) -> Empaques
 // null = sin restricción (Servicios).
 // ---------------------------------------------------------------------
@@ -77,6 +80,18 @@ function esFiltroOCartuchoOsmosis(descripcion: string): boolean {
   return /FILTRO|CARTUCHO/i.test(descripcion);
 }
 
+// Dentro de la subfamilia "Combustibles" (Suministros), solo el combustible
+// en sí (Gasohol Premium, Gasohol Regular, Diesel) debe quedar exclusivo
+// del Almacén Combustible — pedido explícito, 2026-12-16: antes CUALQUIER
+// código de esa subfamilia quedaba atado a Combustible, lo que bloqueaba
+// accesorios como galoneras o aceite (p. ej. "GALONERA BLACKSMIT 20LT",
+// "SERAPHIN 5 GALONES") que en realidad se ingresan y consumen desde
+// Suministros. El resto de esos accesorios cae al "SUMINISTROS" genérico
+// más abajo, como cualquier otro código SU sin subfamilia especial.
+function esCombustibleReal(descripcion: string): boolean {
+  return /GASOHOL|DIESEL/i.test(descripcion);
+}
+
 // Excepción puntual (pedido explícito, 2026-12-09): GRAPA TIPO PIÑA se
 // maneja e ingresa/consume/traslada desde Almacén Suministros, no desde
 // Empaques, aunque su subfamilia siga siendo "Embalaje" igual que el resto
@@ -91,7 +106,7 @@ export function categoriaAlmacenExigidaPorSku(sku: { codigo: string; descripcion
   if (codigo.startsWith("FE")) return "FERTILIZANTES";
   if (codigo.startsWith("OS")) return esFiltroOCartuchoOsmosis(sku.descripcion) ? "SUMINISTROS" : "PESTICIDAS";
   if (codigo.startsWith("SU")) {
-    if (sku.subfamilia === "Combustibles") return "COMBUSTIBLE";
+    if (sku.subfamilia === "Combustibles" && esCombustibleReal(sku.descripcion)) return "COMBUSTIBLE";
     if (sku.subfamilia === SUBFAMILIA_MATERIALES_EMPAQUE_SKU) return "EMPAQUES";
     return "SUMINISTROS";
   }
