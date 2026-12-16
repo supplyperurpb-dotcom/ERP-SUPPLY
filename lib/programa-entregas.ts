@@ -6,6 +6,8 @@ export type FiltrosProgramaEntregas = {
   hasta?: string;
   /** Busca por código/descripción de producto, proveedor o N.º de OC/OS, todo en un solo campo. */
   busqueda?: string;
+  /** Ids de usuarios cuya OC/OS sí se puede ver (ver areaRestringidaDelUsuario en lib/compras.ts). `null`/ausente = sin restricción. */
+  idsCreadoresPermitidos?: string[] | null;
 };
 
 export type FilaProgramaEntregas = {
@@ -37,6 +39,9 @@ export async function obtenerEntregasProgramadas(filtros: FiltrosProgramaEntrega
   const where: Prisma.OrdenCompraEntregaWhereInput = {
     AND: [
       { ordenCompraItem: { ordenCompra: { estado: "APROBADO" } } },
+      filtros.idsCreadoresPermitidos
+        ? { ordenCompraItem: { ordenCompra: { creadoPorId: { in: filtros.idsCreadoresPermitidos } } } }
+        : {},
       filtros.desde ? { fechaTentativa: { gte: new Date(filtros.desde) } } : {},
       filtros.hasta ? { fechaTentativa: { lte: new Date(filtros.hasta) } } : {},
       busqueda

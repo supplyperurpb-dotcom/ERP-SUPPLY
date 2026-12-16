@@ -9,6 +9,8 @@ import { FiltroRangoFecha } from "@/components/shared/filtro-rango-fecha";
 import { KPICard } from "@/components/ui/cards/kpi-card";
 import { formatMoneda } from "@/lib/utils";
 import { convertirAUsd, type MonedaCodigo } from "@/lib/constants/moneda";
+import { getUsuarioActual } from "@/lib/auth/session";
+import { areaRestringidaDelUsuario, idsUsuariosDeArea } from "@/lib/compras";
 import { obtenerEntregasProgramadas } from "@/lib/programa-entregas";
 import { ProgramaEntregasView } from "./programa-entregas-view";
 
@@ -21,10 +23,15 @@ type SearchParams = {
 export default async function ProgramaEntregasPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
 
+  const usuario = await getUsuarioActual();
+  const areaRestringida = usuario ? areaRestringidaDelUsuario(usuario) : null;
+  const idsCreadoresPermitidos = areaRestringida ? await idsUsuariosDeArea(areaRestringida) : null;
+
   const filas = await obtenerEntregasProgramadas({
     desde: sp.desde || undefined,
     hasta: sp.hasta || undefined,
     busqueda: sp.busqueda || undefined,
+    idsCreadoresPermitidos,
   });
 
   // Tarjetas de resumen: siempre a partir del MISMO arreglo ya filtrado

@@ -56,26 +56,27 @@ export function esComprador(usuario: { roles: RolNombre[] }): boolean {
   return usuario.roles.includes(ROLES.ADMIN) || usuario.roles.includes(ROLES.COMPRADORES);
 }
 
-// ADMIN, o un Comprador de Supply Chain — el único tramo que maneja
-// compras/servicios fuera del flujo normal "con Solped y Estándar". Un
-// Comprador de otra área (RRHH, Producción, etc.) queda acotado a eso. Ver
-// puedeCrearOrdenDirecta y puedeCrearOrdenAbierta más abajo, y también
-// obtenerOrdenesCompraVisibles (mismo criterio para la visibilidad de las
-// OC/OS de otras áreas).
-function esCompradorDeSupplyChain(usuario: { roles: RolNombre[]; area: string | null }): boolean {
+// ADMIN, o cualquiera de área Supply Chain — el único tramo sin
+// restricción de área en todo el módulo de Compras (crear Directa/Abierta,
+// jalar ítems de Solped de cualquier área, ver el Programa de Entregas
+// completo, etc.). Un usuario de otra área (RRHH, Producción, etc.) queda
+// acotado a lo de su propia área en cada uno de esos puntos — ver
+// puedeCrearOrdenDirecta, puedeCrearOrdenAbierta, areaRestringidaParaJalarSolped
+// y areaRestringidaDelUsuario más abajo, y obtenerOrdenesCompraVisibles.
+function tieneAccesoSinRestriccionDeArea(usuario: { roles: RolNombre[]; area: string | null }): boolean {
   return usuario.roles.includes(ROLES.ADMIN) || usuario.area === "SUPPLY_CHAIN";
 }
 
 // Una orden Directa (sin Solped de origen) — pedido explícito, 2026-12-16.
 export function puedeCrearOrdenDirecta(usuario: { roles: RolNombre[]; area: string | null }): boolean {
-  return esComprador(usuario) && esCompradorDeSupplyChain(usuario);
+  return esComprador(usuario) && tieneAccesoSinRestriccionDeArea(usuario);
 }
 
 // Una orden Abierta (tipoOrden ABIERTA, con vigencia) incluso viniendo de
 // una Solped — pedido explícito, 2026-12-16: un Comprador de otra área
 // solo puede emitir Estándar.
 export function puedeCrearOrdenAbierta(usuario: { roles: RolNombre[]; area: string | null }): boolean {
-  return esComprador(usuario) && esCompradorDeSupplyChain(usuario);
+  return esComprador(usuario) && tieneAccesoSinRestriccionDeArea(usuario);
 }
 
 // Qué área usar como filtro al jalar ítems pendientes de Solped hacia una
@@ -84,8 +85,25 @@ export function puedeCrearOrdenAbierta(usuario: { roles: RolNombre[]; area: stri
 // un Comprador de otra área solo debe ver (y poder jalar) ítems de Solpeds
 // de su propia área, pedido explícito, 2026-12-16.
 export function areaRestringidaParaJalarSolped(usuario: { roles: RolNombre[]; area: string | null }): AreaEmpresaCodigo | null {
-  if (esCompradorDeSupplyChain(usuario)) return null;
+  if (tieneAccesoSinRestriccionDeArea(usuario)) return null;
   return (usuario.area as AreaEmpresaCodigo) ?? null;
+}
+
+// Qué área usar como filtro general (no específico de Comprador): null =
+// sin restricción (ADMIN o área Supply Chain), para cualquier otro usuario
+// el área propia — usado por el Programa de Entregas (pedido explícito,
+// 2026-12-16: un usuario que no es de Supply Chain solo debe ver las OC/OS
+// generadas por alguien de su misma área; en RRHH, solo las de RRHH).
+export function areaRestringidaDelUsuario(usuario: { roles: RolNombre[]; area: string | null }): AreaEmpresaCodigo | null {
+  if (tieneAccesoSinRestriccionDeArea(usuario)) return null;
+  return (usuario.area as AreaEmpresaCodigo) ?? null;
+}
+
+// Ids de todos los usuarios de un área puntual — para filtrar por
+// OrdenCompra.creadoPorId (que no tiene relación Prisma declarada, ver
+// comentario en obtenerOrdenesCompraVisibles).
+export async function idsUsuariosDeArea(area: AreaEmpresaCodigo, db: Db = prisma): Promise<string[]> {
+  return (await db.usuario.findMany({ where: { area: area as AreaEmpresa }, select: { id: true } })).map((u) => u.id);
 }
 
 // Verificación del lado del servidor (no solo ocultar la opción en la UI,
@@ -546,9 +564,7 @@ export async function obtenerOrdenesCompraVisibles<T extends Prisma.OrdenCompraI
   // módulo).
   const esCompradorAcotadoASuArea = esCompradorUsuario && !puedeCrearOrdenDirecta(usuario!);
   const idsCreadoresDeSuArea =
-    esCompradorAcotadoASuArea && usuario?.area
-      ? (await prisma.usuario.findMany({ where: { area: usuario.area as AreaEmpresa }, select: { id: true } })).map((u) => u.id)
-      : null;
+    esCompradorAcotadoASuArea && usuario?.area ? await idsUsuariosDeArea(usuario.area as AreaEmpresaCodigo) : null;
 
   const ordenesCandidatas = (await prisma.ordenCompra.findMany({
     where: {
