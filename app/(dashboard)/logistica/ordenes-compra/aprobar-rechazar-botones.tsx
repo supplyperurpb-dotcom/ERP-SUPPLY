@@ -2,7 +2,7 @@
 
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, X, Ban, Undo2, Lock, LockOpen, Send, ArrowLeft } from "lucide-react";
+import { Check, X, Ban, Undo2, Lock, LockOpen, Send, ArrowLeft, Bell } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useConfirm, usePrompt } from "@/components/shared/confirm-dialog-provider";
@@ -13,6 +13,7 @@ import {
   cerrarPosicionOrdenCompraItemAction,
   reabrirPosicionOrdenCompraItemAction,
   enviarAprobacionOrdenCompraAction,
+  solicitarAnulacionOrdenCompraAction,
 } from "@/lib/actions/orden-compra-actions";
 
 // Vuelve a la pantalla anterior (lista de OC/OS u otra), con lo que esa
@@ -206,6 +207,43 @@ export function AnularOrdenBoton({
     <Button variant="outline" size="sm" disabled={pending} onClick={handleAnular} className="text-destructive hover:text-destructive">
       <Ban className="mr-1 h-4 w-4" />
       Anular
+    </Button>
+  );
+}
+
+// Pide que se le avise al aprobador que corresponda (en orden de rango,
+// ver rolQueDebeDeshacerAnulacion) que deshaga su firma, para poder
+// anular una orden que ya no es editable/anulable directo (APROBADA, o
+// PENDIENTE con alguna firma resuelta sin deshacer) — ver
+// solicitarAnulacionOrdenCompraAction. Solo aparece mientras no haya ya
+// una solicitud activa (ver puedeSolicitarAnulacion).
+export function SolicitarAnulacionBoton({ id, numero }: { id: string; numero: string }) {
+  const [pending, startTransition] = useTransition();
+  const router = useRouter();
+  const confirmar = useConfirm();
+
+  async function handleSolicitar() {
+    if (
+      !(await confirmar(
+        `¿Solicitar la anulación de ${numero}? Se le avisará al aprobador correspondiente que debe deshacer su firma.`
+      ))
+    )
+      return;
+    startTransition(async () => {
+      const resultado = await solicitarAnulacionOrdenCompraAction(id);
+      if (resultado?.error) {
+        toast.error(resultado.error);
+        return;
+      }
+      toast.success(`Anulación de ${numero} solicitada`);
+      router.refresh();
+    });
+  }
+
+  return (
+    <Button variant="outline" size="sm" disabled={pending} onClick={handleSolicitar}>
+      <Bell className="mr-1 h-4 w-4" />
+      Solicitar Anulación
     </Button>
   );
 }

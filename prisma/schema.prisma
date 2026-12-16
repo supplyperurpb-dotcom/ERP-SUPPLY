@@ -1057,6 +1057,16 @@ model OrdenCompra {
   aprobadoPorId     String?
   fechaAprobacion   DateTime?
   comentarioRechazo String?
+  // "Solicitar Anulación" (pedido explícito, 2026-12-16): quien generó la
+  // orden pide que se le avise a los aprobadores que deben deshacer su
+  // firma para poder anularla (ver puedeSolicitarAnulacion/
+  // rolQueDebeDeshacerAnulacion en lib/compras.ts). Se limpia solo cuando
+  // ya no queda ninguna firma APROBADO (la orden vuelve a BORRADOR, ver
+  // anularFirmaOrdenCompraAction) — en ese punto quien la generó ya puede
+  // anularla directo, sin pedir nada más.
+  anulacionSolicitada      Boolean   @default(false)
+  anulacionSolicitadaPorId String?
+  anulacionSolicitadaFecha DateTime?
   // Sustento adjunto al generar la orden, de antes de admitir varios (ver
   // OrdenCompraSustento más abajo, 2026-11-27) — se mantiene solo para no
   // romper las órdenes creadas antes de ese cambio (ya no se escribe en

@@ -169,6 +169,26 @@ export function ordenEditableOAnulable(orden: { estado: string; firmas: { estado
   return false;
 }
 
+// "Solicitar Anulación" (pedido explícito, 2026-12-16): cuando una orden
+// ya no es editable/anulable directo porque tiene alguna firma resuelta
+// sin deshacer (APROBADA del todo, o PENDIENTE con alguna firma ya
+// resuelta), quien la generó puede pedir que se la avisen a los
+// aprobadores que deben deshacer su firma — ver
+// solicitarAnulacionOrdenCompraAction/rolQueDebeDeshacerAnulacion. No
+// aplica a RECHAZADO/ANULADO (ya son estados terminales, sin firma que
+// deshacer vía este flujo), ni si ya es editable/anulable directo (no
+// hace falta pedir nada), ni si ya hay una solicitud activa.
+export function puedeSolicitarAnulacion(
+  usuario: { roles: RolNombre[]; email: string },
+  orden: { estado: string; firmas: { estado: string }[]; creadoPorId: string | null; anulacionSolicitada: boolean },
+  usuarioId: string
+): boolean {
+  if (orden.estado !== "APROBADO" && orden.estado !== "PENDIENTE") return false;
+  if (ordenEditableOAnulable(orden)) return false;
+  if (orden.anulacionSolicitada) return false;
+  return puedeAnularOrden(usuario) && orden.creadoPorId === usuarioId;
+}
+
 export type ItemPendiente = {
   id: string; // SolicitudPedidoItem.id
   skuId: string;
@@ -540,6 +560,23 @@ export function firmaBloqueadaPorOrdenSecuencial(
   rolAResolver: RolAprobadorEspecialCodigo
 ): boolean {
   return rolQueDebeFirmarAntes(firmas, rolAResolver) !== null;
+}
+
+// Rol de más alto rango, entre los que esta orden tiene efectivamente
+// APROBADO, al que le toca deshacer su firma para que una "Solicitud de
+// anulación" avance — el inverso exacto de ORDEN_SECUENCIAL_FIRMAS (pedido
+// explícito, 2026-12-16): Gerente General primero, luego District
+// Controller, luego Gerente de Supply Chain y por último Gerente de RRHH
+// si también firmó. undefined si ya no queda ninguna firma APROBADO (la
+// orden volvió a BORRADOR, ver anularFirmaOrdenCompraAction).
+export function rolQueDebeDeshacerAnulacion(
+  firmas: { rol: RolAprobadorEspecialCodigo; estado: string }[]
+): RolAprobadorEspecialCodigo | undefined {
+  for (let i = ORDEN_SECUENCIAL_FIRMAS.length - 1; i >= 0; i--) {
+    const rol = ORDEN_SECUENCIAL_FIRMAS[i];
+    if (firmas.some((f) => f.rol === rol && f.estado === "APROBADO")) return rol;
+  }
+  return undefined;
 }
 
 const ROLES_ESPECIALES_VISIBILIDAD = ["GERENTE_RRHH", "GERENTE_SUPPLY", "DISTRICT_CONTROLLER", "GERENTE_GENERAL"] as const;

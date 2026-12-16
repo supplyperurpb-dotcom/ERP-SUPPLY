@@ -14,6 +14,7 @@ import {
   ReabrirPosicionBoton,
   EnviarAprobacionBoton,
   AnteriorBoton,
+  SolicitarAnulacionBoton,
 } from "../aprobar-rechazar-botones";
 import { SeguimientoOrdenDialog, type ItemSeguimientoOrden } from "./seguimiento-orden-dialog";
 import { EditarPlanEntregaDialog, type ItemPlanEntrega } from "./editar-plan-entrega-dialog";
@@ -36,7 +37,9 @@ import {
   obtenerAprobadoresEspeciales,
   ordenEditableOAnulable,
   puedeAnularOrden,
+  puedeSolicitarAnulacion,
   resolverAprobadorEfectivo,
+  rolQueDebeDeshacerAnulacion,
   rolQueDebeFirmarAntes,
 } from "@/lib/compras";
 import type { EstadoDocumento, EstadoFirma } from "@prisma/client";
@@ -181,6 +184,17 @@ export default async function OrdenCompraDetallePage({ params }: { params: Promi
   // anular la de un compañero.
   const puedeAnular =
     !!usuario && puedeAnularOrden(usuario) && orden.creadoPorId === usuario.id && ordenEditableOAnulable(orden);
+
+  // "Solicitar Anulación" (pedido explícito, 2026-12-16): cuando la orden
+  // ya no es anulable directo (ver arriba), quien la generó puede pedir
+  // que se avise, en orden de rango, a quien tenga que deshacer su firma
+  // (ver puedeSolicitarAnulacion/rolQueDebeDeshacerAnulacion en
+  // lib/compras.ts y la notificación en lib/notificaciones.ts).
+  const puedeSolicitarAnulacionFlag = !!usuario && puedeSolicitarAnulacion(usuario, orden, usuario.id);
+  const rolPendienteDeshacer = orden.anulacionSolicitada ? rolQueDebeDeshacerAnulacion(orden.firmas) : undefined;
+  const aprobadorPendienteDeshacer = rolPendienteDeshacer
+    ? resolverAprobadorEfectivo(rolPendienteDeshacer, aprobadoresEspeciales)
+    : undefined;
   const esServicio = orden.categoria === "SERVICIO";
 
   // Firma(s) que el usuario actual puede resolver ahora mismo: la de su
@@ -310,6 +324,7 @@ export default async function OrdenCompraDetallePage({ params }: { params: Promi
             {puedeAnular && (
               <AnularOrdenBoton id={orden.id} numero={orden.numero} redirectTo="/logistica/ordenes-compra" />
             )}
+            {puedeSolicitarAnulacionFlag && <SolicitarAnulacionBoton id={orden.id} numero={orden.numero} />}
             <Button variant="outline" asChild>
               <a href={`/api/pdf/orden-compra/${orden.id}`} target="_blank" rel="noopener noreferrer">
                 <FileDown className="mr-2 h-4 w-4" />
@@ -438,6 +453,21 @@ export default async function OrdenCompraDetallePage({ params }: { params: Promi
             <div className="sm:col-span-2 lg:col-span-4">
               <p className="text-muted-foreground">{orden.estado === "ANULADO" ? "Motivo de la anulación" : "Motivo del rechazo"}</p>
               <p className="font-medium">{orden.comentarioRechazo}</p>
+            </div>
+          )}
+          {orden.anulacionSolicitada && (
+            <div className="sm:col-span-2 lg:col-span-4">
+              <p className="text-muted-foreground">Anulación solicitada</p>
+              <p className="font-medium">
+                {rolPendienteDeshacer
+                  ? `Pendiente de que ${nombreRolEspecial(rolPendienteDeshacer)}${
+                      aprobadorPendienteDeshacer ? ` (${aprobadorPendienteDeshacer.nombre})` : ""
+                    } deshaga su aprobación`
+                  : "Ya no quedan firmas por deshacer — puede anularse directo"}
+              </p>
+              {orden.anulacionSolicitadaFecha && (
+                <p className="text-xs text-muted-foreground">{formatDateTime(orden.anulacionSolicitadaFecha)}</p>
+              )}
             </div>
           )}
         </CardContent>

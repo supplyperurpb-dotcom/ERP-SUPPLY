@@ -17,6 +17,7 @@ import {
   puedeAnularOrden,
   puedeCrearOrdenAbierta,
   puedeCrearOrdenDirecta,
+  puedeSolicitarAnulacion,
   resolverAprobadorEfectivo,
   rolesFirmaRequeridos,
   rolQueDebeFirmarAntes,
@@ -706,6 +707,13 @@ export async function anularFirmaOrdenCompraAction(
           aprobadoPorId: null,
           fechaAprobacion: null,
           comentarioRechazo: null,
+          // Si ya no queda ninguna firma APROBADO (vuelve a BORRADOR), se
+          // limpia cualquier "Solicitud de anulación" activa — ya no hay
+          // nada que deshacer, quien generó la orden puede anularla directo
+          // (ver puedeSolicitarAnulacion/ordenEditableOAnulable).
+          ...(quedaAlgunaAprobada
+            ? {}
+            : { anulacionSolicitada: false, anulacionSolicitadaPorId: null, anulacionSolicitadaFecha: null }),
         },
       });
     });
@@ -716,6 +724,43 @@ export async function anularFirmaOrdenCompraAction(
   } catch (e) {
     console.error("Error inesperado en anularFirmaOrdenCompraAction:", e);
     return { error: e instanceof Error ? e.message : "Error inesperado al anular la firma." };
+  }
+}
+
+// "Solicitar Anulación" (pedido explícito, 2026-12-16): quien generó una
+// orden que ya no es editable/anulable directo (APROBADA del todo, o
+// PENDIENTE con alguna firma resuelta sin deshacer) pide que se le avise
+// al aprobador que corresponda deshacer su firma — ver
+// puedeSolicitarAnulacion/rolQueDebeDeshacerAnulacion y la notificación en
+// lib/notificaciones.ts. No deshace nada por sí misma: solo marca la
+// orden para que la campana de notificaciones empiece a avisarle, uno a
+// la vez en orden de rango (Gerente General → District Controller →
+// Gerente de Supply Chain → Gerente de RRHH), a quien tenga que anular su
+// propia firma con el botón ya existente (ver AnularFirmaBoton). Se
+// limpia sola cuando ya no queda ninguna firma APROBADO (ver
+// anularFirmaOrdenCompraAction más arriba).
+export async function solicitarAnulacionOrdenCompraAction(id: string): Promise<{ error?: string } | undefined> {
+  try {
+    const usuario = await getUsuarioActual();
+    if (!usuario) return { error: "Debes iniciar sesión para solicitar la anulación de una orden." };
+
+    const orden = await prisma.ordenCompra.findUnique({ where: { id }, include: { firmas: true } });
+    if (!orden) return { error: "La orden ya no existe." };
+
+    if (!puedeSolicitarAnulacion(usuario, orden, usuario.id)) {
+      return { error: "No puedes solicitar la anulación de esta orden." };
+    }
+
+    await prisma.ordenCompra.update({
+      where: { id },
+      data: { anulacionSolicitada: true, anulacionSolicitadaPorId: usuario.id, anulacionSolicitadaFecha: new Date() },
+    });
+
+    revalidatePath(`/logistica/ordenes-compra/${id}`);
+    return undefined;
+  } catch (e) {
+    console.error("Error inesperado en solicitarAnulacionOrdenCompraAction:", e);
+    return { error: e instanceof Error ? e.message : "Error inesperado al solicitar la anulación." };
   }
 }
 
