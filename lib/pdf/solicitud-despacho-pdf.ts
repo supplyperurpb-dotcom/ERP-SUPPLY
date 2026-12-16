@@ -91,8 +91,8 @@ export async function generarSolicitudDespachoPdf({
   let y = ALTO_PAGINA - 50;
 
   const columnas = [
-    { titulo: "Código", x: MARGEN_X, ancho: 50 },
-    { titulo: "Producto", x: MARGEN_X + 50, ancho: 215 },
+    { titulo: "Código", x: MARGEN_X, ancho: 72 },
+    { titulo: "Producto", x: MARGEN_X + 72, ancho: 193 },
     { titulo: "Cantidad", x: MARGEN_X + 265, ancho: 45 },
     { titulo: "Centro costo", x: MARGEN_X + 310, ancho: 75 },
     { titulo: "Campo", x: MARGEN_X + 385, ancho: 130 },
