@@ -15,10 +15,13 @@ export function NuevaOrdenDialog({
   etiqueta,
   basePath,
   variant = "outline",
+  permiteAbierta = true,
 }: {
   etiqueta: string;
   basePath: string;
   variant?: "outline" | "default";
+  /** Un Comprador de otra área (no Supply Chain) solo puede emitir Estándar — ver puedeCrearOrdenAbierta en lib/compras.ts. */
+  permiteAbierta?: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -29,11 +32,21 @@ export function NuevaOrdenDialog({
     setCategoria(null);
   }
 
-  function ir(tipoOrden: TipoOrdenCodigo) {
-    if (!categoria) return;
-    const href = `${basePath}?categoria=${categoria}&tipo=${tipoOrden}`;
+  function ir(tipoOrden: TipoOrdenCodigo, categoriaElegida: CategoriaCompraCodigo | null = categoria) {
+    if (!categoriaElegida) return;
+    const href = `${basePath}?categoria=${categoriaElegida}&tipo=${tipoOrden}`;
     cerrar();
     router.push(href);
+  }
+
+  function elegirCategoria(categoriaElegida: CategoriaCompraCodigo) {
+    // Si no puede elegir Abierta, no tiene sentido mostrarle el 2do paso
+    // con una sola opción: se salta directo a Estándar.
+    if (!permiteAbierta) {
+      ir("ESTANDAR", categoriaElegida);
+      return;
+    }
+    setCategoria(categoriaElegida);
   }
 
   const nombreDocumento = categoria === "SERVICIO" ? "Orden de Servicio" : "Orden de Compra";
@@ -63,10 +76,10 @@ export function NuevaOrdenDialog({
               <DialogTitle>¿Compra o Servicio?</DialogTitle>
             </DialogHeader>
             <div className="grid grid-cols-2 gap-3">
-              <Button variant="outline" onClick={() => setCategoria("COMPRA")}>
+              <Button variant="outline" onClick={() => elegirCategoria("COMPRA")}>
                 Compra
               </Button>
-              <Button variant="outline" onClick={() => setCategoria("SERVICIO")}>
+              <Button variant="outline" onClick={() => elegirCategoria("SERVICIO")}>
                 Servicio
               </Button>
             </div>

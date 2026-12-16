@@ -56,14 +56,26 @@ export function esComprador(usuario: { roles: RolNombre[] }): boolean {
   return usuario.roles.includes(ROLES.ADMIN) || usuario.roles.includes(ROLES.COMPRADORES);
 }
 
-// Una orden Directa (sin Solped de origen) solo la puede crear un Comprador
-// de Supply Chain, o ADMIN — pedido explícito, 2026-12-16: un Comprador de
-// otra área (RRHH, Producción, etc.) solo gestiona lo que viene de Solped,
-// nunca compras sueltas fuera de ese flujo. Ver también
-// obtenerOrdenesCompraVisibles, mismo criterio de "Comprador de Supply
-// Chain, o ADMIN" para la visibilidad de las OC/OS de otras áreas.
+// ADMIN, o un Comprador de Supply Chain — el único tramo que maneja
+// compras/servicios fuera del flujo normal "con Solped y Estándar". Un
+// Comprador de otra área (RRHH, Producción, etc.) queda acotado a eso. Ver
+// puedeCrearOrdenDirecta y puedeCrearOrdenAbierta más abajo, y también
+// obtenerOrdenesCompraVisibles (mismo criterio para la visibilidad de las
+// OC/OS de otras áreas).
+function esCompradorDeSupplyChain(usuario: { roles: RolNombre[]; area: string | null }): boolean {
+  return usuario.roles.includes(ROLES.ADMIN) || usuario.area === "SUPPLY_CHAIN";
+}
+
+// Una orden Directa (sin Solped de origen) — pedido explícito, 2026-12-16.
 export function puedeCrearOrdenDirecta(usuario: { roles: RolNombre[]; area: string | null }): boolean {
-  return esComprador(usuario) && (usuario.roles.includes(ROLES.ADMIN) || usuario.area === "SUPPLY_CHAIN");
+  return esComprador(usuario) && esCompradorDeSupplyChain(usuario);
+}
+
+// Una orden Abierta (tipoOrden ABIERTA, con vigencia) incluso viniendo de
+// una Solped — pedido explícito, 2026-12-16: un Comprador de otra área
+// solo puede emitir Estándar.
+export function puedeCrearOrdenAbierta(usuario: { roles: RolNombre[]; area: string | null }): boolean {
+  return esComprador(usuario) && esCompradorDeSupplyChain(usuario);
 }
 
 // Valor "Packing" de la lista de Campo (ver lib/listas.ts, CAMPO): solo lo

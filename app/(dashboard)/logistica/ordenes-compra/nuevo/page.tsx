@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/shared/page-header";
 import { prisma } from "@/lib/db/prisma";
 import { getUsuarioActual } from "@/lib/auth/session";
-import { calcularSolicitudesConPendientes, esComprador, siguienteNumeroOrden } from "@/lib/compras";
+import { calcularSolicitudesConPendientes, esComprador, puedeCrearOrdenAbierta, siguienteNumeroOrden } from "@/lib/compras";
 import { obtenerValoresActivos } from "@/lib/listas";
 import { NOMBRE_ORDEN, type CategoriaCompraCodigo, type TipoOrdenCodigo } from "@/lib/constants/compras";
 import { OrdenCompraForm } from "./orden-compra-form";
@@ -18,6 +18,7 @@ export default async function NuevaOrdenCompraPage({
   const { categoria, tipo, solicitudId } = await searchParams;
   const categoriaSeleccionada: CategoriaCompraCodigo = categoria === "SERVICIO" ? "SERVICIO" : "COMPRA";
   const tipoOrden: TipoOrdenCodigo = tipo === "ABIERTA" ? "ABIERTA" : "ESTANDAR";
+  if (tipoOrden === "ABIERTA" && !puedeCrearOrdenAbierta(usuario)) redirect("/logistica/ordenes-compra");
 
   const [solicitudes, proveedores, existentes, centrosCosto, condicionesPago] = await Promise.all([
     calcularSolicitudesConPendientes(prisma, categoriaSeleccionada),
