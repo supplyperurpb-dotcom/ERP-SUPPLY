@@ -439,10 +439,13 @@ export function firmaBloqueadaPorOrdenSecuencial(
 
 const ROLES_ESPECIALES_VISIBILIDAD = ["GERENTE_RRHH", "GERENTE_SUPPLY", "DISTRICT_CONTROLLER", "GERENTE_GENERAL"] as const;
 
-// Qué OC/OS puede ver este usuario: Compradores y ADMIN (si `esComprador`
-// es true para ellos) ven todas; un usuario con área asignada solo las que
-// tengan al menos una línea de su propia área; un "aprobador especial
-// puro" (resuelve GERENTE_RRHH/GERENTE_SUPPLY/DISTRICT_CONTROLLER/
+// Qué OC/OS puede ver este usuario: un Comprador de Supply Chain, o ADMIN,
+// ve todas; un Comprador de otra área (pedido explícito, 2026-12-16: antes
+// cualquier Comprador veía todas, sin importar su área) solo ve las que
+// generó algún Comprador de su misma área — no todas las del sistema, ni
+// solo las propias; un usuario con área asignada que NO es Comprador solo
+// ve las que tengan al menos una línea de su propia área; un "aprobador
+// especial puro" (resuelve GERENTE_RRHH/GERENTE_SUPPLY/DISTRICT_CONTROLLER/
 // GERENTE_GENERAL sin ser Comprador/ADMIN) solo ve las que le toca firmar
 // a él, y solo cuando ya es su turno — ni para consulta ve las demás.
 // Centralizado acá (pedido explícito, 2026-12-03: antes solo vivía en la
@@ -470,10 +473,22 @@ export async function obtenerOrdenesCompraVisibles<T extends Prisma.OrdenCompraI
       : [];
   const esAprobadorEspecialPuro = misRolesEspeciales.length > 0;
 
+  // Un Comprador que no es ni ADMIN ni de Supply Chain solo ve lo generado
+  // por compradores de su propia área (ver comentario de la función) — se
+  // resuelve aparte porque OrdenCompra.creadoPorId no tiene relación
+  // Prisma declarada (mismo patrón que el resto de ids sin FK en este
+  // módulo).
+  const esCompradorAcotadoASuArea = esCompradorUsuario && !usuario?.roles.includes(ROLES.ADMIN) && usuario?.area !== "SUPPLY_CHAIN";
+  const idsCreadoresDeSuArea =
+    esCompradorAcotadoASuArea && usuario?.area
+      ? (await prisma.usuario.findMany({ where: { area: usuario.area as AreaEmpresa }, select: { id: true } })).map((u) => u.id)
+      : null;
+
   const ordenesCandidatas = (await prisma.ordenCompra.findMany({
     where: {
       AND: [
         areaUsuario && !esAprobadorEspecialPuro ? { items: { some: { centroCosto: areaUsuario as AreaEmpresa } } } : {},
+        idsCreadoresDeSuArea ? { creadoPorId: { in: idsCreadoresDeSuArea } } : {},
         esCompradorUsuario ? {} : { NOT: { estado: "BORRADOR", firmas: { none: {} } } },
       ],
     },
