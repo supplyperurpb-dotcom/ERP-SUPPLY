@@ -31,7 +31,12 @@ const COL = {
   // miles — "cantidad" ya no es un X de inicio, sino el borde derecho
   // donde ancla drawTextRight.
   cantidad: MARGEN_X + 414,
-  subtotal: MARGEN_X + 458,
+  // Antes anclado a "COL.subtotal - 4" (pedido explícito, 2026-12-16: eso
+  // dejaba solo ~4pt libres frente a "CANTIDAD", que con texto en negrita
+  // ("P. UNITARIO", "CANTIDAD") se montaban una sobre la otra) — ahora su
+  // propio borde derecho, con margen real frente a Cantidad y frente a
+  // Subtotal (que ancla en ANCHO_PAGINA - MARGEN_X - 2, más a la derecha).
+  precioUnitario: MARGEN_X + 464,
 };
 
 export type LineaOrdenCompraPdf = {
@@ -274,7 +279,7 @@ export async function generarOrdenCompraPdf({
     page.drawText("DESCRIPCIÓN", { x: COL.descripcion + 2, y, size: 7, font: bold, color: NEGRO });
     page.drawText("UM", { x: COL.um + 2, y, size: 7, font: bold, color: NEGRO });
     drawTextRight("CANTIDAD", COL.cantidad, y, 7, bold);
-    drawTextRight("P. UNITARIO", COL.subtotal - 4, y, 7, bold);
+    drawTextRight("P. UNITARIO", COL.precioUnitario, y, 7, bold);
     drawTextRight("SUBTOTAL", ANCHO_PAGINA - MARGEN_X - 2, y, 7, bold);
     y -= 17;
   }
@@ -308,7 +313,7 @@ export async function generarOrdenCompraPdf({
     }
     page.drawText(linea.unidadMedida, { x: COL.um + 2, y, size: 7, font: regular, color: NEGRO });
     drawTextRight(moneyFmt(linea.cantidad), COL.cantidad, y, 7, regular);
-    drawTextRight(moneyFmt(linea.precioUnitario), COL.subtotal - 4, y, 7, regular);
+    drawTextRight(moneyFmt(linea.precioUnitario), COL.precioUnitario, y, 7, regular);
     drawTextRight(moneyFmt(linea.subtotal), ANCHO_PAGINA - MARGEN_X - 2, y, 7, regular);
     y -= alturaFila;
     const yLineaSeparadora = y + 3;
