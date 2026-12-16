@@ -351,6 +351,10 @@ export default async function OrdenCompraDetallePage({ params }: { params: Promi
             <p className="font-medium">{orden.proveedor.razonSocial}</p>
           </div>
           <div>
+            <p className="text-muted-foreground">Generado por</p>
+            <p className="font-medium">{creador ? `${creador.nombres} ${creador.apellidos}` : "—"}</p>
+          </div>
+          <div>
             <p className="text-muted-foreground">Fecha</p>
             <p className="font-medium">{formatDate(orden.fecha)}</p>
           </div>

@@ -46,6 +46,8 @@ export type FilaOrdenCompra = {
   montoTotal: string;
   /** Código del Comprador que generó la orden (p. ej. "JRUIZ"), o null si no tiene (orden antigua sin creadoPorId). */
   compradorCodigo: string | null;
+  /** Nombre completo de quien generó la orden (p. ej. "José Ruiz"), o "—" si no tiene. */
+  generadoPorNombre: string;
   puedeAnular: boolean;
   /** Tiene un rol de aprobación especial propio pendiente en esta orden. */
   puedeFirmar: boolean;
@@ -310,6 +312,7 @@ export function OrdenesCompraTable({ filas }: { filas: FilaOrdenCompra[] }) {
               </TableHead>
               <TableHead>Categoría</TableHead>
               <TableHead>Proveedor</TableHead>
+              <TableHead>Generado por</TableHead>
               <TableHead>Estatus</TableHead>
               <TableHead>Fecha</TableHead>
               <TableHead className="text-right">Subtotal</TableHead>
@@ -335,6 +338,7 @@ export function OrdenesCompraTable({ filas }: { filas: FilaOrdenCompra[] }) {
                   <Badge variant={f.categoria === "SERVICIO" ? "secondary" : "success"}>{f.categoriaLabel}</Badge>
                 </TableCell>
                 <TableCell>{f.proveedorRazonSocial}</TableCell>
+                <TableCell>{f.generadoPorNombre}</TableCell>
                 <TableCell>
                   <Badge variant={ESTADO_VARIANT[f.estado]}>{ESTADO_LABEL[f.estado]}</Badge>
                 </TableCell>

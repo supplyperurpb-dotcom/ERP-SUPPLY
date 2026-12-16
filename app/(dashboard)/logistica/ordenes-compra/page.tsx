@@ -46,6 +46,7 @@ export default async function OrdenesCompraPage() {
   const idsCreadores = [...new Set(ordenes.map((o) => o.creadoPorId).filter((id): id is string => !!id))];
   const creadores = idsCreadores.length > 0 ? await prisma.usuario.findMany({ where: { id: { in: idsCreadores } } }) : [];
   const creadorPorId = new Map(creadores.map((u) => [u.id, codigoAprobador(u.nombres, u.apellidos)]));
+  const creadorNombrePorId = new Map(creadores.map((u) => [u.id, `${u.nombres} ${u.apellidos}`]));
 
   const filas: FilaOrdenCompra[] = ordenes.map((orden) => {
     const puedeAnular = puedeAnularGlobal && orden.creadoPorId === usuario?.id && ordenEditableOAnulable(orden);
@@ -70,6 +71,7 @@ export default async function OrdenesCompraPage() {
       igv: formatMoneda(orden.igv.toString(), orden.moneda),
       montoTotal: formatMoneda(orden.montoTotal.toString(), orden.moneda),
       compradorCodigo: orden.creadoPorId ? (creadorPorId.get(orden.creadoPorId) ?? null) : null,
+      generadoPorNombre: orden.creadoPorId ? (creadorNombrePorId.get(orden.creadoPorId) ?? "—") : "—",
       puedeAnular,
       puedeFirmar: !!firmaPendientePropia,
     };
