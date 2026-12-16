@@ -54,6 +54,12 @@ export async function subirGuiaRemisionTrasladoAction(formData: FormData): Promi
 // almacén, solo las líneas de un SKU con Sku.requiereLote (pedido explícito
 // 2026-12-08, mismo criterio ya corregido en Consumo). El lote puntual
 // elegido debe tener stock suficiente (no solo el total del SKU).
+//
+// Excepción (pedido explícito, 2026-12-16, mismo criterio que Consumo): un
+// SKU puede tener, además de sus lotes reales, una porción de stock SIN
+// lote (stock inicial cargado antes de que existiera el seguimiento por
+// lote) — ahí lote="" (el sentinel SIN_LOTE del formulario) se acepta sin
+// exigir fecha de producción/vencimiento, que nunca se conocieron.
 async function validarLotesSiAplica(
   almacenOrigen: { id: string; nombre: string; categoriaGeneral: string | null },
   items: TrasladoAlmacenInput["items"],
@@ -70,8 +76,11 @@ async function validarLotesSiAplica(
   const itemsConLote = items.filter((item) => categoriaExigeLote || (skuPorId.get(item.skuId)?.requiereLote ?? false));
   if (itemsConLote.length === 0) return {};
 
-  for (const item of itemsConLote) {
-    if (!item.lote?.trim() || !item.fechaProduccion || !item.fechaVencimiento) {
+  const itemsSinLote = itemsConLote.filter((item) => !item.lote?.trim());
+  const itemsConLoteReal = itemsConLote.filter((item) => item.lote?.trim());
+
+  for (const item of itemsConLoteReal) {
+    if (!item.fechaProduccion || !item.fechaVencimiento) {
       return {
         error: `${skuPorId.get(item.skuId)?.codigo ?? item.skuId}: lote, fecha de producción y fecha de vencimiento son obligatorios para este producto.`,
       };
@@ -79,11 +88,11 @@ async function validarLotesSiAplica(
   }
 
   const cantidadPorSkuLote = new Map<string, number>();
-  for (const item of itemsConLote) {
+  for (const item of itemsConLoteReal) {
     const clave = `${item.skuId}::${item.lote}::${item.proveedorId ?? ""}`;
     cantidadPorSkuLote.set(clave, (cantidadPorSkuLote.get(clave) ?? 0) + item.cantidad);
   }
-  for (const item of itemsConLote) {
+  for (const item of itemsConLoteReal) {
     const clave = `${item.skuId}::${item.lote}::${item.proveedorId ?? ""}`;
     const cantidadSolicitada = cantidadPorSkuLote.get(clave)!;
     const lotes = await calcularStockPorLote(almacenOrigen.id, item.skuId, db);
@@ -91,6 +100,24 @@ async function validarLotesSiAplica(
     if (cantidadSolicitada > disponible) {
       return {
         error: `No hay suficiente stock del lote ${item.lote} de ${skuPorId.get(item.skuId)?.codigo ?? item.skuId} en ${almacenOrigen.nombre} (disponible: ${disponible}, solicitado: ${cantidadSolicitada}).`,
+      };
+    }
+  }
+
+  const cantidadSinLotePorSku = new Map<string, number>();
+  for (const item of itemsSinLote) {
+    cantidadSinLotePorSku.set(item.skuId, (cantidadSinLotePorSku.get(item.skuId) ?? 0) + item.cantidad);
+  }
+  for (const [skuId, cantidadSolicitada] of cantidadSinLotePorSku) {
+    const [total, lotes] = await Promise.all([
+      stockDisponible(almacenOrigen.id, skuId, db),
+      calcularStockPorLote(almacenOrigen.id, skuId, db),
+    ]);
+    const enLotes = lotes.reduce((acc, l) => acc + l.cantidad, 0);
+    const disponibleSinLote = Math.round((total - enLotes) * 1000) / 1000;
+    if (cantidadSolicitada > disponibleSinLote) {
+      return {
+        error: `No hay suficiente stock sin lote de ${skuPorId.get(skuId)?.codigo ?? skuId} en ${almacenOrigen.nombre} (disponible: ${disponibleSinLote}, solicitado: ${cantidadSolicitada}).`,
       };
     }
   }
