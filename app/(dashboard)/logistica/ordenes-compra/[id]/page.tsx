@@ -465,6 +465,7 @@ export default async function OrdenCompraDetallePage({ params }: { params: Promi
                     } deshaga su aprobación`
                   : "Ya no quedan firmas por deshacer — puede anularse directo"}
               </p>
+              {orden.anulacionSolicitadaMotivo && <p className="text-sm">Motivo: {orden.anulacionSolicitadaMotivo}</p>}
               {orden.anulacionSolicitadaFecha && (
                 <p className="text-xs text-muted-foreground">{formatDateTime(orden.anulacionSolicitadaFecha)}</p>
               )}

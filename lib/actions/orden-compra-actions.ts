@@ -713,7 +713,12 @@ export async function anularFirmaOrdenCompraAction(
           // (ver puedeSolicitarAnulacion/ordenEditableOAnulable).
           ...(quedaAlgunaAprobada
             ? {}
-            : { anulacionSolicitada: false, anulacionSolicitadaPorId: null, anulacionSolicitadaFecha: null }),
+            : {
+                anulacionSolicitada: false,
+                anulacionSolicitadaPorId: null,
+                anulacionSolicitadaFecha: null,
+                anulacionSolicitadaMotivo: null,
+              }),
         },
       });
     });
@@ -739,7 +744,10 @@ export async function anularFirmaOrdenCompraAction(
 // propia firma con el botón ya existente (ver AnularFirmaBoton). Se
 // limpia sola cuando ya no queda ninguna firma APROBADO (ver
 // anularFirmaOrdenCompraAction más arriba).
-export async function solicitarAnulacionOrdenCompraAction(id: string): Promise<{ error?: string } | undefined> {
+export async function solicitarAnulacionOrdenCompraAction(id: string, motivo: string): Promise<{ error?: string } | undefined> {
+  const motivoLimpio = motivo.trim();
+  if (!motivoLimpio) return { error: "Debes indicar el motivo de la anulación." };
+
   try {
     const usuario = await getUsuarioActual();
     if (!usuario) return { error: "Debes iniciar sesión para solicitar la anulación de una orden." };
@@ -753,7 +761,12 @@ export async function solicitarAnulacionOrdenCompraAction(id: string): Promise<{
 
     await prisma.ordenCompra.update({
       where: { id },
-      data: { anulacionSolicitada: true, anulacionSolicitadaPorId: usuario.id, anulacionSolicitadaFecha: new Date() },
+      data: {
+        anulacionSolicitada: true,
+        anulacionSolicitadaPorId: usuario.id,
+        anulacionSolicitadaFecha: new Date(),
+        anulacionSolicitadaMotivo: motivoLimpio,
+      },
     });
 
     revalidatePath(`/logistica/ordenes-compra/${id}`);

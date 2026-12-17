@@ -120,7 +120,9 @@ export async function obtenerNotificacionesPendientes(usuario: UsuarioActual): P
       return {
         id: `anulacion-${orden.id}`,
         titulo: `Te piden anular tu firma (${nombreRolEspecial(rol)}) de ${NOMBRE_ORDEN[orden.categoria]} ${orden.numero}`,
-        descripcion: orden.proveedor.razonSocial,
+        descripcion: orden.anulacionSolicitadaMotivo
+          ? `${orden.proveedor.razonSocial} — Motivo: ${orden.anulacionSolicitadaMotivo}`
+          : orden.proveedor.razonSocial,
         href: `/logistica/ordenes-compra/${orden.id}`,
       };
     })

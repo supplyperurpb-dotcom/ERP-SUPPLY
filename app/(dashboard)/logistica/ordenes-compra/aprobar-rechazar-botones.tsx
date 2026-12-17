@@ -220,17 +220,17 @@ export function AnularOrdenBoton({
 export function SolicitarAnulacionBoton({ id, numero }: { id: string; numero: string }) {
   const [pending, startTransition] = useTransition();
   const router = useRouter();
-  const confirmar = useConfirm();
+  const pedir = usePrompt();
 
   async function handleSolicitar() {
-    if (
-      !(await confirmar(
-        `¿Solicitar la anulación de ${numero}? Se le avisará al aprobador correspondiente que debe deshacer su firma.`
-      ))
-    )
+    const motivo = await pedir(`Motivo de la anulación de ${numero} (se lo verá el aprobador correspondiente):`);
+    if (motivo === null) return;
+    if (!motivo.trim()) {
+      toast.error("Debes indicar el motivo de la anulación.");
       return;
+    }
     startTransition(async () => {
-      const resultado = await solicitarAnulacionOrdenCompraAction(id);
+      const resultado = await solicitarAnulacionOrdenCompraAction(id, motivo.trim());
       if (resultado?.error) {
         toast.error(resultado.error);
         return;

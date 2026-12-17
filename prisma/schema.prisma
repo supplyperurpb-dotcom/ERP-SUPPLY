@@ -1067,6 +1067,10 @@ model OrdenCompra {
   anulacionSolicitada      Boolean   @default(false)
   anulacionSolicitadaPorId String?
   anulacionSolicitadaFecha DateTime?
+  // Motivo que escribe quien solicita (pedido explícito, 2026-12-17): se le
+  // muestra al aprobador que debe deshacer su firma (ver notificación en
+  // lib/notificaciones.ts y el detalle de la orden).
+  anulacionSolicitadaMotivo String?
   // Sustento adjunto al generar la orden, de antes de admitir varios (ver
   // OrdenCompraSustento más abajo, 2026-11-27) — se mantiene solo para no
   // romper las órdenes creadas antes de ese cambio (ya no se escribe en
