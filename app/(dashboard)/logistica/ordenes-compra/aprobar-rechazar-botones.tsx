@@ -142,7 +142,7 @@ export function AnularFirmaBoton({
   const accion = esRechazo ? "rechazo" : "aprobación";
 
   async function handleAnularFirma() {
-    const comentario = await pedir(`Motivo para anular tu ${accion} (${rolLabel}) de ${numero} (opcional):`);
+    const comentario = await pedir(`Comentarios sobre la anulación de la ${numero} (opcional):`);
     if (comentario === null) return;
     if (!(await confirmar(`¿Anular tu ${accion} (${rolLabel}) de ${numero}?`))) return;
     startTransition(async () => {

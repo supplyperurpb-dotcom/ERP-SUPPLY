@@ -192,9 +192,6 @@ export default async function OrdenCompraDetallePage({ params }: { params: Promi
   // lib/compras.ts y la notificación en lib/notificaciones.ts).
   const puedeSolicitarAnulacionFlag = !!usuario && puedeSolicitarAnulacion(usuario, orden, usuario.id);
   const rolPendienteDeshacer = orden.anulacionSolicitada ? rolQueDebeDeshacerAnulacion(orden.firmas) : undefined;
-  const aprobadorPendienteDeshacer = rolPendienteDeshacer
-    ? resolverAprobadorEfectivo(rolPendienteDeshacer, aprobadoresEspeciales)
-    : undefined;
   const esServicio = orden.categoria === "SERVICIO";
 
   // Firma(s) que el usuario actual puede resolver ahora mismo: la de su
@@ -460,9 +457,7 @@ export default async function OrdenCompraDetallePage({ params }: { params: Promi
               <p className="text-muted-foreground">Anulación solicitada</p>
               <p className="font-medium">
                 {rolPendienteDeshacer
-                  ? `Pendiente de que ${nombreRolEspecial(rolPendienteDeshacer)}${
-                      aprobadorPendienteDeshacer ? ` (${aprobadorPendienteDeshacer.nombre})` : ""
-                    } deshaga su aprobación`
+                  ? `Pendiente de que ${nombreRolEspecial(rolPendienteDeshacer)} deshaga su aprobación`
                   : "Ya no quedan firmas por deshacer — puede anularse directo"}
               </p>
               {orden.anulacionSolicitadaMotivo && <p className="text-sm">Motivo: {orden.anulacionSolicitadaMotivo}</p>}
