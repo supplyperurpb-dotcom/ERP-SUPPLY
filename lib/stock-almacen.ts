@@ -799,13 +799,9 @@ export type FilaReporteStock = {
 // `almacenId`, si se pasa, acota el cálculo a un solo almacén (lo usa el
 // detalle de Almacén, para no recalcular los demás).
 export async function calcularReporteStock(almacenId?: string, db: Db = prisma): Promise<FilaReporteStock[]> {
-  const [almacenes, skus] = await Promise.all([
-    almacenId
-      ? db.almacen.findMany({ where: { id: almacenId } })
-      : db.almacen.findMany({ where: { activo: true } }),
-    db.sku.findMany({ select: { id: true, requiereLote: true } }),
-  ]);
-  const requiereLotePorSku = new Map(skus.map((s) => [s.id, s.requiereLote]));
+  const almacenes = almacenId
+    ? await db.almacen.findMany({ where: { id: almacenId } })
+    : await db.almacen.findMany({ where: { activo: true } });
 
   // Antes, cada sku con lote de cada almacén se procesaba uno por uno con
   // `await` dentro de un for (calcularStockPorLote solo, son 4 queries):
@@ -819,9 +815,6 @@ export async function calcularReporteStock(almacenId?: string, db: Db = prisma):
   for (const almacen of almacenes) {
     const filasStock = await calcularStockAlmacen(almacen.id, db);
     if (filasStock.length === 0) continue;
-
-    const categoriaEfectiva = await categoriaEfectivaAlmacen(almacen, db);
-    const almacenExigeLote = categoriaEfectiva === "PESTICIDAS" || categoriaEfectiva === "FERTILIZANTES";
 
     // Proveedor aproximado para skus SIN lote en este almacén: todos los
     // proveedores distintos que aparecen en su historial de ingresos acá.
@@ -843,10 +836,19 @@ export async function calcularReporteStock(almacenId?: string, db: Db = prisma):
       return { proveedorId: null, proveedorNombre: "Varios" };
     }
 
-    const filasConLote = filasStock.filter((f) => almacenExigeLote || (requiereLotePorSku.get(f.skuId) ?? false));
+    // Se consulta por TODO sku con stock en este almacén, no solo los que
+    // exigen lote (Sku.requiereLote, o almacén de categoría Pesticidas/
+    // Fertilizantes) — pedido explícito, 2026-12-18: un ingreso puede
+    // anotar lote/fecha de vencimiento en un sku que no lo exige (queda a
+    // criterio de quien lo registra), y antes esa fila directamente no se
+    // consultaba, perdiendo ese dato en el reporte aunque sí estuviera
+    // guardado en IngresoAlmacenItem. calcularStockPorLoteBatch ya filtra
+    // `lote: { not: null }` en la propia consulta, así que pasarle todos
+    // los sku de una vez no agrega otra ronda de queries (siguen siendo 4
+    // por almacén, sin importar cuántos sku traiga la lista).
     const lotesPorSku = await calcularStockPorLoteBatch(
       almacen.id,
-      filasConLote.map((f) => f.skuId),
+      filasStock.map((f) => f.skuId),
       db
     );
 
