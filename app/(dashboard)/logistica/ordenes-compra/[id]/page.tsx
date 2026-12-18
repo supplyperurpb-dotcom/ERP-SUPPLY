@@ -332,7 +332,11 @@ export default async function OrdenCompraDetallePage({ params }: { params: Promi
                 </a>
               </Button>
             ) : (
-              <VistaPreviaPdfDialog ordenId={orden.id} numero={orden.numero} />
+              <VistaPreviaPdfDialog
+                ordenId={orden.id}
+                numero={orden.numero}
+                usuarioNombre={usuario ? `${usuario.nombres} ${usuario.apellidos}` : "—"}
+              />
             )}
             <SeguimientoOrdenDialog
               numero={orden.numero}

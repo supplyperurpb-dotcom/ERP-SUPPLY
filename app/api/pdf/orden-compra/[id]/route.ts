@@ -1,10 +1,21 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
+import { getUsuarioActual } from "@/lib/auth/session";
 import { generarOrdenCompraPdf } from "@/lib/pdf/orden-compra-pdf";
 import { NOMBRE_ORDEN, TIPOS_ORDEN, type CategoriaCompraCodigo } from "@/lib/constants/compras";
 import { codigoAprobador } from "@/lib/utils";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  // Esta ruta está explícitamente excluida del matcher del middleware (ver
+  // middleware.ts: "api/pdf" queda afuera, igual que el resto de /api/pdf/*,
+  // para no bloquear la descarga directa). Pedido explícito, 2026-12-18:
+  // el PDF original de una OC/OS debe exigir sesión por sí mismo, ya que
+  // antes cualquiera con el id de la orden podía pedirlo sin loguearse.
+  const usuario = await getUsuarioActual();
+  if (!usuario) {
+    return NextResponse.json({ error: "Debes iniciar sesión para acceder a este documento." }, { status: 401 });
+  }
+
   const { id } = await params;
   const orden = await prisma.ordenCompra.findUnique({
     where: { id },
