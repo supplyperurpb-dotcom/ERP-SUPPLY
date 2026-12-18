@@ -17,6 +17,7 @@ import {
   SolicitarAnulacionBoton,
 } from "../aprobar-rechazar-botones";
 import { SeguimientoOrdenDialog, type ItemSeguimientoOrden } from "./seguimiento-orden-dialog";
+import { VistaPreviaPdfDialog } from "./vista-previa-pdf-dialog";
 import { EditarPlanEntregaDialog, type ItemPlanEntrega } from "./editar-plan-entrega-dialog";
 import type { ResumenSolped } from "@/components/shared/resumen-solped-dialog";
 import { prisma } from "@/lib/db/prisma";
@@ -323,12 +324,16 @@ export default async function OrdenCompraDetallePage({ params }: { params: Promi
               <AnularOrdenBoton id={orden.id} numero={orden.numero} redirectTo="/logistica/ordenes-compra" />
             )}
             {puedeSolicitarAnulacionFlag && <SolicitarAnulacionBoton id={orden.id} numero={orden.numero} />}
-            <Button variant="outline" asChild>
-              <a href={`/api/pdf/orden-compra/${orden.id}`} target="_blank" rel="noopener noreferrer">
-                <FileDown className="mr-2 h-4 w-4" />
-                Descargar PDF
-              </a>
-            </Button>
+            {orden.estado === "APROBADO" ? (
+              <Button variant="outline" asChild>
+                <a href={`/api/pdf/orden-compra/${orden.id}`} target="_blank" rel="noopener noreferrer">
+                  <FileDown className="mr-2 h-4 w-4" />
+                  Descargar PDF
+                </a>
+              </Button>
+            ) : (
+              <VistaPreviaPdfDialog ordenId={orden.id} numero={orden.numero} />
+            )}
             <SeguimientoOrdenDialog
               numero={orden.numero}
               fecha={formatDate(orden.fecha)}
