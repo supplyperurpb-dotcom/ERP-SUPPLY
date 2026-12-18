@@ -148,6 +148,15 @@ export function puedeAnularOrden(usuario: { roles: RolNombre[]; email: string })
   return esComprador(usuario);
 }
 
+// Puede editar (datos generales, líneas, plan de entrega, sustentos,
+// enviar a aprobación): quien la creó, o un ADMIN (respaldo general).
+// Pedido explícito (2026-12-18): un Comprador ya NO puede editar las
+// órdenes generadas por otro Comprador, solo las propias — antes
+// cualquier Comprador podía editar la de cualquier otro.
+export function puedeEditarOrden(usuario: { id: string; roles: RolNombre[] }, orden: { creadoPorId: string | null }): boolean {
+  return usuario.roles.includes(ROLES.ADMIN) || orden.creadoPorId === usuario.id;
+}
+
 // Si al menos una firma de la orden ya está resuelta (APROBADO o
 // RECHAZADO), sin deshacer — pedido explícito, 2026-12-16: editar o
 // anular una orden PENDIENTE ya no basta con que el estado sea PENDIENTE;

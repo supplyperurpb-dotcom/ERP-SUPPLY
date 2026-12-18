@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db/prisma";
 import { getUsuarioActual } from "@/lib/auth/session";
-import type { RolNombre } from "@/lib/auth/constants";
 import { crearUrlSubidaFirmada } from "@/lib/storage";
 import { IGV_TASA, ROLES_APROBADOR_ESPECIAL, type CategoriaCompraCodigo } from "@/lib/constants/compras";
 import {
@@ -17,6 +16,7 @@ import {
   puedeAnularOrden,
   puedeCrearOrdenAbierta,
   puedeCrearOrdenDirecta,
+  puedeEditarOrden,
   puedeSolicitarAnulacion,
   resolverAprobadorEfectivo,
   rolesFirmaRequeridos,
@@ -775,15 +775,6 @@ export async function solicitarAnulacionOrdenCompraAction(id: string, motivo: st
     console.error("Error inesperado en solicitarAnulacionOrdenCompraAction:", e);
     return { error: e instanceof Error ? e.message : "Error inesperado al solicitar la anulación." };
   }
-}
-
-// Puede editar: quien la creó, o un Comprador/ADMIN (mismo criterio que
-// al crear, porque gestionan órdenes de cualquier área). Pedido explícito
-// (2026-11-25): editable en cualquier estado que no sea APROBADO/
-// RECHAZADO/ANULADO — incluso ya enviada a aprobación (PENDIENTE), no
-// solo en BORRADOR.
-function puedeEditarOrden(usuario: { id: string; roles: RolNombre[] }, orden: { creadoPorId: string | null }) {
-  return esComprador(usuario) || orden.creadoPorId === usuario.id;
 }
 
 // Edita los datos generales y las líneas YA EXISTENTES de una orden en

@@ -37,6 +37,7 @@ import {
   obtenerAprobadoresEspeciales,
   ordenEditableOAnulable,
   puedeAnularOrden,
+  puedeEditarOrden,
   puedeSolicitarAnulacion,
   resolverAprobadorEfectivo,
   rolQueDebeDeshacerAnulacion,
@@ -136,16 +137,16 @@ export default async function OrdenCompraDetallePage({ params }: { params: Promi
   // Estatus principal no debe seguir mostrando "Pendiente VB".
   const estadoVisible = estadoOrdenParaUsuario(orden, usuario?.id, aprobadoresEspeciales);
 
-  // Editar: quien la creó, o Comprador/ADMIN (mismo criterio que al
-  // crear) — en Borrador siempre, y en PENDIENTE (pedido explícito,
+  // Editar: quien la creó, o ADMIN (pedido explícito, 2026-12-18: ya no
+  // cualquier Comprador, ver puedeEditarOrden) — en Borrador siempre, y en
+  // PENDIENTE (pedido explícito,
   // 2026-11-25: incluso ya enviada a aprobación, no solo en Borrador) solo
   // mientras NINGUNA de sus firmas esté ya resuelta (pedido explícito,
   // 2026-12-16: antes bastaba con deshacer una sola firma para reabrir la
   // edición, aunque otras siguieran aprobadas/rechazadas sin deshacer —
   // ver ordenEditableOAnulable) — editarOrdenCompraAction borra sus firmas
   // y la devuelve a BORRADOR, para que se vuelva a enviar a propósito.
-  const puedeEditar =
-    !!usuario && ordenEditableOAnulable(orden) && (esComprador(usuario) || orden.creadoPorId === usuario.id);
+  const puedeEditar = !!usuario && ordenEditableOAnulable(orden) && puedeEditarOrden(usuario, orden);
 
   // "Editar plan de entrega" (pedido explícito, 2026-12-10): mismo permiso
   // que editar la orden completa, pero SIN la restricción de estado — a
@@ -160,7 +161,7 @@ export default async function OrdenCompraDetallePage({ params }: { params: Promi
     orden.categoria !== "SERVICIO" &&
     orden.estado !== "RECHAZADO" &&
     orden.estado !== "ANULADO" &&
-    (esComprador(usuario) || orden.creadoPorId === usuario.id);
+    puedeEditarOrden(usuario, orden);
 
   // "Enviar a Aprobación": mismo criterio que editar, pero solo si todavía
   // no se envió — una orden que volvió a BORRADOR por deshacerse una firma
