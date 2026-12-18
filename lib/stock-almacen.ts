@@ -333,71 +333,52 @@ export async function calcularStockPorAlmacenParaSku(
   almacenesElegibles: { id: string; codigo: string; nombre: string; categoriaGeneral: string | null }[],
   db: Db = prisma
 ): Promise<StockPorAlmacen[]> {
-  // Antes solo se splitteaba por lote cuando la CATEGORÍA del almacén lo
-  // exigía (Pesticidas/Fertilizantes) — un sku con Sku.requiereLote=true en
-  // cualquier otro almacén (ej. Suministros) caía siempre al "else" y
-  // mostraba el stock TOTAL (lote + sin lote mezclados) como una sola fila
-  // sin lote, dejando elegir cualquier cantidad sin atarla a un lote real
-  // (bug real, 2026-12-11, mismo caso que calcularReporteStock). Ahora
-  // también splittea cuando el sku mismo lo exige, igual que ya hacía
-  // skuRequiereLote en consumo-almacen-form.tsx para pedir el campo Lote.
-  const sku = await db.sku.findUnique({ where: { id: skuId }, select: { requiereLote: true } });
-  const skuExigeLote = sku?.requiereLote ?? false;
-
+  // Se splittea por lote SIEMPRE que el sku tenga lotes reales en ese
+  // almacén, sin condicionarlo a si el sku/almacén lo EXIGE (pedido
+  // explícito, 2026-12-18, mismo caso que calcularReporteStock) — antes
+  // de este fix ya se había corregido el caso de Sku.requiereLote=true en
+  // un almacén que no lo exige por categoría (2026-12-11), pero seguía
+  // quedando el caso de un lote anotado opcionalmente (a criterio de
+  // quien registró el ingreso) en un sku que ni lo exige por catálogo ni
+  // por categoría de almacén: calcularStockPorLote ya devuelve [] cuando
+  // no hay ningún lote real, así que llamarlo siempre no cambia nada para
+  // los sku realmente sin lote.
   const resultado: StockPorAlmacen[] = [];
   for (const almacen of almacenesElegibles) {
-    const requiereLote = almacen.categoriaGeneral === "PESTICIDAS" || almacen.categoriaGeneral === "FERTILIZANTES" || skuExigeLote;
-    if (requiereLote) {
-      const lotes = await calcularStockPorLote(almacen.id, skuId, db);
-      for (const l of lotes) {
-        resultado.push({
-          almacenId: almacen.id,
-          codigo: almacen.codigo,
-          nombre: almacen.nombre,
-          lote: l.lote,
-          proveedorId: l.proveedorId,
-          proveedorNombre: l.proveedorNombre,
-          fechaProduccion: l.fechaProduccion,
-          fechaVencimiento: l.fechaVencimiento,
-          cantidad: l.cantidad,
-        });
-      }
+    const lotes = await calcularStockPorLote(almacen.id, skuId, db);
+    for (const l of lotes) {
+      resultado.push({
+        almacenId: almacen.id,
+        codigo: almacen.codigo,
+        nombre: almacen.nombre,
+        lote: l.lote,
+        proveedorId: l.proveedorId,
+        proveedorNombre: l.proveedorNombre,
+        fechaProduccion: l.fechaProduccion,
+        fechaVencimiento: l.fechaVencimiento,
+        cantidad: l.cantidad,
+      });
+    }
 
-      // Lo que no cae en ningún lote (stock cargado antes de que el sku
-      // exigiera lote, etc.) sigue siendo stock real disponible: se
-      // muestra aparte, nunca mezclado con las cantidades por lote de
-      // arriba.
-      const cantidadEnLotes = Math.round(lotes.reduce((acc, l) => acc + l.cantidad, 0) * 1000) / 1000;
-      const cantidadTotal = await stockDisponible(almacen.id, skuId, db);
-      const cantidadSinLote = Math.round((cantidadTotal - cantidadEnLotes) * 1000) / 1000;
-      if (cantidadSinLote > 0) {
-        resultado.push({
-          almacenId: almacen.id,
-          codigo: almacen.codigo,
-          nombre: almacen.nombre,
-          lote: null,
-          proveedorId: null,
-          proveedorNombre: null,
-          fechaProduccion: null,
-          fechaVencimiento: null,
-          cantidad: cantidadSinLote,
-        });
-      }
-    } else {
-      const cantidad = await stockDisponible(almacen.id, skuId, db);
-      if (cantidad > 0) {
-        resultado.push({
-          almacenId: almacen.id,
-          codigo: almacen.codigo,
-          nombre: almacen.nombre,
-          lote: null,
-          proveedorId: null,
-          proveedorNombre: null,
-          fechaProduccion: null,
-          fechaVencimiento: null,
-          cantidad,
-        });
-      }
+    // Lo que no cae en ningún lote (stock cargado antes de que el sku
+    // exigiera lote, etc.) sigue siendo stock real disponible: se
+    // muestra aparte, nunca mezclado con las cantidades por lote de
+    // arriba.
+    const cantidadEnLotes = Math.round(lotes.reduce((acc, l) => acc + l.cantidad, 0) * 1000) / 1000;
+    const cantidadTotal = await stockDisponible(almacen.id, skuId, db);
+    const cantidadSinLote = Math.round((cantidadTotal - cantidadEnLotes) * 1000) / 1000;
+    if (cantidadSinLote > 0) {
+      resultado.push({
+        almacenId: almacen.id,
+        codigo: almacen.codigo,
+        nombre: almacen.nombre,
+        lote: null,
+        proveedorId: null,
+        proveedorNombre: null,
+        fechaProduccion: null,
+        fechaVencimiento: null,
+        cantidad: cantidadSinLote,
+      });
     }
   }
   return resultado.sort((a, b) => a.codigo.localeCompare(b.codigo) || (a.lote ?? "").localeCompare(b.lote ?? ""));
