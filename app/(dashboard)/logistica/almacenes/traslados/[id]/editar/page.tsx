@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/shared/page-header";
 import { prisma } from "@/lib/db/prisma";
-import { calcularStockAlmacen, calcularStockPorLote, type FilaStockAlmacen } from "@/lib/stock-almacen";
+import { calcularStockAlmacen, calcularStockPorLoteBatch, type FilaStockAlmacen, type LoteStock } from "@/lib/stock-almacen";
 import { TrasladoAlmacenForm } from "../../nuevo/traslado-almacen-form";
 import type { TrasladoAlmacenInput } from "@/lib/validations/almacen";
 
@@ -44,18 +44,18 @@ export default async function EditarTrasladoAlmacenPage({ params }: { params: Pr
   }
   stockPorAlmacen[traslado.almacenOrigenId] = filasOrigen;
 
-  // Igual que en el alta: los almacenes de Agroquímicos y Fertilizantes
-  // exigen lote para todo, cualquier otro solo para el SKU con
-  // Sku.requiereLote; el lote que este mismo traslado ya usó debe seguir
-  // ofreciéndose como opción (se le suma de vuelta su propia cantidad,
-  // mismo criterio que arriba con el stock total).
-  const lotesPorAlmacen: Record<string, Record<string, Awaited<ReturnType<typeof calcularStockPorLote>>>> = {};
+  // Igual que en el alta: se pide el desglose por lote de TODO sku con
+  // stock, sin filtrar por si lo EXIGE (pedido explícito, 2026-12-18,
+  // mismo caso corregido en traslados/nuevo/page.tsx); el lote que este
+  // mismo traslado ya usó debe seguir ofreciéndose como opción (se le
+  // suma de vuelta su propia cantidad, mismo criterio que arriba con el
+  // stock total).
+  const lotesPorAlmacen: Record<string, Record<string, LoteStock[]>> = {};
   for (const a of almacenes) {
-    const categoriaExigeLote = a.categoriaGeneral === "PESTICIDAS" || a.categoriaGeneral === "FERTILIZANTES";
-    const skuIds = (stockPorAlmacen[a.id] ?? []).filter((s) => categoriaExigeLote || s.requiereLote).map((s) => s.skuId);
+    const skuIds = (stockPorAlmacen[a.id] ?? []).map((s) => s.skuId);
     if (skuIds.length === 0) continue;
-    const lotesPorSku = await Promise.all(skuIds.map((skuId) => calcularStockPorLote(a.id, skuId)));
-    const porSku = Object.fromEntries(skuIds.map((skuId, i) => [skuId, lotesPorSku[i]]));
+    const mapaLotes = await calcularStockPorLoteBatch(a.id, skuIds);
+    const porSku = Object.fromEntries(skuIds.map((skuId) => [skuId, mapaLotes.get(skuId) ?? []]));
     if (a.id === traslado.almacenOrigenId) {
       for (const item of traslado.items) {
         if (!item.lote) continue;

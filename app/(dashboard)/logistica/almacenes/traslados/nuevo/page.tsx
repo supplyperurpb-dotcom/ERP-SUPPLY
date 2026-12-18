@@ -1,6 +1,6 @@
 import { PageHeader } from "@/components/shared/page-header";
 import { prisma } from "@/lib/db/prisma";
-import { calcularStockAlmacen, calcularStockPorLote } from "@/lib/stock-almacen";
+import { calcularStockAlmacen, calcularStockPorLoteBatch, type LoteStock } from "@/lib/stock-almacen";
 import { siguienteNumero } from "@/lib/utils";
 import { TrasladoAlmacenForm } from "./traslado-almacen-form";
 
@@ -25,17 +25,17 @@ export default async function NuevoTrasladoAlmacenPage({
     stockPorAlmacen[a.id] = stocks[i];
   });
 
-  // Los almacenes de Agroquímicos y Fertilizantes exigen lote para TODO lo
-  // que tengan; cualquier otro almacén solo lo exige para el SKU puntual
-  // que lo tenga marcado en su catálogo (Sku.requiereLote, mismo criterio
-  // que Consumo — ver consumos/nuevo/page.tsx).
-  const lotesPorAlmacen: Record<string, Record<string, Awaited<ReturnType<typeof calcularStockPorLote>>>> = {};
+  // Se pide el desglose por lote de TODO sku con stock, sin filtrar por si
+  // lo EXIGE (Sku.requiereLote, o almacén Pesticidas/Fertilizantes) —
+  // pedido explícito, 2026-12-18, mismo caso corregido en
+  // consumos/nuevo/page.tsx: un ingreso puede anotar lote opcionalmente en
+  // un sku que no lo exige.
+  const lotesPorAlmacen: Record<string, Record<string, LoteStock[]>> = {};
   for (const a of almacenes) {
-    const categoriaExigeLote = a.categoriaGeneral === "PESTICIDAS" || a.categoriaGeneral === "FERTILIZANTES";
-    const skuIds = (stockPorAlmacen[a.id] ?? []).filter((s) => categoriaExigeLote || s.requiereLote).map((s) => s.skuId);
+    const skuIds = (stockPorAlmacen[a.id] ?? []).map((s) => s.skuId);
     if (skuIds.length === 0) continue;
-    const lotesPorSku = await Promise.all(skuIds.map((skuId) => calcularStockPorLote(a.id, skuId)));
-    lotesPorAlmacen[a.id] = Object.fromEntries(skuIds.map((skuId, i) => [skuId, lotesPorSku[i]]));
+    const mapaLotes = await calcularStockPorLoteBatch(a.id, skuIds);
+    lotesPorAlmacen[a.id] = Object.fromEntries(skuIds.map((skuId) => [skuId, mapaLotes.get(skuId) ?? []]));
   }
 
   return (

@@ -258,9 +258,16 @@ export function ConsumoAlmacenForm({
   // Un almacén de Agroquímicos/Fertilizantes exige lote para TODO lo que
   // tenga; cualquier otro almacén solo lo exige para el SKU puntual que lo
   // tenga marcado en su catálogo (Sku.requiereLote, ver FilaStockAlmacen en
-  // lib/stock-almacen.ts) — pedido explícito 2026-12-08.
+  // lib/stock-almacen.ts) — pedido explícito 2026-12-08. Además (pedido
+  // explícito, 2026-12-18, mismo caso ya corregido en calcularReporteStock
+  // y calcularStockPorAlmacenParaSku): un ingreso puede anotar lote
+  // opcionalmente en un sku que no lo exige — si este sku+almacén
+  // realmente TIENE algún lote (lotesPorAlmacen, ya recalculado para
+  // todos en page.tsx), también se trata como "con lote" para poder
+  // elegirlo acá, aunque el catálogo no lo exija.
   function skuRequiereLote(almacenId: string, skuId: string): boolean {
-    return stockPorAlmacen[almacenId]?.find((f) => f.skuId === skuId)?.requiereLote ?? false;
+    if (stockPorAlmacen[almacenId]?.find((f) => f.skuId === skuId)?.requiereLote) return true;
+    return lotesDe(almacenId, skuId).length > 0;
   }
 
   // Para mostrar el nombre del proveedor en la columna "Lote" de una fila

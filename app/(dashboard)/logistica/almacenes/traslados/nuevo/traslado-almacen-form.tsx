@@ -117,8 +117,13 @@ export function TrasladoAlmacenForm({
   const categoriaOrigenExigeLote =
     almacenOrigenActual?.categoriaGeneral === "PESTICIDAS" || almacenOrigenActual?.categoriaGeneral === "FERTILIZANTES";
 
+  // Además (pedido explícito, 2026-12-18, mismo caso ya corregido en
+  // Consumo): un sku que no lo exige por catálogo igual se trata como
+  // "con lote" si este sku+almacén de origen realmente TIENE algún lote
+  // (lotesPorAlmacen, ya recalculado para todos en page.tsx).
   function skuRequiereLote(skuId: string): boolean {
-    return stockPorSkuId.get(skuId)?.requiereLote ?? false;
+    if (stockPorSkuId.get(skuId)?.requiereLote) return true;
+    return lotesDe(skuId).length > 0;
   }
 
   function filaRequiereLote(skuId: string): boolean {

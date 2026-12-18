@@ -1,7 +1,13 @@
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/shared/page-header";
 import { prisma } from "@/lib/db/prisma";
-import { calcularStockAlmacen, calcularStockPorLote, almacenPermitidoParaConsumo, type FilaStockAlmacen } from "@/lib/stock-almacen";
+import {
+  calcularStockAlmacen,
+  calcularStockPorLoteBatch,
+  almacenPermitidoParaConsumo,
+  type FilaStockAlmacen,
+  type LoteStock,
+} from "@/lib/stock-almacen";
 import { nombreCompletoRetirador, nombreAbreviadoRetirador } from "@/lib/utils";
 import { obtenerCamposCostosAgrupados } from "@/lib/listas";
 import { ConsumoAlmacenForm } from "../../nuevo/consumo-almacen-form";
@@ -79,25 +85,20 @@ export default async function EditarConsumoAlmacenPage({ params }: { params: Pro
   }
 
   // Igual que con el stock agregado: se le devuelve a cada lote, en cada
-  // almacén de Agroquímicos/Fertilizantes usado (o cualquier otro, para el
-  // SKU puntual que tenga Sku.requiereLote — ver mismo criterio en
-  // consumos/nuevo/page.tsx), lo que este consumo ya le había restado.
-  const lotesPorAlmacen: Record<string, Record<string, Awaited<ReturnType<typeof calcularStockPorLote>>>> = {};
+  // almacén usado, lo que este consumo ya le había restado. Ya no se
+  // filtra por si el sku/almacén EXIGE lote (Sku.requiereLote, o
+  // categoría Pesticidas/Fertilizantes) — pedido explícito, 2026-12-18,
+  // mismo caso ya corregido en consumos/nuevo/page.tsx: un ingreso puede
+  // anotar lote opcionalmente en un sku que no lo exige, y antes esa fila
+  // ni se pedía al servidor.
+  const lotesPorAlmacen: Record<string, Record<string, LoteStock[]>> = {};
   for (const almacenId of almacenIdsDelConsumo) {
-    const almacen = almacenes.find((a) => a.id === almacenId);
-    const categoriaExigeLote = almacen?.categoriaGeneral === "PESTICIDAS" || almacen?.categoriaGeneral === "FERTILIZANTES";
-    const skuIds = [
-      ...new Set(
-        (stockPorAlmacen[almacenId] ?? [])
-          .filter((f) => categoriaExigeLote || f.requiereLote)
-          .map((f) => f.skuId)
-      ),
-    ];
+    const skuIds = [...new Set((stockPorAlmacen[almacenId] ?? []).map((f) => f.skuId))];
     if (skuIds.length === 0) continue;
-    const lotesPorSku = await Promise.all(skuIds.map((skuId) => calcularStockPorLote(almacenId, skuId)));
-    const mapa: Record<string, Awaited<ReturnType<typeof calcularStockPorLote>>> = {};
-    skuIds.forEach((skuId, i) => {
-      mapa[skuId] = lotesPorSku[i];
+    const mapaLotes = await calcularStockPorLoteBatch(almacenId, skuIds);
+    const mapa: Record<string, LoteStock[]> = {};
+    skuIds.forEach((skuId) => {
+      mapa[skuId] = mapaLotes.get(skuId) ?? [];
     });
     for (const item of consumo.items) {
       if (item.almacenOrigenId !== almacenId || !item.lote) continue;

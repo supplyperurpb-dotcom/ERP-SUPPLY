@@ -3,9 +3,10 @@ import { PageHeader } from "@/components/shared/page-header";
 import { prisma } from "@/lib/db/prisma";
 import {
   calcularStockAlmacen,
-  calcularStockPorLote,
+  calcularStockPorLoteBatch,
   calcularSolicitudesDespachoPendientes,
   almacenPermitidoParaConsumo,
+  type LoteStock,
 } from "@/lib/stock-almacen";
 import { siguienteNumero, nombreCompletoRetirador, nombreAbreviadoRetirador } from "@/lib/utils";
 import { obtenerCamposCostosAgrupados } from "@/lib/listas";
@@ -71,23 +72,25 @@ export default async function NuevoConsumoAlmacenPage({
     }
   }
 
-  // Los almacenes de Agroquímicos y Fertilizantes exigen lote para TODO lo
-  // que tengan; cualquier otro almacén solo lo exige para el SKU puntual
-  // que lo tenga marcado en su catálogo (Sku.requiereLote, pedido
-  // explícito 2026-12-08: antes un SKU así en un almacén de Suministros no
-  // pedía lote, y el stock por lote quedaba "fantasma" sin descontarse).
-  // Se precalcula para TODOS los almacenes (no solo uno): al atender
-  // Solicitudes de Despacho, una línea puede terminar en cualquiera de
-  // ellos (ver "Ver Productos" en consumo-almacen-form.tsx).
-  const lotesPorAlmacen: Record<string, Record<string, Awaited<ReturnType<typeof calcularStockPorLote>>>> = {};
+  // Se precalcula el desglose por lote de TODO sku con stock, en TODOS los
+  // almacenes (no solo uno): al atender Solicitudes de Despacho, una línea
+  // puede terminar en cualquiera de ellos (ver "Ver Productos" en
+  // consumo-almacen-form.tsx). Ya no se filtra por si el sku/almacén
+  // EXIGE lote (Sku.requiereLote, o categoría Pesticidas/Fertilizantes) —
+  // pedido explícito, 2026-12-18, mismo caso ya corregido en
+  // calcularReporteStock y calcularStockPorAlmacenParaSku: un ingreso
+  // puede anotar lote opcionalmente en un sku que no lo exige, y antes esa
+  // fila ni se pedía al servidor, así que el formulario no dejaba elegirlo.
+  // calcularStockPorLoteBatch ya filtra `lote: { not: null }` en la propia
+  // consulta (4 queries por almacén, sin importar cuántos sku traiga la
+  // lista), así que pedirla para todos no reintroduce el problema de
+  // rendimiento que motivó el batch en 2026-12-11.
+  const lotesPorAlmacen: Record<string, Record<string, LoteStock[]>> = {};
   for (const a of almacenes) {
-    const categoriaExigeLote = a.categoriaGeneral === "PESTICIDAS" || a.categoriaGeneral === "FERTILIZANTES";
-    const skuIds = (stockPorAlmacen[a.id] ?? [])
-      .filter((s) => categoriaExigeLote || s.requiereLote)
-      .map((s) => s.skuId);
+    const skuIds = (stockPorAlmacen[a.id] ?? []).map((s) => s.skuId);
     if (skuIds.length === 0) continue;
-    const lotesPorSku = await Promise.all(skuIds.map((skuId) => calcularStockPorLote(a.id, skuId)));
-    lotesPorAlmacen[a.id] = Object.fromEntries(skuIds.map((skuId, i) => [skuId, lotesPorSku[i]]));
+    const mapaLotes = await calcularStockPorLoteBatch(a.id, skuIds);
+    lotesPorAlmacen[a.id] = Object.fromEntries(skuIds.map((skuId) => [skuId, mapaLotes.get(skuId) ?? []]));
   }
 
   let solicitudesDespacho: Awaited<ReturnType<typeof calcularSolicitudesDespachoPendientes>> = [];
