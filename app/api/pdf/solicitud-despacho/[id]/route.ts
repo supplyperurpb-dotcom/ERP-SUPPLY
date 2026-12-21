@@ -1,9 +1,18 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
+import { getUsuarioActual } from "@/lib/auth/session";
 import { AREAS_EMPRESA } from "@/lib/constants/compras";
 import { generarSolicitudDespachoPdf } from "@/lib/pdf/solicitud-despacho-pdf";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  // Esta ruta está excluida del matcher del middleware (ver middleware.ts:
+  // "api/pdf" queda afuera, para no bloquear la descarga directa) —
+  // auditoría de seguridad, 2026-12-21: exige sesión por sí misma.
+  const usuario = await getUsuarioActual();
+  if (!usuario) {
+    return NextResponse.json({ error: "Debes iniciar sesión para acceder a este documento." }, { status: 401 });
+  }
+
   const { id } = await params;
   const solicitud = await prisma.solicitudDespacho.findUnique({
     where: { id },

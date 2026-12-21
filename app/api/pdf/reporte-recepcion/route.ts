@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getUsuarioActual } from "@/lib/auth/session";
 import { obtenerDatosReporteRecepcion, obtenerStockCamara, resolverFechaCosechaFiltro } from "@/lib/acopio-reporte";
 import { generarReporteRecepcionPdf } from "@/lib/pdf/reporte-recepcion-pdf";
 
@@ -9,6 +10,14 @@ const TIPOS_OPERACION = ["Exportable", "Descarte Campo"] as const;
 // abre esta ruta con la query string de los filtros actualmente aplicados
 // en pantalla, así que ambas vistas siempre muestran los mismos números.
 export async function GET(request: Request) {
+  // Esta ruta está excluida del matcher del middleware (ver middleware.ts:
+  // "api/pdf" queda afuera, para no bloquear la descarga directa) —
+  // auditoría de seguridad, 2026-12-21: exige sesión por sí misma.
+  const usuario = await getUsuarioActual();
+  if (!usuario) {
+    return NextResponse.json({ error: "Debes iniciar sesión para acceder a este documento." }, { status: 401 });
+  }
+
   const { searchParams } = new URL(request.url);
   const desde = searchParams.get("desde") ?? undefined;
   const hasta = searchParams.get("hasta") ?? undefined;

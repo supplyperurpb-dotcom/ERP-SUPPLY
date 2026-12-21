@@ -1,8 +1,17 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
+import { getUsuarioActual } from "@/lib/auth/session";
 import { generarTarjaPdf } from "@/lib/pdf/tarja-pdf";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ palletId: string }> }) {
+  // Esta ruta está excluida del matcher del middleware (ver middleware.ts:
+  // "api/pdf" queda afuera, para no bloquear la descarga directa) —
+  // auditoría de seguridad, 2026-12-21: exige sesión por sí misma.
+  const usuario = await getUsuarioActual();
+  if (!usuario) {
+    return NextResponse.json({ error: "Debes iniciar sesión para acceder a este documento." }, { status: 401 });
+  }
+
   const { palletId } = await params;
   const pallet = await prisma.pallet.findUnique({
     where: { id: palletId },

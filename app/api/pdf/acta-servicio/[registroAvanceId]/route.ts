@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
+import { getUsuarioActual } from "@/lib/auth/session";
 import { generarActaServicioPdf, fusionarActaConSustentos, type LineaActaServicioPdf } from "@/lib/pdf/acta-servicio-pdf";
 import { codigoAprobador } from "@/lib/utils";
 import { descargarArchivo } from "@/lib/storage";
@@ -9,6 +10,14 @@ import { descargarArchivo } from "@/lib/storage";
 // app/(dashboard)/logistica/gestion-servicios/[id]/registro/[numero]/page.tsx,
 // que por eso solo aparece en ese estado.
 export async function GET(_request: Request, { params }: { params: Promise<{ registroAvanceId: string }> }) {
+  // Esta ruta está excluida del matcher del middleware (ver middleware.ts:
+  // "api/pdf" queda afuera, para no bloquear la descarga directa) —
+  // auditoría de seguridad, 2026-12-21: exige sesión por sí misma.
+  const usuario = await getUsuarioActual();
+  if (!usuario) {
+    return NextResponse.json({ error: "Debes iniciar sesión para acceder a este documento." }, { status: 401 });
+  }
+
   const { registroAvanceId } = await params;
 
   const registro = await prisma.registroAvance.findUnique({
