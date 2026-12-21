@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db/prisma";
+import { getUsuarioActual } from "@/lib/auth/session";
 import {
   familiaSchema,
   subfamiliaSchema,
@@ -10,6 +11,20 @@ import {
   type SubfamiliaInput,
   type GrupoInput,
 } from "@/lib/validations/familia";
+
+// ADMIN o GESTOR_LISTAS (acceso acotado al módulo Listas, ver
+// lib/auth/constants.ts) — mismo criterio que lista-actions.ts y
+// vehiculo-actions.ts. Familia/Subfamilia/Grupo vive bajo Logística >
+// Listas > Categorías (auditoría de seguridad, 2026-12-21: antes
+// cualquier usuario autenticado podía llamar estas acciones, sin
+// verificación alguna en el servidor).
+async function verificarPermisoListas(): Promise<{ error?: string }> {
+  const usuario = await getUsuarioActual();
+  if (!usuario || !(usuario.roles.includes("ADMIN") || usuario.roles.includes("GESTOR_LISTAS"))) {
+    return { error: "No tienes permiso para editar las categorías." };
+  }
+  return {};
+}
 
 // Familia/Subfamilia/Grupo activos, usados tanto por el submódulo de Listas
 // (todas) como por los 3 formularios de Creación de Materiales (filtrando
@@ -32,6 +47,9 @@ export async function obtenerFamiliasConSubfamilias(nombres?: string[]) {
 export type FamiliaActionState = { error?: string; success?: boolean } | undefined;
 
 export async function crearFamiliaAction(data: FamiliaInput): Promise<FamiliaActionState> {
+  const permiso = await verificarPermisoListas();
+  if (permiso.error) return permiso;
+
   const parsed = familiaSchema.safeParse(data);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
@@ -52,6 +70,9 @@ export async function crearFamiliaAction(data: FamiliaInput): Promise<FamiliaAct
 }
 
 export async function crearSubfamiliaAction(data: SubfamiliaInput): Promise<FamiliaActionState> {
+  const permiso = await verificarPermisoListas();
+  if (permiso.error) return permiso;
+
   const parsed = subfamiliaSchema.safeParse(data);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
@@ -83,18 +104,27 @@ export async function crearSubfamiliaAction(data: SubfamiliaInput): Promise<Fami
 }
 
 export async function cambiarActivoFamiliaAction(id: string, activo: boolean): Promise<FamiliaActionState> {
+  const permiso = await verificarPermisoListas();
+  if (permiso.error) return permiso;
+
   await prisma.familia.update({ where: { id }, data: { activo } });
   revalidatePath("/logistica/listas/categorias");
   return { success: true };
 }
 
 export async function cambiarActivoSubfamiliaAction(id: string, activo: boolean): Promise<FamiliaActionState> {
+  const permiso = await verificarPermisoListas();
+  if (permiso.error) return permiso;
+
   await prisma.subfamilia.update({ where: { id }, data: { activo } });
   revalidatePath("/logistica/listas/categorias");
   return { success: true };
 }
 
 export async function crearGrupoAction(data: GrupoInput): Promise<FamiliaActionState> {
+  const permiso = await verificarPermisoListas();
+  if (permiso.error) return permiso;
+
   const parsed = grupoSchema.safeParse(data);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
@@ -124,6 +154,9 @@ export async function crearGrupoAction(data: GrupoInput): Promise<FamiliaActionS
 }
 
 export async function cambiarActivoGrupoAction(id: string, activo: boolean): Promise<FamiliaActionState> {
+  const permiso = await verificarPermisoListas();
+  if (permiso.error) return permiso;
+
   await prisma.grupo.update({ where: { id }, data: { activo } });
   revalidatePath("/logistica/listas/categorias");
   return { success: true };
