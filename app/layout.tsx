@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { IBM_Plex_Sans, IBM_Plex_Mono } from "next/font/google";
 import { Toaster } from "sonner";
 import { PwaBanners } from "@/components/shared/pwa-banners";
+import { SnowfallEffect } from "@/components/shared/snowfall-effect";
 import "./globals.css";
 
 // Identidad tipográfica (Fase 3 — identidad visual): IBM Plex Sans para
@@ -37,6 +38,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="es" className={`${plexSans.variable} ${plexMono.variable}`}>
       <body className="font-sans antialiased">
+        <SnowfallEffect />
         <PwaBanners />
         {children}
         <Toaster richColors position="top-right" />
