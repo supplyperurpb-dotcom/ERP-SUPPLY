@@ -14,7 +14,7 @@ import {
   CerrarPosicionSolicitudBoton,
   ReabrirPosicionSolicitudBoton,
 } from "../aprobar-rechazar-botones";
-import { SeguimientoPedidoDialog, type ItemSeguimientoPedido } from "./seguimiento-pedido-dialog";
+import { SeguimientoPedidoDialog, type ItemSeguimientoPedido, type GuiaRemisionSeguimiento } from "./seguimiento-pedido-dialog";
 import type { ResumenOrden } from "@/components/shared/resumen-orden-dialog";
 import { prisma } from "@/lib/db/prisma";
 import { formatDate, formatDateTime, formatCantidad } from "@/lib/utils";
@@ -141,7 +141,17 @@ export default async function SolicitudPedidoDetallePage({ params }: { params: P
     const cantidadConOc = ocsActivas.reduce((acc, oci) => acc + Number(oci.cantidad), 0);
     const ingresos = ocsActivas.flatMap((oci) => oci.ingresosAlmacenItem);
     const cantidadRecibida = ingresos.reduce((acc, ing) => acc + Number(ing.cantidad), 0);
-    const guiasRemision = [...new Set(ingresos.map((ing) => ing.ingresoAlmacen.guiaRemision).filter((g): g is string => !!g))];
+    const ingresosConGuia = new Map<string, GuiaRemisionSeguimiento>();
+    for (const ing of ingresos) {
+      const guiaRemision = ing.ingresoAlmacen.guiaRemision;
+      if (!guiaRemision) continue;
+      ingresosConGuia.set(ing.ingresoAlmacen.id, {
+        ingresoId: ing.ingresoAlmacen.id,
+        numero: guiaRemision,
+        tieneArchivo: !!ing.ingresoAlmacen.guiaRemisionArchivo,
+      });
+    }
+    const guiasRemision = [...ingresosConGuia.values()];
     const ordenes = ocsActivas.map((oci) => ({ id: oci.ordenCompra.id, numero: oci.ordenCompra.numero }));
     return {
       id: item.id,

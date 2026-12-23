@@ -8,6 +8,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ResumenOrdenDialog, type ResumenOrden } from "@/components/shared/resumen-orden-dialog";
 import { formatCantidad } from "@/lib/utils";
 
+export type GuiaRemisionSeguimiento = { ingresoId: string; numero: string; tieneArchivo: boolean };
+
 export type ItemSeguimientoPedido = {
   id: string;
   codigo: string;
@@ -17,7 +19,7 @@ export type ItemSeguimientoPedido = {
   cantidad: number;
   cantidadConOc: number;
   ordenes: { id: string; numero: string }[];
-  guiasRemision: string[];
+  guiasRemision: GuiaRemisionSeguimiento[];
   cantidadRecibida: number;
 };
 
@@ -127,7 +129,31 @@ export function SeguimientoPedidoDialog({
                       </div>
                     )}
                   </TableCell>
-                  <TableCell>{item.guiasRemision.length > 0 ? item.guiasRemision.join(", ") : "—"}</TableCell>
+                  <TableCell>
+                    {item.guiasRemision.length === 0 ? (
+                      <span className="text-muted-foreground">—</span>
+                    ) : (
+                      <div className="flex flex-wrap gap-x-1 gap-y-0.5">
+                        {item.guiasRemision.map((guia, i) => (
+                          <span key={guia.ingresoId}>
+                            {guia.tieneArchivo ? (
+                              <a
+                                href={`/api/almacenes/ingresos/${guia.ingresoId}/guia`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="underline underline-offset-2"
+                              >
+                                {guia.numero}
+                              </a>
+                            ) : (
+                              guia.numero
+                            )}
+                            {i < item.guiasRemision.length - 1 && ","}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </TableCell>
                   <TableCell className="text-right">{formatCantidad(item.cantidadRecibida)}</TableCell>
                 </TableRow>
               ))}

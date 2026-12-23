@@ -16,7 +16,7 @@ import {
   AnteriorBoton,
   SolicitarAnulacionBoton,
 } from "../aprobar-rechazar-botones";
-import { SeguimientoOrdenDialog, type ItemSeguimientoOrden } from "./seguimiento-orden-dialog";
+import { SeguimientoOrdenDialog, type ItemSeguimientoOrden, type GuiaRemisionSeguimiento } from "./seguimiento-orden-dialog";
 import { VistaPreviaPdfDialog } from "./vista-previa-pdf-dialog";
 import { EditarPlanEntregaDialog, type ItemPlanEntrega } from "./editar-plan-entrega-dialog";
 import type { ResumenSolped } from "@/components/shared/resumen-solped-dialog";
@@ -221,9 +221,17 @@ export default async function OrdenCompraDetallePage({ params }: { params: Promi
   // recibirse en más de un ingreso.
   const itemsSeguimiento: ItemSeguimientoOrden[] = orden.items.map((item) => {
     const cantidadRecibida = item.ingresosAlmacenItem.reduce((acc, ing) => acc + Number(ing.cantidad), 0);
-    const guiasRemision = [
-      ...new Set(item.ingresosAlmacenItem.map((ing) => ing.ingresoAlmacen.guiaRemision).filter((g): g is string => !!g)),
-    ];
+    const ingresosConGuia = new Map<string, GuiaRemisionSeguimiento>();
+    for (const ing of item.ingresosAlmacenItem) {
+      const guiaRemision = ing.ingresoAlmacen.guiaRemision;
+      if (!guiaRemision) continue;
+      ingresosConGuia.set(ing.ingresoAlmacen.id, {
+        ingresoId: ing.ingresoAlmacen.id,
+        numero: guiaRemision,
+        tieneArchivo: !!ing.ingresoAlmacen.guiaRemisionArchivo,
+      });
+    }
+    const guiasRemision = [...ingresosConGuia.values()];
     return {
       id: item.id,
       codigo: item.sku.codigo,
