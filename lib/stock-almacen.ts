@@ -988,6 +988,8 @@ export type FilaMovimientoAlmacen = {
   fechaVencimiento: Date | null;
   /** Con signo: positiva en Ingreso/Devolución/Traslado entrante, negativa en Consumo/Traslado saliente. */
   cantidad: number;
+  /** Placa del vehículo (ConsumoAlmacen.vehiculoPlaca) — solo en Consumo de un almacén de categoría Combustible; null en los demás casos. */
+  placa: string | null;
   /** El precio tal cual quedó grabado en la línea (precio de compra en el Ingreso; costo/ponderado ya guardado en Traslado/Consumo/Devolución). */
   precioUnitario: number;
   /** Ponderado del almacén de origen de este movimiento, EN LA FECHA del movimiento (ver precioUnitarioPonderadoAFecha) — recalculado en vivo, no el guardado. */
@@ -1076,6 +1078,7 @@ export async function calcularMovimientosAlmacen(almacenId: string, db: Db = pri
       fechaProduccion: ing.fechaProduccion,
       fechaVencimiento: ing.fechaVencimiento,
       cantidad,
+      placa: null,
       precioUnitario: Number(ing.precioUnitarioUsd),
       precioPonderado: ponderado,
       valorizado: Math.round(cantidad * ponderado * 100) / 100,
@@ -1100,6 +1103,7 @@ export async function calcularMovimientosAlmacen(almacenId: string, db: Db = pri
       fechaProduccion: t.fechaProduccion,
       fechaVencimiento: t.fechaVencimiento,
       cantidad,
+      placa: null,
       precioUnitario: Number(t.costoUnitario),
       precioPonderado: ponderado,
       valorizado: Math.round(cantidad * ponderado * 100) / 100,
@@ -1124,6 +1128,7 @@ export async function calcularMovimientosAlmacen(almacenId: string, db: Db = pri
       fechaProduccion: t.fechaProduccion,
       fechaVencimiento: t.fechaVencimiento,
       cantidad,
+      placa: null,
       precioUnitario: Number(t.costoUnitario),
       precioPonderado: ponderado,
       valorizado: Math.round(cantidad * ponderado * 100) / 100,
@@ -1147,6 +1152,7 @@ export async function calcularMovimientosAlmacen(almacenId: string, db: Db = pri
       fechaProduccion: c.fechaProduccion,
       fechaVencimiento: c.fechaVencimiento,
       cantidad,
+      placa: c.consumoAlmacen.vehiculoPlaca,
       precioUnitario: Number(c.precioUnitarioPonderado),
       precioPonderado: ponderado,
       valorizado: Math.round(cantidad * ponderado * 100) / 100,
@@ -1170,6 +1176,7 @@ export async function calcularMovimientosAlmacen(almacenId: string, db: Db = pri
       fechaProduccion: d.fechaProduccion,
       fechaVencimiento: d.fechaVencimiento,
       cantidad,
+      placa: null,
       precioUnitario: Number(d.precioUnitario),
       precioPonderado: ponderado,
       valorizado: Math.round(cantidad * ponderado * 100) / 100,

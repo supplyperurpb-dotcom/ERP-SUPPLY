@@ -52,10 +52,13 @@ function hrefDocumento(tipo: TipoMovimientoAlmacen, documentoId: string): string
 export function HistorialMovimientosTable({
   filas,
   busqueda = "",
+  esCombustible = false,
 }: {
   filas: FilaMovimientoAlmacen[];
   /** Filtra por código, producto, lote o N.º de documento — pensado para compartir un solo buscador con "Stock actual" (ver AlmacenStockMovimientos). */
   busqueda?: string;
+  /** Muestra la columna Placa (solo tiene dato en Consumo, ver ConsumoAlmacen.vehiculoPlaca) — pedido explícito, solo en almacenes de categoría Combustible. */
+  esCombustible?: boolean;
 }) {
   const [pagina, setPagina] = useState(1);
 
@@ -106,6 +109,7 @@ export function HistorialMovimientosTable({
               <TableHead>UM</TableHead>
               <TableHead className="text-right">Cantidad</TableHead>
               <TableHead>Lote</TableHead>
+              {esCombustible && <TableHead>Placa</TableHead>}
               <TableHead>F. Producción</TableHead>
               <TableHead>F. Vencimiento</TableHead>
               <TableHead className="text-right">PU</TableHead>
@@ -135,6 +139,7 @@ export function HistorialMovimientosTable({
                   {formatCantidad(f.cantidad)}
                 </TableCell>
                 <TableCell>{f.lote ?? "—"}</TableCell>
+                {esCombustible && <TableCell>{f.placa ?? "—"}</TableCell>}
                 <TableCell>{f.fechaProduccion ? formatDate(f.fechaProduccion) : "—"}</TableCell>
                 <TableCell>{f.fechaVencimiento ? formatDate(f.fechaVencimiento) : "—"}</TableCell>
                 <TableCell className="text-right">{formatMoneda(f.precioUnitario, "USD")}</TableCell>

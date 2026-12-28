@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BotonAnterior } from "@/components/shared/boton-anterior";
 import { prisma } from "@/lib/db/prisma";
-import { calcularReporteStock, calcularMovimientosAlmacen } from "@/lib/stock-almacen";
+import { calcularReporteStock, calcularMovimientosAlmacen, categoriaEfectivaAlmacen } from "@/lib/stock-almacen";
 import { serializar } from "@/lib/utils";
 import { AlmacenStockMovimientos } from "./almacen-stock-movimientos";
 
@@ -16,7 +16,12 @@ export default async function AlmacenDetallePage({ params }: { params: Promise<{
   const almacen = await prisma.almacen.findUnique({ where: { id } });
   if (!almacen) notFound();
 
-  const [stock, movimientos] = await Promise.all([calcularReporteStock(id), calcularMovimientosAlmacen(id)]);
+  const [stock, movimientos, categoria] = await Promise.all([
+    calcularReporteStock(id),
+    calcularMovimientosAlmacen(id),
+    categoriaEfectivaAlmacen(almacen),
+  ]);
+  const esCombustible = categoria === "COMBUSTIBLE";
 
   return (
     <div className="space-y-8">
@@ -66,7 +71,12 @@ export default async function AlmacenDetallePage({ params }: { params: Promise<{
         </p>
       )}
 
-      <AlmacenStockMovimientos almacenId={id} stock={serializar(stock)} movimientos={serializar(movimientos)} />
+      <AlmacenStockMovimientos
+        almacenId={id}
+        stock={serializar(stock)}
+        movimientos={serializar(movimientos)}
+        esCombustible={esCombustible}
+      />
     </div>
   );
 }

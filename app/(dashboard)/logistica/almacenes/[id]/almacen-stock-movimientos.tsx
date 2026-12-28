@@ -17,10 +17,13 @@ export function AlmacenStockMovimientos({
   almacenId,
   stock,
   movimientos,
+  esCombustible,
 }: {
   almacenId: string;
   stock: FilaReporteStock[];
   movimientos: FilaMovimientoAlmacen[];
+  /** Muestra la columna Placa en el historial (Consumo de un almacén de categoría Combustible). */
+  esCombustible: boolean;
 }) {
   const [busqueda, setBusqueda] = useState("");
 
@@ -76,7 +79,7 @@ export function AlmacenStockMovimientos({
             </Link>
           </Button>
         </div>
-        <HistorialMovimientosTable filas={movimientos} busqueda={busqueda} />
+        <HistorialMovimientosTable filas={movimientos} busqueda={busqueda} esCombustible={esCombustible} />
       </section>
     </>
   );
