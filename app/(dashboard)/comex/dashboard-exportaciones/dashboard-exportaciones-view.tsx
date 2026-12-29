@@ -57,7 +57,16 @@ export function DashboardExportacionesView({ filas }: { filas: FilaFacturacion[]
   const porOrigen = useMemo(() => agruparPorDimension(filasFiltradas, "originPort"), [filasFiltradas]);
   const porFormato = useMemo(() => agruparPorDimension(filasFiltradas, "format"), [filasFiltradas]);
   const evolucionPrecioSemanal = useMemo(() => calcularEvolucionPrecioSemanal(filasFiltradas), [filasFiltradas]);
-  const impactoLiquidacion = useMemo(() => calcularImpactoLiquidacion(filasFiltradas), [filasFiltradas]);
+
+  // Filtro de Mercado propio del cuadro de Impacto de Liquidación (pedido
+  // explícito, 2026-12-29): independiente del filtro global de Mercado de
+  // FiltrosBar, para acotar solo esta tabla sin perder los demás cuadros.
+  const [mercadoImpacto, setMercadoImpacto] = useState<string | null>(null);
+  const filasImpacto = useMemo(
+    () => (mercadoImpacto === null ? filasFiltradas : filasFiltradas.filter((f) => f.market === mercadoImpacto)),
+    [filasFiltradas, mercadoImpacto]
+  );
+  const impactoLiquidacion = useMemo(() => calcularImpactoLiquidacion(filasImpacto), [filasImpacto]);
 
   const exportacionesPorVariedadYMercado = useMemo(
     () => calcularExportacionesPorVariedadYMercado(filasFiltradas),
@@ -118,7 +127,12 @@ export function DashboardExportacionesView({ filas }: { filas: FilaFacturacion[]
         puntos={evolucionPrecioSemanal}
       />
 
-      <ImpactoLiquidacionCard resumen={impactoLiquidacion} />
+      <ImpactoLiquidacionCard
+        resumen={impactoLiquidacion}
+        mercados={opciones.markets}
+        mercado={mercadoImpacto}
+        onMercadoChange={setMercadoImpacto}
+      />
 
       <StackedBarChart
         titulo="Estatus de Arribos por Semana"

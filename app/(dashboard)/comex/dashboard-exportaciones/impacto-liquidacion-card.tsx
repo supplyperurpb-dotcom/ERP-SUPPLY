@@ -1,18 +1,53 @@
 import { TrendingDown, TrendingUp } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatCantidad, formatMoneda } from "@/lib/utils";
 import type { ResumenImpactoLiquidacion } from "@/lib/facturacion-exportacion";
+
+const TODOS = "__todos__";
 
 // Cuadro resumen aparte del gráfico de Evolución Semanal de Precios:
 // cuánto se ganó o perdió, semana a semana, por liquidar a un precio
 // distinto del facturado (diferencia de PU × Kg liquidados). Datos ya
 // calculados por calcularImpactoLiquidacion (lib/facturacion-exportacion.ts).
-export function ImpactoLiquidacionCard({ resumen }: { resumen: ResumenImpactoLiquidacion }) {
+//
+// Filtro de Mercado propio de esta tarjeta (pedido explícito, 2026-12-29):
+// además del filtro global de Mercado en FiltrosBar, acota solo esta
+// tabla sin tocar el resto del dashboard — ver mercadoImpacto en
+// DashboardExportacionesView.
+export function ImpactoLiquidacionCard({
+  resumen,
+  mercados,
+  mercado,
+  onMercadoChange,
+}: {
+  resumen: ResumenImpactoLiquidacion;
+  mercados: string[];
+  mercado: string | null;
+  onMercadoChange: (mercado: string | null) => void;
+}) {
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
         <CardTitle className="text-base">Impacto De Liquidación Vs. Facturado</CardTitle>
+        <div className="flex items-center gap-2">
+          <Label className="whitespace-nowrap text-sm text-muted-foreground">Mercado</Label>
+          <Select value={mercado ?? TODOS} onValueChange={(v) => onMercadoChange(v === TODOS ? null : v)}>
+            <SelectTrigger className="w-40">
+              <SelectValue placeholder="Mercado" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={TODOS}>Todos</SelectItem>
+              {mercados.map((m) => (
+                <SelectItem key={m} value={m}>
+                  {m}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </CardHeader>
       <CardContent className="space-y-4">
         {resumen.porSemana.length === 0 ? (
