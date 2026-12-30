@@ -34,6 +34,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     Lote: string;
     "F. Producción": string;
     "F. Vencimiento": string;
+    "Retirado por": string;
+    Campo: string;
+    Módulo: string;
     "PU (USD)": number;
     "Ponderado (USD)": number | string;
     "Valorizado (USD)": number | string;
@@ -50,6 +53,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     Lote: f.lote ?? "",
     "F. Producción": f.fechaProduccion ? formatDate(f.fechaProduccion) : "",
     "F. Vencimiento": f.fechaVencimiento ? formatDate(f.fechaVencimiento) : "",
+    "Retirado por": f.retiradoPor ?? "",
+    Campo: f.campo ?? "",
+    Módulo: f.modulo ?? "",
     "PU (USD)": f.precioUnitario,
     "Ponderado (USD)": f.precioPonderado ?? "",
     "Valorizado (USD)": f.valorizado ?? "",
@@ -67,6 +73,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     { wch: 14 }, // Lote
     { wch: 14 }, // F. Producción
     { wch: 14 }, // F. Vencimiento
+    { wch: 20 }, // Retirado por
+    { wch: 16 }, // Campo
+    { wch: 16 }, // Módulo
     { wch: 12 }, // PU
     { wch: 14 }, // Ponderado
     { wch: 14 }, // Valorizado

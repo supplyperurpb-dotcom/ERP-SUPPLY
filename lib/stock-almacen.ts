@@ -990,6 +990,11 @@ export type FilaMovimientoAlmacen = {
   cantidad: number;
   /** Placa del vehículo (ConsumoAlmacen.vehiculoPlaca) — solo en Consumo de un almacén de categoría Combustible; null en los demás casos. */
   placa: string | null;
+  /** Nombre de quien retiró físicamente el material (ConsumoAlmacen.retiradoPor, texto libre, no necesariamente un usuario del sistema) — solo en Consumo; null en los demás tipos. */
+  retiradoPor: string | null;
+  /** Campo/Módulo(s) de costeo (ConsumoAlmacenItem.campo, separado con separarCampoModulo) — solo en Consumo; null en los demás tipos. */
+  campo: string | null;
+  modulo: string | null;
   /** El precio tal cual quedó grabado en la línea (precio de compra en el Ingreso; costo/ponderado ya guardado en Traslado/Consumo/Devolución). */
   precioUnitario: number;
   /** Ponderado del almacén de origen de este movimiento, EN LA FECHA del movimiento (ver precioUnitarioPonderadoAFecha) — recalculado en vivo, no el guardado. */
@@ -1055,6 +1060,8 @@ export async function calcularMovimientosAlmacen(almacenId: string, db: Db = pri
     return mapa.get(skuId)?.precioUnitarioPonderado ?? null;
   }
 
+  const camposCostos = consumos.length > 0 ? await obtenerCamposCostosAgrupados(false) : [];
+
   const filas: FilaMovimientoAlmacen[] = [];
 
   for (const ing of ingresos) {
@@ -1079,6 +1086,9 @@ export async function calcularMovimientosAlmacen(almacenId: string, db: Db = pri
       fechaVencimiento: ing.fechaVencimiento,
       cantidad,
       placa: null,
+      retiradoPor: null,
+      campo: null,
+      modulo: null,
       precioUnitario: Number(ing.precioUnitarioUsd),
       precioPonderado: ponderado,
       valorizado: Math.round(cantidad * ponderado * 100) / 100,
@@ -1104,6 +1114,9 @@ export async function calcularMovimientosAlmacen(almacenId: string, db: Db = pri
       fechaVencimiento: t.fechaVencimiento,
       cantidad,
       placa: null,
+      retiradoPor: null,
+      campo: null,
+      modulo: null,
       precioUnitario: Number(t.costoUnitario),
       precioPonderado: ponderado,
       valorizado: Math.round(cantidad * ponderado * 100) / 100,
@@ -1129,6 +1142,9 @@ export async function calcularMovimientosAlmacen(almacenId: string, db: Db = pri
       fechaVencimiento: t.fechaVencimiento,
       cantidad,
       placa: null,
+      retiradoPor: null,
+      campo: null,
+      modulo: null,
       precioUnitario: Number(t.costoUnitario),
       precioPonderado: ponderado,
       valorizado: Math.round(cantidad * ponderado * 100) / 100,
@@ -1138,6 +1154,7 @@ export async function calcularMovimientosAlmacen(almacenId: string, db: Db = pri
   for (const c of consumos) {
     const cantidad = -Number(c.cantidad);
     const ponderado = (await ponderadoAFechaCache(c.almacenOrigenId, c.skuId, c.consumoAlmacen.fecha)) ?? Number(c.precioUnitarioPonderado);
+    const { campo, modulos } = separarCampoModulo(c.campo ?? "", camposCostos);
     filas.push({
       id: c.id,
       fecha: c.consumoAlmacen.fecha,
@@ -1153,6 +1170,9 @@ export async function calcularMovimientosAlmacen(almacenId: string, db: Db = pri
       fechaVencimiento: c.fechaVencimiento,
       cantidad,
       placa: c.consumoAlmacen.vehiculoPlaca,
+      retiradoPor: c.consumoAlmacen.retiradoPor,
+      campo: campo || null,
+      modulo: modulos.join(", ") || null,
       precioUnitario: Number(c.precioUnitarioPonderado),
       precioPonderado: ponderado,
       valorizado: Math.round(cantidad * ponderado * 100) / 100,
@@ -1177,6 +1197,9 @@ export async function calcularMovimientosAlmacen(almacenId: string, db: Db = pri
       fechaVencimiento: d.fechaVencimiento,
       cantidad,
       placa: null,
+      retiradoPor: null,
+      campo: null,
+      modulo: null,
       precioUnitario: Number(d.precioUnitario),
       precioPonderado: ponderado,
       valorizado: Math.round(cantidad * ponderado * 100) / 100,
