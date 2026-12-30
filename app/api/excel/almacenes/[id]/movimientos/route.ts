@@ -37,6 +37,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     "Retirado por": string;
     Campo: string;
     Módulo: string;
+    Proveedor: string;
+    "Orden de Compra": string;
+    "Guía de Remisión": string;
+    "F. Recepción": string;
     "PU (USD)": number;
     "Ponderado (USD)": number | string;
     "Valorizado (USD)": number | string;
@@ -56,6 +60,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     "Retirado por": f.retiradoPor ?? "",
     Campo: f.campo ?? "",
     Módulo: f.modulo ?? "",
+    Proveedor: f.proveedorNombre ?? "",
+    "Orden de Compra": f.ordenCompraNumero ?? "",
+    "Guía de Remisión": f.guiaRemision ?? "",
+    "F. Recepción": f.fechaContabilizacion ? formatDate(f.fechaContabilizacion) : "",
     "PU (USD)": f.precioUnitario,
     "Ponderado (USD)": f.precioPonderado ?? "",
     "Valorizado (USD)": f.valorizado ?? "",
@@ -76,6 +84,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     { wch: 20 }, // Retirado por
     { wch: 16 }, // Campo
     { wch: 16 }, // Módulo
+    { wch: 28 }, // Proveedor
+    { wch: 16 }, // Orden de Compra
+    { wch: 18 }, // Guía de Remisión
+    { wch: 14 }, // F. Recepción
     { wch: 12 }, // PU
     { wch: 14 }, // Ponderado
     { wch: 14 }, // Valorizado

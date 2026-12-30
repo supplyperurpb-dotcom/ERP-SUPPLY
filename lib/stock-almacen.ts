@@ -995,6 +995,12 @@ export type FilaMovimientoAlmacen = {
   /** Campo/Módulo(s) de costeo (ConsumoAlmacenItem.campo, separado con separarCampoModulo) — solo en Consumo; null en los demás tipos. */
   campo: string | null;
   modulo: string | null;
+  /** Proveedor, N.º de OC y N.º de guía de remisión del ingreso (IngresoAlmacen.proveedor/ordenCompra/guiaRemision) — solo en Ingreso; null en los demás tipos. */
+  proveedorNombre: string | null;
+  ordenCompraNumero: string | null;
+  guiaRemision: string | null;
+  /** Fecha de contabilización del ingreso (IngresoAlmacen.fechaContabilizacion, editable, distinta de `fecha`) — solo en Ingreso; null en los demás tipos. */
+  fechaContabilizacion: Date | null;
   /** El precio tal cual quedó grabado en la línea (precio de compra en el Ingreso; costo/ponderado ya guardado en Traslado/Consumo/Devolución). */
   precioUnitario: number;
   /** Ponderado del almacén de origen de este movimiento, EN LA FECHA del movimiento (ver precioUnitarioPonderadoAFecha) — recalculado en vivo, no el guardado. */
@@ -1018,7 +1024,7 @@ export async function calcularMovimientosAlmacen(almacenId: string, db: Db = pri
   const [ingresos, trasladosEntrantes, trasladosSalientes, consumos, devoluciones] = await Promise.all([
     db.ingresoAlmacenItem.findMany({
       where: { ingresoAlmacen: { almacenId } },
-      include: { sku: true, ingresoAlmacen: true },
+      include: { sku: true, ingresoAlmacen: { include: { proveedor: true, ordenCompra: true } } },
     }),
     db.trasladoAlmacenItem.findMany({
       where: { trasladoAlmacen: { almacenDestinoId: almacenId } },
@@ -1089,6 +1095,10 @@ export async function calcularMovimientosAlmacen(almacenId: string, db: Db = pri
       retiradoPor: null,
       campo: null,
       modulo: null,
+      proveedorNombre: ing.ingresoAlmacen.proveedor?.razonSocial ?? null,
+      ordenCompraNumero: ing.ingresoAlmacen.ordenCompra?.numero ?? ing.ingresoAlmacen.ocNumero ?? null,
+      guiaRemision: ing.ingresoAlmacen.guiaRemision,
+      fechaContabilizacion: ing.ingresoAlmacen.fechaContabilizacion,
       precioUnitario: Number(ing.precioUnitarioUsd),
       precioPonderado: ponderado,
       valorizado: Math.round(cantidad * ponderado * 100) / 100,
@@ -1117,6 +1127,10 @@ export async function calcularMovimientosAlmacen(almacenId: string, db: Db = pri
       retiradoPor: null,
       campo: null,
       modulo: null,
+      proveedorNombre: null,
+      ordenCompraNumero: null,
+      guiaRemision: null,
+      fechaContabilizacion: null,
       precioUnitario: Number(t.costoUnitario),
       precioPonderado: ponderado,
       valorizado: Math.round(cantidad * ponderado * 100) / 100,
@@ -1145,6 +1159,10 @@ export async function calcularMovimientosAlmacen(almacenId: string, db: Db = pri
       retiradoPor: null,
       campo: null,
       modulo: null,
+      proveedorNombre: null,
+      ordenCompraNumero: null,
+      guiaRemision: null,
+      fechaContabilizacion: null,
       precioUnitario: Number(t.costoUnitario),
       precioPonderado: ponderado,
       valorizado: Math.round(cantidad * ponderado * 100) / 100,
@@ -1173,6 +1191,10 @@ export async function calcularMovimientosAlmacen(almacenId: string, db: Db = pri
       retiradoPor: c.consumoAlmacen.retiradoPor,
       campo: campo || null,
       modulo: modulos.join(", ") || null,
+      proveedorNombre: null,
+      ordenCompraNumero: null,
+      guiaRemision: null,
+      fechaContabilizacion: null,
       precioUnitario: Number(c.precioUnitarioPonderado),
       precioPonderado: ponderado,
       valorizado: Math.round(cantidad * ponderado * 100) / 100,
@@ -1200,6 +1222,10 @@ export async function calcularMovimientosAlmacen(almacenId: string, db: Db = pri
       retiradoPor: null,
       campo: null,
       modulo: null,
+      proveedorNombre: null,
+      ordenCompraNumero: null,
+      guiaRemision: null,
+      fechaContabilizacion: null,
       precioUnitario: Number(d.precioUnitario),
       precioPonderado: ponderado,
       valorizado: Math.round(cantidad * ponderado * 100) / 100,
