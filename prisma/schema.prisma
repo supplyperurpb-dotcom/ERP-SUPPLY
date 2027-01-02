@@ -197,6 +197,7 @@ model Usuario {
   asignacionesRol AsignacionRol[]
   logsAuditoria   LogAuditoria[]
   accesoItems     UsuarioAccesoItem[]
+  accesoIpTokens  AccesoIpToken[]
 
   @@map("usuarios")
 }
@@ -2749,4 +2750,53 @@ model LogAuditoria {
 
   @@index([entidad, entidadId])
   @@map("logs_auditoria")
+}
+
+// =========================================================================
+// ZAVIA ACCESS — control de acceso por IP (ver DISENO_SISTEMA_ZAVIA_ACCESS.md,
+// no versionado). Un AccesoIpToken es un token de acceso personal (PAT)
+// emitido para un Usuario ADMIN puntual — lo usa la app Windows ZAVIA ACCESS
+// para autenticarse ante /api/zavia-access/* sin pedir usuario/contraseña en
+// cada request, pero revocable sin tocar la contraseña del admin. La fuente
+// de verdad de qué IP está autorizada y hasta cuándo vive en Vercel Edge
+// Config (leída en cada request por el Middleware) — estas tablas son solo
+// la identidad del token y el historial/auditoría de cada autorización o
+// revocación.
+model AccesoIpToken {
+  id         String    @id @default(cuid())
+  usuarioId  String
+  // sha256 del token real — el token en sí nunca se guarda ni se puede
+  // recuperar, solo se muestra una vez al generarlo (ver
+  // scripts/generar-token-zavia-access.ts).
+  tokenHash  String    @unique
+  etiqueta   String? // ej. "Laptop oficina" — para que el admin identifique cuál revocar
+  creadoEn   DateTime  @default(now())
+  revocadoEn DateTime?
+
+  usuario Usuario          @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  eventos AccesoIpEvento[]
+
+  @@map("acceso_ip_tokens")
+}
+
+enum AccesoIpEventoTipo {
+  AUTORIZAR
+  REVOCAR
+}
+
+model AccesoIpEvento {
+  id       String             @id @default(cuid())
+  tokenId  String
+  ip       String
+  tipo     AccesoIpEventoTipo
+  // Vencimiento calculado en el servidor al autorizar (siempre ahora + 4h
+  // para una IP remota); null en los eventos REVOCAR y en la IP permanente
+  // de oficina.
+  expiraEn DateTime?
+  creadoEn DateTime           @default(now())
+
+  token AccesoIpToken @relation(fields: [tokenId], references: [id], onDelete: Cascade)
+
+  @@index([creadoEn])
+  @@map("acceso_ip_eventos")
 }

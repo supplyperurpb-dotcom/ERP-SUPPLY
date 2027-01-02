@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { evaluarAccesoPorIp } from "@/lib/zavia-access/ip-gate";
 
 // "/stock-usuarios" (pedido explícito, 2026-12-04): vista de solo lectura
 // pensada para compartir sin que el destinatario necesite una cuenta —
@@ -9,7 +10,31 @@ import { NextResponse, type NextRequest } from "next/server";
 const RUTAS_PUBLICAS = ["/login", "/stock-usuarios"];
 const RUTAS_SOLO_SIN_SESION = ["/login"];
 
+// ZAVIA ACCESS (ver DISENO_SISTEMA_ZAVIA_ACCESS.md, no versionado) — estas
+// rutas quedan FUERA del control por IP a propósito: son las que permiten
+// autorizar una IP nueva, así que si quedaran adentro nadie podría volver a
+// entrar una vez bloqueado. Su propia seguridad es el token de acceso
+// personal (ver lib/zavia-access/auth-token.ts), no la IP de origen.
+const RUTAS_EXENTAS_DE_CONTROL_IP = ["/api/zavia-access"];
+
 export async function middleware(request: NextRequest) {
+  const esRutaExentaDeControlIp = RUTAS_EXENTAS_DE_CONTROL_IP.some((ruta) =>
+    request.nextUrl.pathname.startsWith(ruta)
+  );
+
+  if (!esRutaExentaDeControlIp) {
+    const gate = await evaluarAccesoPorIp(request);
+    if (gate.bloquear) {
+      return new NextResponse("Acceso no autorizado desde esta dirección IP.", { status: 403 });
+    }
+  } else {
+    // Estas rutas se autentican con su propio token (ver
+    // lib/zavia-access/auth-token.ts), no con la sesión de Supabase de la
+    // app normal — si siguieran de largo, el bloque de abajo las rebotaría
+    // a /login por no traer cookie de sesión.
+    return NextResponse.next();
+  }
+
   // Reenvía la ruta actual como header — es la forma de que un Server
   // Component (el layout del dashboard) sepa qué ruta se está pidiendo,
   // para el control de acceso real por módulo/submódulo (ver rutaPermitida
