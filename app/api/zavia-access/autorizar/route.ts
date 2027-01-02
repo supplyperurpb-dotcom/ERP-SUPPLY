@@ -24,11 +24,23 @@ export async function POST(request: Request) {
 
   const expiraEn = new Date(Date.now() + CUATRO_HORAS_MS);
 
-  await autorizarIp(ip, { expiraEn: expiraEn.toISOString() });
+  const resultado = await autorizarIp(ip, { expiraEn: expiraEn.toISOString() });
+
+  // IP permanente de oficina: no se modifica nada (ni Global Config ni el
+  // historial), para que quede clarísimo en la auditoría que no hubo ningún
+  // cambio real — ver autorizarIp() en lib/zavia-access/edge-config.ts.
+  if (resultado.yaPermanente) {
+    return NextResponse.json({
+      ip,
+      expiraEn: null,
+      yaPermanente: true,
+      mensaje: "Esta IP ya tiene autorización permanente; no se modificó.",
+    });
+  }
 
   await prisma.accesoIpEvento.create({
     data: { tokenId: tokenValido.tokenId, ip, tipo: "AUTORIZAR", expiraEn },
   });
 
-  return NextResponse.json({ ip, expiraEn: expiraEn.toISOString() });
+  return NextResponse.json({ ip, expiraEn: expiraEn.toISOString(), yaPermanente: false });
 }

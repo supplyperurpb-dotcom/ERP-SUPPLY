@@ -17,10 +17,17 @@ const RUTAS_SOLO_SIN_SESION = ["/login"];
 // personal (ver lib/zavia-access/auth-token.ts), no la IP de origen.
 const RUTAS_EXENTAS_DE_CONTROL_IP = ["/api/zavia-access"];
 
+// Estas rutas SÍ deben pasar por el control de IP, pero manejan su propia
+// verificación de sesión adentro del route handler (ver
+// app/api/pdf/orden-compra/[id]/route.ts, decisión 2026-12-18: antes
+// estaban totalmente afuera del matcher del middleware) — si las dejáramos
+// caer en el bloque de sesión de abajo, un request sin cookie terminaría
+// redirigido a /login en vez de recibir el 401 JSON propio de la ruta.
+const RUTAS_EXENTAS_DE_REDIRECCION_SESION = ["/api/pdf"];
+
 export async function middleware(request: NextRequest) {
-  const esRutaExentaDeControlIp = RUTAS_EXENTAS_DE_CONTROL_IP.some((ruta) =>
-    request.nextUrl.pathname.startsWith(ruta)
-  );
+  const pathname = request.nextUrl.pathname;
+  const esRutaExentaDeControlIp = RUTAS_EXENTAS_DE_CONTROL_IP.some((ruta) => pathname.startsWith(ruta));
 
   if (!esRutaExentaDeControlIp) {
     const gate = await evaluarAccesoPorIp(request);
@@ -32,6 +39,10 @@ export async function middleware(request: NextRequest) {
     // lib/zavia-access/auth-token.ts), no con la sesión de Supabase de la
     // app normal — si siguieran de largo, el bloque de abajo las rebotaría
     // a /login por no traer cookie de sesión.
+    return NextResponse.next();
+  }
+
+  if (RUTAS_EXENTAS_DE_REDIRECCION_SESION.some((ruta) => pathname.startsWith(ruta))) {
     return NextResponse.next();
   }
 
@@ -89,6 +100,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|api/pdf|manifest.json|sw.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest.json|sw.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

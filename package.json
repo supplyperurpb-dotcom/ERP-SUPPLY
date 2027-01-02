@@ -14,7 +14,8 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio",
     "prisma:seed": "tsx prisma/seed.ts",
-    "importar:facturacion": "tsx scripts/importar-facturacion-exportacion.ts"
+    "importar:facturacion": "tsx scripts/importar-facturacion-exportacion.ts",
+    "test": "vitest run"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.0",
@@ -66,7 +67,9 @@
     "prisma": "^5.20.0",
     "tailwindcss": "^3.4.10",
     "tsx": "^4.19.1",
-    "typescript": "^5.5.4"
+    "typescript": "^5.5.4",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=18.18.0"

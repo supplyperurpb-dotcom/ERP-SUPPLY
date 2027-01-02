@@ -127,10 +127,22 @@ async function leerMapaFrescoParaEscritura(): Promise<MapaIpsAutorizadas> {
   return (item?.value as MapaIpsAutorizadas | undefined) ?? {};
 }
 
-export async function autorizarIp(ip: string, entrada: EntradaIpAutorizada): Promise<void> {
+export type ResultadoAutorizarIp = { escrita: boolean; yaPermanente: boolean };
+
+// Nunca debe pisar una entrada `protegida: true` (la IP permanente de
+// oficina) con una autorización temporal — si alguien llama a /autorizar
+// estando físicamente conectado desde esa IP, antes esto la convertía en una
+// entrada de 4 horas, perdiendo `protegida`/`etiqueta` en silencio (hallazgo
+// de la auditoría de ZAVIA ACCESS, corregido acá: ver
+// edge-config.test.ts "no sobrescribe una IP protegida").
+export async function autorizarIp(ip: string, entrada: EntradaIpAutorizada): Promise<ResultadoAutorizarIp> {
   const mapa = await leerMapaFrescoParaEscritura();
+  if (mapa[ip]?.protegida) {
+    return { escrita: false, yaPermanente: true };
+  }
   mapa[ip] = entrada;
   await escribirMapaIps(mapa);
+  return { escrita: true, yaPermanente: false };
 }
 
 // Devuelve false sin lanzar si la IP no existía o estaba protegida (el
