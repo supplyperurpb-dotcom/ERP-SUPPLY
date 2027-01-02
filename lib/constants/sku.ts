@@ -101,7 +101,11 @@ function esCombustibleReal(descripcion: string): boolean {
 // (pedido explícito, 2026-12-18): se maneja e ingresa/consume/traslada
 // desde Almacén Suministros, no desde Empaques, igual que el stock ya
 // reubicado en Almacén Suministros Achirana.
-const CODIGOS_SUMINISTROS_AUNQUE_SEAN_EMBALAJE = ["SUEM0029", "SUEM0001"];
+// SUEM0060 (Precinto de seguridad anguila JR plástico 280mm) se suma por el
+// mismo motivo (pedido explícito, 2027-01-02): su stock ya se trasladó de
+// Almacén Empaques Achirana a Almacén Suministros Achirana (corrección de
+// ubicación, ver TA-0006), y debe poder consumirse desde ahí.
+const CODIGOS_SUMINISTROS_AUNQUE_SEAN_EMBALAJE = ["SUEM0029", "SUEM0001", "SUEM0060"];
 
 export function categoriaAlmacenExigidaPorSku(sku: { codigo: string; descripcion: string; subfamilia: string }): string | null {
   if (CODIGOS_SUMINISTROS_AUNQUE_SEAN_EMBALAJE.includes(sku.codigo)) return "SUMINISTROS";
